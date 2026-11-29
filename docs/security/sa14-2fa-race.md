@@ -246,7 +246,9 @@ Batch 4 (2026-11-29, code review R2 B3: one guard at a time read from a plain pr
 
 Batch 5 (2026-11-29, code review R3 B3): **5 of 5 red** — 49 seed `DELETE` without the owner filter, 50 seed without the secret reset, 51 seed without the flag reset (each `SA14IdentitySeed/clears-all-seven-seeded-factors`), 52 `00032` without the flag-only arm (`TestSA14Migration32/enabled_flag_only`), 53 `00032` without the counter-only arm (`TestSA14Migration32/counter_only`). Mutant 38 (early commit in self-disable/regeneration) failed on all four branches, including `SA14LockLifetimeAndRollback/regenerate/recovery/lock-lifetime`.
 
-Total 53 of 53 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
+Batch 6 (2026-11-29, code review R4 B3): **1 of 1 red** — 54 login-counter replay check hoisted out of the atomic `UPDATE` into a plain pre-read (`SA14ContentionMatrix/login-counter/counter`, also `AdvanceTotpCounter_consumes_each_step_at_most_once_(I-F5)`).
+
+Total 54 of 54 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
 
 ## Readiness
 
