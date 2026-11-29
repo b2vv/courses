@@ -10,18 +10,26 @@ FROM users
 WHERE id = sqlc.arg(user_id)::text::uuid
   AND deleted_at IS NULL;
 
+-- name: LockUserTwoFactor :one
+SELECT totp_secret, totp_enabled, totp_last_counter
+FROM users
+WHERE id = sqlc.arg(user_id)::text::uuid
+  AND deleted_at IS NULL
+FOR UPDATE;
+
 -- name: SetUserTotpSecret :execrows
 UPDATE users
 SET totp_secret = sqlc.arg(totp_secret)::text,
     totp_enabled = false,
-    updated_at = now()
+    updated_at = GREATEST(updated_at, now())
 WHERE id = sqlc.arg(user_id)::text::uuid
   AND deleted_at IS NULL;
 
 -- name: EnableUserTotp :execrows
 UPDATE users
 SET totp_enabled = true,
-    updated_at = now()
+    totp_last_counter = sqlc.arg(counter)::bigint,
+    updated_at = GREATEST(updated_at, now())
 WHERE id = sqlc.arg(user_id)::text::uuid
   AND totp_secret IS NOT NULL
   AND deleted_at IS NULL;
@@ -31,18 +39,18 @@ UPDATE users
 SET totp_secret = NULL,
     totp_enabled = false,
     totp_last_counter = 0,
-    updated_at = now()
+    updated_at = GREATEST(updated_at, now())
 WHERE id = sqlc.arg(user_id)::text::uuid
   AND deleted_at IS NULL;
 
 -- name: AdvanceUserTotpCounter :execrows
--- Consumes a TOTP step: succeeds (rows = 1) only when the account's recorded step is strictly below
--- the matched one, so the same code can never be accepted twice. The strict comparison makes the
--- check atomic against a concurrent replay of the same code (SA13-B / I-F5).
+-- The UPDATE rechecks the active factor and step after acquiring the row lock.
 UPDATE users
 SET totp_last_counter = sqlc.arg(counter)::bigint,
-    updated_at = now()
+    updated_at = GREATEST(updated_at, now())
 WHERE id = sqlc.arg(user_id)::text::uuid
+  AND totp_enabled
+  AND totp_secret = sqlc.arg(version)::text
   AND totp_last_counter < sqlc.arg(counter)::bigint
   AND deleted_at IS NULL;
 

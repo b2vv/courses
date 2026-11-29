@@ -12,6 +12,7 @@ import (
 	"time"
 
 	passwords "courses/internal/identity/adapters/argon2id"
+	"courses/internal/identity/ports"
 	containers "courses/internal/testsupport/containers"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -23,9 +24,12 @@ import (
 
 const twoFactorUserID = "44000000-0000-4000-8000-000000000001"
 
-func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
+// The same isolated database harness serves the adapter cases and the version-31 migration fixture.
+func openTwoFactorDatabase(t *testing.T, through int64) (context.Context, *postgrescontainer.PostgresContainer, *goose.Provider, *pgxpool.Pool) {
+	t.Helper()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	t.Cleanup(cancel)
 	container, err := containers.Start(ctx, func(ctx context.Context) (*postgrescontainer.PostgresContainer, error) {
 		return postgrescontainer.Run(ctx, "postgres:17.5",
 			postgrescontainer.WithDatabase("two_factor_test"),
@@ -38,7 +42,9 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		t.Fatalf("PostgreSQL integration requires Docker: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := container.Terminate(context.Background()); err != nil {
+		cleanup, stop := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stop()
+		if err := container.Terminate(cleanup); err != nil {
 			t.Errorf("terminate test container: %v", err)
 		}
 	})
@@ -50,20 +56,31 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	t.Cleanup(func() { _ = database.Close() })
 	migrations := filepath.Join("..", "..", "..", "..", "migrations")
 	provider, err := goose.NewProvider(goose.DialectPostgres, database, os.DirFS(migrations), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if through == 0 {
+		_, err = provider.Up(ctx)
+	} else {
+		_, err = provider.UpTo(ctx, through)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, connection)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
+
+	return ctx, container, provider, pool
+}
+
+func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
+	ctx, container, _, pool := openTwoFactorDatabase(t, 0)
 
 	repository := NewRepository(pool, passwords.NewVerifier(), testKeys())
 	if _, err := pool.Exec(ctx, `INSERT INTO users(id,email,display_name,role,password_hash,created_at,updated_at)
@@ -71,14 +88,38 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	enroll := func(t *testing.T) string {
+		t.Helper()
+		stored, err := repository.SetTotpSecret(ctx, twoFactorUserID, "JBSWY3DPEHPK3PXP")
+		if err != nil || !stored {
+			t.Fatalf("store enrolled secret = %t, %v", stored, err)
+		}
+		state, err := repository.GetTwoFactor(ctx, twoFactorUserID)
+		if err != nil || state.Version == "" {
+			t.Fatalf("read enrolled version: %v", err)
+		}
+		return state.Version
+	}
+	confirm := func(t *testing.T, version string, counter int64, codes []string) {
+		t.Helper()
+		outcome, err := repository.ConfirmTotp(ctx, twoFactorUserID, version, counter, codes)
+		if err != nil || outcome != ports.Enabled {
+			t.Fatalf("confirm = %v, %v", outcome, err)
+		}
+	}
+	reset := func(t *testing.T) {
+		t.Helper()
+		if err := repository.ResetTotp(ctx, twoFactorUserID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	t.Run("TOTP state follows enrollment lifecycle", func(t *testing.T) {
 		state, err := repository.GetTwoFactor(ctx, twoFactorUserID)
 		if err != nil || state.Secret != "" || state.Enabled {
 			t.Fatalf("default state=%+v err=%v", state, err)
 		}
-		if err := repository.SetTotpSecret(ctx, twoFactorUserID, "JBSWY3DPEHPK3PXP"); err != nil {
-			t.Fatal(err)
-		}
+		version := enroll(t)
 		// The secret is encrypted at rest: the stored column must not be the plaintext, but must decrypt
 		// back to it (SA13-I / I-F6a).
 		var storedSecret string
@@ -92,18 +133,17 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			t.Fatalf("stored ciphertext did not decrypt: got %q err=%v", decrypted, err)
 		}
 		state, err = repository.GetTwoFactor(ctx, twoFactorUserID)
-		if err != nil || state.Secret != "JBSWY3DPEHPK3PXP" || state.Enabled {
+		if err != nil || state.Secret != "JBSWY3DPEHPK3PXP" || state.Enabled || state.Version != storedSecret {
 			t.Fatalf("pending state=%+v err=%v", state, err)
 		}
-		if err := repository.EnableTotp(ctx, twoFactorUserID); err != nil {
-			t.Fatal(err)
-		}
+		confirm(t, version, 1, nil)
 		state, err = repository.GetTwoFactor(ctx, twoFactorUserID)
 		if err != nil || !state.Enabled {
 			t.Fatalf("enabled state=%+v err=%v", state, err)
 		}
-		if err := repository.DisableTotp(ctx, twoFactorUserID); err != nil {
-			t.Fatal(err)
+		outcome, err := repository.DisableTotp(ctx, twoFactorUserID, version, ports.FactorProof{Counter: 2})
+		if err != nil || outcome != ports.Done {
+			t.Fatalf("disable = %v, %v", outcome, err)
 		}
 		state, err = repository.GetTwoFactor(ctx, twoFactorUserID)
 		if err != nil || state.Secret != "" || state.Enabled {
@@ -112,10 +152,9 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 	})
 
 	t.Run("AdvanceTotpCounter consumes each step at most once (I-F5)", func(t *testing.T) {
-		// Baseline the recorded step so the assertions do not depend on earlier subtests.
-		if _, err := pool.Exec(ctx, `UPDATE users SET totp_last_counter=100 WHERE id=$1`, twoFactorUserID); err != nil {
-			t.Fatal(err)
-		}
+		reset(t)
+		version := enroll(t)
+		confirm(t, version, 100, nil)
 		cases := []struct {
 			name    string
 			counter int64
@@ -127,7 +166,7 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			{"replay of the just-consumed step", 101, false},
 		}
 		for _, tc := range cases {
-			advanced, err := repository.AdvanceTotpCounter(ctx, twoFactorUserID, tc.counter)
+			advanced, err := repository.AdvanceTotpCounter(ctx, twoFactorUserID, version, tc.counter)
 			if err != nil || advanced != tc.want {
 				t.Fatalf("%s: advanced=%t err=%v, want %t", tc.name, advanced, err, tc.want)
 			}
@@ -147,7 +186,7 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			go func(index int) {
 				defer wg.Done()
 				<-start
-				results[index], errs[index] = repository.AdvanceTotpCounter(ctx, twoFactorUserID, 500)
+				results[index], errs[index] = repository.AdvanceTotpCounter(ctx, twoFactorUserID, version, 500)
 			}(i)
 		}
 		close(start)
@@ -171,17 +210,34 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		for index := range codes {
 			codes[index] = "CODE" + string(rune('A'+index)) + "-0000"
 		}
-		if err := repository.InsertCodes(ctx, twoFactorUserID, codes); err != nil {
-			t.Fatal(err)
-		}
+		reset(t)
+		confirm(t, enroll(t), 1, codes)
 		// Codes are stored as a keyed HMAC, not reversible and not the plaintext: the row must equal the
 		// keyed hash of the code (SA13-I / I-F6b).
-		var storedHash string
-		if err := pool.QueryRow(ctx, `SELECT code_hash FROM recovery_codes WHERE user_id=$1 ORDER BY created_at LIMIT 1`, twoFactorUserID).Scan(&storedHash); err != nil {
+		hashes := make(map[string]int, len(codes))
+		for _, code := range codes {
+			hashes[testKeys().RecoveryHash(code)]++
+		}
+		rows, err := pool.Query(ctx, `SELECT code_hash FROM recovery_codes WHERE user_id=$1`, twoFactorUserID)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if storedHash == codes[0] || storedHash != testKeys().RecoveryHash(codes[0]) {
-			t.Fatalf("recovery code not stored as keyed HMAC: %q", storedHash)
+		defer rows.Close()
+		for rows.Next() {
+			var storedHash string
+			if err := rows.Scan(&storedHash); err != nil {
+				t.Fatal(err)
+			}
+			if hashes[storedHash] != 1 {
+				t.Fatal("unexpected or duplicate recovery hash")
+			}
+			delete(hashes, storedHash)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		if len(hashes) != 0 {
+			t.Fatalf("%d recovery codes were not stored as keyed HMACs", len(hashes))
 		}
 		consumed, err := repository.ConsumeCode(ctx, twoFactorUserID, codes[0])
 		if err != nil || !consumed {
@@ -195,9 +251,7 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		if err != nil || consumed {
 			t.Fatalf("unknown consume consumed=%t err=%v", consumed, err)
 		}
-		if err := repository.DeleteCodes(ctx, twoFactorUserID); err != nil {
-			t.Fatal(err)
-		}
+		reset(t)
 		var remaining int
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM recovery_codes WHERE user_id=$1`, twoFactorUserID).Scan(&remaining); err != nil {
 			t.Fatal(err)
@@ -206,4 +260,22 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			t.Fatalf("remaining recovery codes=%d", remaining)
 		}
 	})
+	for _, tc := range []struct {
+		name string
+		run  func(*testing.T, context.Context, *pgxpool.Pool)
+	}{
+		{"SA14ContentionMatrix", testSA14ContentionMatrix},
+		{"SA14LockLifetimeAndRollback", testSA14LockLifetimeAndRollback},
+		{"SA14TimestampFloor", testSA14TimestampFloor},
+		{"SA14ApplicationBinding", testSA14ApplicationBinding},
+		{"SA14ConfirmationRaces", testSA14ConfirmationRaces},
+		{"SA14BatchFailureAndRetry", testSA14BatchFailureAndRetry},
+		{"SA14ProofBoundaries", testSA14ProofBoundaries},
+		{"SA14ResetFailure", testSA14ResetFailure},
+		{"SA14SingleFactorRead", testSA14SingleFactorRead},
+	} {
+		t.Run(tc.name, func(t *testing.T) { tc.run(t, ctx, pool) })
+	}
+	t.Run("SA14IdentitySeed", func(t *testing.T) { testSA14IdentitySeed(t, ctx, pool, container) })
+
 }

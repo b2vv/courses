@@ -14,8 +14,10 @@ import (
 const advanceUserTotpCounter = `-- name: AdvanceUserTotpCounter :execrows
 UPDATE users
 SET totp_last_counter = $1::bigint,
-    updated_at = now()
+    updated_at = GREATEST(updated_at, now())
 WHERE id = $2::text::uuid
+  AND totp_enabled
+  AND totp_secret = $3::text
   AND totp_last_counter < $1::bigint
   AND deleted_at IS NULL
 `
@@ -23,13 +25,12 @@ WHERE id = $2::text::uuid
 type AdvanceUserTotpCounterParams struct {
 	Counter int64
 	UserID  string
+	Version string
 }
 
-// Consumes a TOTP step: succeeds (rows = 1) only when the account's recorded step is strictly below
-// the matched one, so the same code can never be accepted twice. The strict comparison makes the
-// check atomic against a concurrent replay of the same code (SA13-B / I-F5).
+// The UPDATE rechecks the active factor and step after acquiring the row lock.
 func (q *Queries) AdvanceUserTotpCounter(ctx context.Context, arg AdvanceUserTotpCounterParams) (int64, error) {
-	result, err := q.db.Exec(ctx, advanceUserTotpCounter, arg.Counter, arg.UserID)
+	result, err := q.db.Exec(ctx, advanceUserTotpCounter, arg.Counter, arg.UserID, arg.Version)
 	if err != nil {
 		return 0, err
 	}
@@ -302,7 +303,7 @@ UPDATE users
 SET totp_secret = NULL,
     totp_enabled = false,
     totp_last_counter = 0,
-    updated_at = now()
+    updated_at = GREATEST(updated_at, now())
 WHERE id = $1::text::uuid
   AND deleted_at IS NULL
 `
@@ -318,14 +319,20 @@ func (q *Queries) DisableUserTotp(ctx context.Context, userID string) (int64, er
 const enableUserTotp = `-- name: EnableUserTotp :execrows
 UPDATE users
 SET totp_enabled = true,
-    updated_at = now()
-WHERE id = $1::text::uuid
+    totp_last_counter = $1::bigint,
+    updated_at = GREATEST(updated_at, now())
+WHERE id = $2::text::uuid
   AND totp_secret IS NOT NULL
   AND deleted_at IS NULL
 `
 
-func (q *Queries) EnableUserTotp(ctx context.Context, userID string) (int64, error) {
-	result, err := q.db.Exec(ctx, enableUserTotp, userID)
+type EnableUserTotpParams struct {
+	Counter int64
+	UserID  string
+}
+
+func (q *Queries) EnableUserTotp(ctx context.Context, arg EnableUserTotpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, enableUserTotp, arg.Counter, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -683,6 +690,27 @@ func (q *Queries) LockUserForStatus(ctx context.Context, userID string) (LockUse
 	return i, err
 }
 
+const lockUserTwoFactor = `-- name: LockUserTwoFactor :one
+SELECT totp_secret, totp_enabled, totp_last_counter
+FROM users
+WHERE id = $1::text::uuid
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockUserTwoFactorRow struct {
+	TotpSecret      pgtype.Text
+	TotpEnabled     bool
+	TotpLastCounter int64
+}
+
+func (q *Queries) LockUserTwoFactor(ctx context.Context, userID string) (LockUserTwoFactorRow, error) {
+	row := q.db.QueryRow(ctx, lockUserTwoFactor, userID)
+	var i LockUserTwoFactorRow
+	err := row.Scan(&i.TotpSecret, &i.TotpEnabled, &i.TotpLastCounter)
+	return i, err
+}
+
 const resolveIdentitySession = `-- name: ResolveIdentitySession :one
 SELECT
   users.id::text AS id,
@@ -800,7 +828,7 @@ const setUserTotpSecret = `-- name: SetUserTotpSecret :execrows
 UPDATE users
 SET totp_secret = $1::text,
     totp_enabled = false,
-    updated_at = now()
+    updated_at = GREATEST(updated_at, now())
 WHERE id = $2::text::uuid
   AND deleted_at IS NULL
 `

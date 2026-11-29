@@ -56,13 +56,6 @@ func NewTwoFactor(store ports.TwoFactorStore, recovery ports.RecoveryCodeStore, 
 }
 
 func (service *TwoFactor) EnrollTwoFactor(ctx context.Context, userID string, accounts ...string) (EnrollTwoFactorResult, error) {
-	state, err := service.store.GetTwoFactor(ctx, userID)
-	if err != nil {
-		return EnrollTwoFactorResult{}, err
-	}
-	if state.Enabled {
-		return EnrollTwoFactorResult{}, domain.ErrTwoFactorAlreadyEnabled
-	}
 	secret, err := domain.GenerateTOTPSecret()
 	if err != nil {
 		return EnrollTwoFactorResult{}, domain.ErrDependencyUnavailable
@@ -75,8 +68,12 @@ func (service *TwoFactor) EnrollTwoFactor(ctx context.Context, userID string, ac
 	if err != nil {
 		return EnrollTwoFactorResult{}, domain.ErrDependencyUnavailable
 	}
-	if err := service.store.SetTotpSecret(ctx, userID, secret); err != nil {
+	stored, err := service.store.SetTotpSecret(ctx, userID, secret)
+	if err != nil {
 		return EnrollTwoFactorResult{}, err
+	}
+	if !stored {
+		return EnrollTwoFactorResult{}, domain.ErrTwoFactorAlreadyEnabled
 	}
 	return EnrollTwoFactorResult{Secret: secret, URI: uri}, nil
 }
@@ -89,26 +86,28 @@ func (service *TwoFactor) ConfirmTwoFactor(ctx context.Context, userID, code str
 	if state.Enabled {
 		return ConfirmTwoFactorResult{}, domain.ErrTwoFactorAlreadyEnabled
 	}
-	// Consume the enrolment code's step as well, so the very code that proved enrolment cannot be
-	// immediately replayed as the first login (SA13-B / I-F5).
-	proven, err := service.verifyAndConsumeTOTP(ctx, userID, state.Secret, code)
-	if err != nil {
-		return ConfirmTwoFactorResult{}, err
-	}
-	if !proven {
+	counter, ok := domain.VerifyTOTPAt(state.Secret, code, service.now())
+	if !ok {
 		return ConfirmTwoFactorResult{}, domain.ErrInvalidTOTP
-	}
-	if err := service.store.EnableTotp(ctx, userID); err != nil {
-		return ConfirmTwoFactorResult{}, err
 	}
 	codes, err := domain.GenerateRecoveryCodes()
 	if err != nil {
 		return ConfirmTwoFactorResult{}, domain.ErrDependencyUnavailable
 	}
-	if err := service.recovery.InsertCodes(ctx, userID, codes); err != nil {
+	outcome, err := service.store.ConfirmTotp(ctx, userID, state.Version, counter, codes)
+	if err != nil {
 		return ConfirmTwoFactorResult{}, err
 	}
-	return ConfirmTwoFactorResult{RecoveryCodes: codes}, nil
+	switch outcome {
+	case ports.Enabled:
+		return ConfirmTwoFactorResult{RecoveryCodes: codes}, nil
+	case ports.AlreadyEnabled:
+		return ConfirmTwoFactorResult{}, domain.ErrTwoFactorAlreadyEnabled
+	case ports.SecretChanged, ports.StepUsed:
+		return ConfirmTwoFactorResult{}, domain.ErrInvalidTOTP
+	default:
+		return ConfirmTwoFactorResult{}, domain.ErrDependencyUnavailable
+	}
 }
 
 func (service *TwoFactor) StartLogin(ctx context.Context, userID string, rememberMe bool, loginRateLimitKey string) (string, error) {
@@ -157,7 +156,7 @@ func (service *TwoFactor) CompleteTwoFactor(ctx context.Context, input CompleteT
 		// A matched TOTP is accepted only if its step was not already consumed; a replay yields
 		// valid=false and falls through to the recovery-code check, so it surfaces as a plain
 		// ErrInvalidTOTP with no replay-versus-wrong-code oracle (SA13-B / I-F5).
-		valid, err = service.verifyAndConsumeTOTP(ctx, pending.UserID, state.Secret, input.Code)
+		valid, err = service.verifyAndConsumeTOTP(ctx, pending.UserID, state, input.Code)
 		if err != nil {
 			return CompleteTwoFactorResult{}, err
 		}
@@ -215,27 +214,23 @@ func (service *TwoFactor) DisableTwoFactor(ctx context.Context, userID, password
 	if err := service.passwords.VerifyPassword(ctx, userID, password); err != nil {
 		return err
 	}
-	if err := service.authorizeFactor(ctx, userID, code); err != nil {
+	version, proof, err := service.authorizeFactor(ctx, userID, code)
+	if err != nil {
 		return err
 	}
-	if err := service.store.DisableTotp(ctx, userID); err != nil {
-		return err
-	}
-	return service.recovery.DeleteCodes(ctx, userID)
+	return factorOutcomeError(service.store.DisableTotp(ctx, userID, version, proof))
 }
 
 func (service *TwoFactor) RegenerateRecoveryCodes(ctx context.Context, userID, code string) (ConfirmTwoFactorResult, error) {
-	if err := service.authorizeFactor(ctx, userID, code); err != nil {
-		return ConfirmTwoFactorResult{}, err
-	}
-	if err := service.recovery.DeleteCodes(ctx, userID); err != nil {
+	version, proof, err := service.authorizeFactor(ctx, userID, code)
+	if err != nil {
 		return ConfirmTwoFactorResult{}, err
 	}
 	codes, err := domain.GenerateRecoveryCodes()
 	if err != nil {
 		return ConfirmTwoFactorResult{}, domain.ErrDependencyUnavailable
 	}
-	if err := service.recovery.InsertCodes(ctx, userID, codes); err != nil {
+	if err := factorOutcomeError(service.store.ReplaceRecoveryCodes(ctx, userID, version, proof, codes)); err != nil {
 		return ConfirmTwoFactorResult{}, err
 	}
 	return ConfirmTwoFactorResult{RecoveryCodes: codes}, nil
@@ -245,55 +240,55 @@ func (service *TwoFactor) AdminDisableTwoFactor(ctx context.Context, actor domai
 	if !actor.Role.CanAdministerAccounts() {
 		return domain.ErrForbidden
 	}
-	if err := service.store.DisableTotp(ctx, targetUserID); err != nil {
-		return err
-	}
-	if err := service.recovery.DeleteCodes(ctx, targetUserID); err != nil {
+	if err := service.store.ResetTotp(ctx, targetUserID); err != nil {
 		return err
 	}
 	service.logger.Info("identity two-factor disabled by administrator", "actor_id", actor.ID, "target_user_id", targetUserID)
 	return nil
 }
 
-func (service *TwoFactor) authorizeFactor(ctx context.Context, userID, code string) error {
+func (service *TwoFactor) authorizeFactor(ctx context.Context, userID, code string) (string, ports.FactorProof, error) {
 	state, err := service.store.GetTwoFactor(ctx, userID)
 	if err != nil {
-		return err
+		return "", ports.FactorProof{}, err
 	}
 	if !state.Enabled {
-		return domain.ErrTwoFactorNotEnabled
+		return "", ports.FactorProof{}, domain.ErrTwoFactorNotEnabled
 	}
-	// A fresh TOTP proof authorizes the change; a replay of an already-used step does not and
-	// falls through to the recovery-code check (SA13-B / I-F5).
-	proven, err := service.verifyAndConsumeTOTP(ctx, userID, state.Secret, code)
-	if err != nil {
-		return err
+	if counter, ok := domain.VerifyTOTPAt(state.Secret, code, service.now()); ok {
+		return state.Version, ports.FactorProof{Counter: counter}, nil
 	}
-	if proven {
-		return nil
+	if code == "" {
+		return "", ports.FactorProof{}, domain.ErrRecoveryCodeInvalid
 	}
-	used, err := service.recovery.ConsumeCode(ctx, userID, code)
-	if err != nil {
-		return err
-	}
-	if !used {
-		return domain.ErrRecoveryCodeInvalid
-	}
-	return nil
+	return state.Version, ports.FactorProof{RecoveryCode: code}, nil
 }
 
-// verifyAndConsumeTOTP reports whether code is a currently-valid TOTP proof for the account whose
-// step has not been used before. On a match it atomically advances the stored step (via
-// AdvanceTotpCounter), so the same code can never authorize two actions — the core of the I-F5
-// replay fix. A wrong code or a replay both return false (no error), letting callers fall back to a
-// recovery code and surface a uniform failure.
-func (service *TwoFactor) verifyAndConsumeTOTP(ctx context.Context, userID, secret, code string) (bool, error) {
-	counter, ok := domain.VerifyTOTPAt(secret, code, service.now())
+func factorOutcomeError(outcome ports.FactorOutcome, err error) error {
+	if err != nil {
+		return err
+	}
+	switch outcome {
+	case ports.Done:
+		return nil
+	case ports.FactorChanged:
+		return domain.ErrTwoFactorNotEnabled
+	case ports.ProofInvalid:
+		return domain.ErrRecoveryCodeInvalid
+	default:
+		return domain.ErrDependencyUnavailable
+	}
+}
+
+// verifyAndConsumeTOTP checks the given factor and consumes a matching step for login only.
+func (service *TwoFactor) verifyAndConsumeTOTP(ctx context.Context, userID string, state ports.TwoFactor, code string) (bool, error) {
+	counter, ok := domain.VerifyTOTPAt(state.Secret, code, service.now())
 	if !ok {
 		return false, nil
 	}
-	return service.store.AdvanceTotpCounter(ctx, userID, counter)
+	return service.store.AdvanceTotpCounter(ctx, userID, state.Version, counter)
 }
+
 func (service *TwoFactor) allow(ctx context.Context, key string) error {
 	if service.limiter == nil {
 		return nil

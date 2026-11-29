@@ -634,6 +634,7 @@ test('Acc26–Acc29 and Acc31 cover TOTP enrollment, recovery, disable, regenera
     .getByLabel('Код автентифікатора або резервний код')
     .fill(await freshTotp(adminResetSecret));
   await twoFactor.getByRole('button', { name: 'Підтвердити 2FA' }).click();
+  await expect(recoveryList).toBeVisible();
   const admin = await openAs(browser, baseURL, 'admin');
   try {
     const disabled = await admin.request.post(`/api/v1/admin/users/${userID}/2fa/disable`, {

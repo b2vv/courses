@@ -9,28 +9,47 @@ import (
 type TwoFactor struct {
 	Secret  string
 	Enabled bool
+	// Version is the opaque stored representation of Secret, empty when no secret is stored.
+	Version string
 }
+
+// FactorProof carries either a verified TOTP counter or a plaintext recovery code.
+type FactorProof struct {
+	Counter      int64
+	RecoveryCode string
+}
+
+type ConfirmOutcome uint8
+
+const (
+	Enabled ConfirmOutcome = iota + 1
+	AlreadyEnabled
+	SecretChanged
+	StepUsed
+)
+
+type FactorOutcome uint8
+
+const (
+	Done FactorOutcome = iota + 1
+	FactorChanged
+	ProofInvalid
+)
 
 type TwoFactorStore interface {
-	GetTwoFactor(context.Context, string) (TwoFactor, error)
-	SetTotpSecret(context.Context, string, string) error
-	EnableTotp(context.Context, string) error
-	DisableTotp(context.Context, string) error
-	// AdvanceTotpCounter records that the given TOTP step was consumed, returning true only if it
-	// was strictly newer than the account's previously recorded step. A false result means the step
-	// (and therefore the code) was already used — a replay — and must be rejected. The update is
-	// atomic, so two concurrent submissions of the same code see exactly one true (SA13-B / I-F5).
-	AdvanceTotpCounter(ctx context.Context, userID string, counter int64) (bool, error)
+	GetTwoFactor(ctx context.Context, userID string) (TwoFactor, error)
+	SetTotpSecret(ctx context.Context, userID, secret string) (bool, error)
+	ConfirmTotp(ctx context.Context, userID, version string, counter int64, codes []string) (ConfirmOutcome, error)
+	DisableTotp(ctx context.Context, userID, version string, proof FactorProof) (FactorOutcome, error)
+	ReplaceRecoveryCodes(ctx context.Context, userID, version string, proof FactorProof, codes []string) (FactorOutcome, error)
+	ResetTotp(ctx context.Context, userID string) error
+	AdvanceTotpCounter(ctx context.Context, userID, version string, counter int64) (bool, error)
 }
 
-// RecoveryCodeStore persists and consumes one-time recovery codes. It takes the plaintext codes: the
-// store hashes them (a keyed HMAC) so the hashing choice stays an adapter concern, like the password
-// verifier. ConsumeCode reports whether the presented code matched a live code and, as a side effect,
-// consumes it; the match is atomic against a concurrent replay of the same code.
+// RecoveryCodeStore consumes a matching live recovery code for an enabled factor.
+// The adapter hashes the plaintext code.
 type RecoveryCodeStore interface {
-	InsertCodes(context.Context, string, []string) error
-	ConsumeCode(context.Context, string, string) (bool, error)
-	DeleteCodes(context.Context, string) error
+	ConsumeCode(ctx context.Context, userID, code string) (bool, error)
 }
 
 type PendingTwoFactor struct {

@@ -191,6 +191,98 @@ No schema or wire change: `00032` only clears data, so the previous binary reads
 - R27 (on `ac941732`): **BLOCKED** — B1 the seed fixture dirtied only the counter and codes, so a retained secret passed (→ every factor field dirtied, one omission mutant per reset); B2 the code `DELETE` could sit after `COMMIT` (→ inside the transaction, real-script failure case, after-commit mutant). R26 closed. Working file `docs/security/_wip-review-sa14-plan-r27.md` (local).
 - R28 (on `566bc9e0`): **ACCEPTED** — no blocking or non-blocking findings; R27 B1–B2 closed; adapter keeps database and transaction ownership (AGENTS.md Architecture), the full ordered gate matches AGENTS.md Verification. Working file `docs/security/_wip-review-sa14-plan-r28.md` (local).
 
+## Implementation evidence
+
+- Code: `74ae8fe3` (production, unit tests), `db28effd` (integration tests, e2e wait) on `fix/sa14-2fa-race`. `gofmt`, `go vet` (plain and `-tags integration`), `go test ./internal/identity/...` green.
+- `make integration` (2026-11-29, Kiri): identity package `ok` 232 s with every SA14 case; `course/adapters/postgres` failed on its shared 120 s test deadline at migration 31 (before `00032`) under load; rerun alone with the script's `TESTCONTAINERS_HOST_OVERRIDE` → `ok` 45.6 s. Three earlier manual reruns failed only because that override was missing (author's command error). The ordered `make check` re-runs the whole set.
+- Mutation sweep (2026-11-29, Courses 1; Codex declined to author mutants): 25 single-change mutants, each applied on HEAD, compiled, run with `-run '^(TestTwoFactorRepositoryAgainstPostgreSQL|TestSA14Migration32)$'` against PostgreSQL, then restored. Baseline green; **25 of 25 red**, every failure behavioural (no build error):
+
+| Mutant | First failing subtest |
+|---|---|
+| 01-lock-plain-read | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/enrol/enabled` |
+| 02-enrol-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/enrol/enabled` |
+| 03-confirm-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/confirm/enabled` |
+| 04-confirm-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/confirm/version` |
+| 05-confirm-stepused | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/confirm/counter` |
+| 06-confirm-no-delete | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback/confirm/lock-lifetime` |
+| 07-confirm-no-counter | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback` |
+| 08-change-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/totp/version` |
+| 09-change-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/totp/enabled` |
+| 10-change-replay | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/totp/counter` |
+| 11-clear-no-delete | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix` |
+| 12-advance-no-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-counter/version` |
+| 13-advance-no-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-counter/enabled` |
+| 14-advance-no-user | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-counter/enabled` |
+| 15-consume-no-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-recovery/enabled` |
+| 16-consume-no-owner | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/recovery/owner` |
+| 17-enable-plain-now | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14TimestampFloor/confirm` |
+| 18-seed-no-delete | `SA14IdentitySeed/clears-all-seven-seeded-factors` |
+| 19-seed-no-counter | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14IdentitySeed/clears-all-seven-seeded-factors` |
+| 20-mig-no-secret-arm | `TestSA14Migration32/pending_secret_only` |
+| 21-app-ignore-password | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ProofBoundaries/self-disable/wrong-password/totp` |
+| 22-app-reread-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ApplicationBinding/self-disable/totp` |
+| 23-confirm-commit-early | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback/confirm/lock-lifetime` |
+| 24-change-split-proof | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback/self-disable/totp/lock-lifetime` |
+| 25-delete-live-only | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix` |
+
+Batch 2 (2026-11-29, same method, baseline green): **10 of 10 red**:
+
+| Mutant | Failing subtest |
+|---|---|
+| 26-reset-pool-write | self-deadlock on the held row lock → the run times out (`AdvanceTotpCounter_consumes_each_step_at_most_once` 299 s, then `context deadline exceeded` across the matrix) — killed, by timeout rather than by an assertion |
+| 27-confirm-decrypted-compare | `SA14ContentionMatrix/confirm/version` |
+| 28-get-second-read-version | `SA14SingleFactorRead` |
+| 29-enrol-plain-now | `SA14TimestampFloor/enrol` |
+| 30-disable-plain-now | `SA14TimestampFloor/admin-reset` |
+| 31-advance-plain-now | `SA14TimestampFloor/login-counter` |
+| 32-consume-stray-stamp | `SA14LockLifetimeAndRollback/login-recovery/lock-lifetime` |
+| 33-seed-delete-after-commit | `SA14IdentitySeed/delete-error-rolls-back-all-seven` |
+| 34-delete-no-user | `SA14ResetFailure/self-disable/recovery/DELETE` |
+| 35-disable-no-user | `SA14ResetFailure/self-disable/recovery/DELETE` |
+
+Batch 3 (2026-11-29, after code review B1–B3 and fix `1acc1c30`; baseline green with the new B2 cases): **5 of 5 red** — 36-advance-version-hoist (`SA14ContentionMatrix/login-counter/version`), 37-enrol-commit-early (`SA14LockLifetimeAndRollback/enrol/lock-lifetime`), 38-change-commit-early (`…/self-disable/{totp,recovery}`, `…/regenerate/totp/lock-lifetime`), 39-reset-commit-early (`…/admin-reset/lock-lifetime`), 40-consume-commit-early (`…/login-recovery/lock-lifetime`). The shared mutants 24 (split proof) and 25 (live-only delete) failed on every path separately (both proof branches of self-disable and regeneration; confirm, reset), recorded in their logs.
+
+Batch 4 (2026-11-29, code review R2 B3: one guard at a time read from a plain pre-lock `SELECT` without `FOR UPDATE`, the locked read kept): **8 of 8 red**, each by its own matrix row — 41 enrol enabled (`SA14ContentionMatrix/enrol/enabled`), 42 confirm enabled (`…/confirm/enabled`), 43 confirm version (`…/confirm/version`), 44 confirm step (`…/confirm/counter`), 45 change enabled (`…/self-disable/{totp,recovery}/enabled`), 46 change version (`…/self-disable/{totp,recovery}/version`), 47 change replay (`…/self-disable/totp/counter`, `…/regenerate/totp/counter`), 48 login-recovery enabled (`…/login-recovery/enabled`). A first attempt of this batch used `LockUserTwoFactor` (with `FOR UPDATE`) as the «pre-read»; it waited on the holder and read the new state, so 7 of 8 survived — the instrument measured nothing; discarded and recorded here so the number is not mistaken for coverage.
+
+Batch 5 (2026-11-29, code review R3 B3): **5 of 5 red** — 49 seed `DELETE` without the owner filter, 50 seed without the secret reset, 51 seed without the flag reset (each `SA14IdentitySeed/clears-all-seven-seeded-factors`), 52 `00032` without the flag-only arm (`TestSA14Migration32/enabled_flag_only`), 53 `00032` without the counter-only arm (`TestSA14Migration32/counter_only`). Mutant 38 (early commit in self-disable/regeneration) failed on all four branches, including `SA14LockLifetimeAndRollback/regenerate/recovery/lock-lifetime`.
+
+Batch 6 (2026-11-29, code review R4 B3): **1 of 1 red** — 54 login-counter replay check hoisted out of the atomic `UPDATE` into a plain pre-read (`SA14ContentionMatrix/login-counter/counter`, also `AdvanceTotpCounter_consumes_each_step_at_most_once_(I-F5)`).
+
+Total 54 of 54 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
+
+
+
+## Ordered gate
+
+`make check` on Kiri (2026-11-29), six attempts on the code at `1acc1c30` and later (docs-only commits since):
+
+| Attempt | Result |
+|---|---|
+| 1 | every step before e2e green (integration identity `ok`); e2e 138 passed, 2 failed (ASR C18, discussion K23 — timing), 37 did not run (dependent `playback`/`media`/`recovery` projects skip after any `chromium` failure) |
+| 2 | stopped by the author (code changed after code review R1) |
+| 3 | e2e 134 passed, 1 failed (subtitles E9 — timing), 42 did not run |
+| 4 | e2e 131 passed, 4 failed (Acc01–Acc08 native form submit before hydration, ASR S6, ASR M3-R12b, audio S7 — timing under host load 22–32), 42 did not run |
+| 5 | failed at `make test`: 5 frontend unit timeouts at host load 166 (another project's storybook build and dev server) |
+| 6 | started after host load fell to 9: every step before e2e green; e2e **170 passed**, 1 failed (playback R04, the timing flake recorded in `_gotchas.md` 2026-10-14), 6 did not run |
+
+Isolated reruns after `make seed`: C18, K23 (attempt 1), E9, K20 pass; after attempt 6, R04 and all four `recovery` tests pass behind the T7 profile, teardown restores the defaults. Every failure was outside identity and passed alone; the 2FA journey Acc26–Acc29, Acc31 passed in every attempt. The login-budget check B19 did not run in attempt 6 (it skips after any failure; it passed in the isolated reruns). No single run was fully green: an honest limitation of this host, not a pass.
+
+## Code review
+
+`review_mode=independent_subagent` (Codex CLI); writer Courses 1. Working files `docs/security/_wip-review-sa14-code{,-r2,-r3,-r4,-r5}.md` (local).
+
+- R1 (on `0505d16c`): BLOCKED — B1 enrolment refused from an unlocked pre-read; B2 no version-before-replay precedence test; B3 missing isolated mutants. Fixed in `1acc1c30` (code, tests) and batches 3–6.
+- R2 (on `423b4094`), R3, R4: BLOCKED on B3 evidence only (guard hoists, seed and migration arms, login replay hoist); B1, B2 closed in R2.
+- R5 (on `096d4d09`): **PASS** — no blocking or non-blocking findings against plan rev 28.
+
 ## Readiness
 
-**READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
+**IMPLEMENTED, PR pending owner merge** (2026-11-29): code review R5 PASS; ordered gate evidence above (no single fully green run). Earlier: **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
+
+### B1–B2 code-review follow-up (2026-11-29)
+
+The owner requested “Fix two code-review findings on task SA14” at `0505d16c` on `fix/sa14-2fa-race`, with local Go checks and owner-run integration. Small fix **READY** against rev 28. The verified Courses checkout has no tracked changes at this checkpoint. The local review is the finding source. The HTTP enrolment handler delegates to `EnrollTwoFactor`, and `SetTotpSecret` already maps a missing user and decides the enabled refusal under its lock. Disable and regeneration share `changeFactor` and `factorOutcomeError`. The fix aligns enrolment with the accepted decision and extends the existing adapter and application proof cases. The scope and expected outcomes are explicit in B1–B2 and the accepted plan.
+
+B1 removed the unlocked enrolment read in `two_factor.go`. The regression failed before the fix and passed after it, alongside the A1 adapter-refusal case. B2 extended `sa14_application_integration_test.go` and `two_factor_test.go` for self-disable and regeneration with an already-recorded TOTP step or consumed recovery code on the enabled replacement. The integration cases assert `FactorChanged` and equality of the replacement's canonical snapshot. The application cases assert the domain error mapped to 409.
+
+Local verification at `0505d16c` with the three Go files and this task record modified: `gofmt -l ./internal` (no output), `go vet ./...`, `go vet -tags integration ./internal/identity/...`, and `go test ./internal/identity/...` all exited 0. Docker and the PostgreSQL integration run are reserved for the owner.
