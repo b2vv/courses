@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Date | 2026-11-28 (rev 23 (2026-11-29), after plan reviews R1–R22, all BLOCKED) |
+| Date | 2026-11-28 (rev 24 (2026-11-29), after plan reviews R1–R23, all BLOCKED) |
 | Source | `docs/design-pass/plan.md` §18, limitation Л5 («Серверна гонка … окрема задача»). Owner: «Fix 2FA» (2026-11-28) |
-| Root | `main` @ `ee6cc551`; branch `fix/sa14-2fa-race` from `main`; one writer (Courses 1). PR #124 (design-pass ACCT) is open separately; it touches no backend file but does touch `frontend/e2e/accounts.spec.ts` (see A8) |
+| Root | `main` @ `1ec08a4f`; branch `fix/sa14-2fa-race` from `main`; one writer (Courses 1). PR #124 (design-pass ACCT) is open separately; it touches no backend file but does touch `frontend/e2e/accounts.spec.ts` (see A8) |
 | Status | see «Readiness» |
 
 ## Problem
@@ -36,7 +36,7 @@ The api is the only process that writes `totp_*` or `recovery_codes` (the worker
 
 ## Scope and acceptance
 
-Every row's proof runs against PostgreSQL through the real repository unless marked *unit*. «Unchanged» always means the **canonical snapshot**: the stored ciphertext, `totp_enabled`, `totp_last_counter`, `updated_at`, `disabled_at`, `deleted_at`, and the exact set of recovery-code hashes with their `consumed_at`, read through a separate connection.
+Every row's proof runs against PostgreSQL through the real repository unless marked *unit*. «Unchanged» always means the **canonical snapshot**: the stored ciphertext, `totp_enabled`, `totp_last_counter`, `updated_at`, `disabled_at`, `deleted_at`, and the recovery-code rows as a **multiset** — `(id, code_hash, consumed_at)` sorted by `id`, so duplicates and row counts are compared, not just distinct hashes (review R23 B2); a returned batch is bound to storage by exactly one unconsumed row per returned code (count equal to the returned list and hashes equal as multisets). Snapshot timing (review R23 B1): in every holder case the *expected* snapshot is read **inside the holder transaction after its changes and before its commit**, and compared with a committed read on a separate connection after the waiting operation finished, so a loser that changes the row after the holder commits cannot become part of the baseline. read through a separate connection.
 
 | # | Observable behaviour | Proof |
 |---|---|---|
@@ -184,8 +184,9 @@ No schema or wire change: `00032` only clears data, so the previous binary reads
 - R20 (on `b1efdd5f`): **BLOCKED** — four findings, all on the rev-20 `updated_at` promise (design recipe inconsistent, mutants survive ordering checks, a waiting conditional `UPDATE` keeps its pre-lock value, `updated_at` missing from snapshots). Resolved by narrowing: D7 keeps today's semantics with residual N-g; `updated_at` joins every refusal/rollback/bystander snapshot. Working file `docs/security/_wip-review-sa14-plan-r20.md` (local).
 - R21 (on `e8c1c395`): **BLOCKED** — B1 a reset that began before a block commits would violate the `updated_at >= disabled_at` check and fail (→ `GREATEST` floor, block/reset interleaving case); B2 `updated_at` missing from the canonical snapshot (→ canonical snapshot used everywhere, pool-stamp mutant); B3 no equality check on code-only successes (→ equality, stray-stamp mutant). Working file `docs/security/_wip-review-sa14-plan-r21.md` (local).
 - R22 (on `ee6cc551`): **BLOCKED** — B1 confirm's literal `now()` and a single floor case for reset only (→ confirm recipe uses the floor; one floor case per independently written `users` assignment); B2 A1(ii) used a narrower snapshot (→ every snapshot reference is the canonical one). R21 B1, B3 closed. Working file `docs/security/_wip-review-sa14-plan-r22.md` (local).
-- R23: pending.
+- R23 (on `1ec08a4f`): **BLOCKED** — B1 the baseline could be read after the loser had already written (→ expected snapshot read in the holder before commit); B2 a hash set ignored duplicate rows (→ multiset snapshot, one row per returned code). R22 closed. Working file `docs/security/_wip-review-sa14-plan-r23.md` (local).
+- R24: pending.
 
 ## Readiness
 
-BLOCKED on the independent plan review R23.
+BLOCKED on the independent plan review R24.
