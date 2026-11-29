@@ -24,9 +24,12 @@ import (
 
 const twoFactorUserID = "44000000-0000-4000-8000-000000000001"
 
-func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
+// The same isolated database harness serves the adapter cases and the version-31 migration fixture.
+func openTwoFactorDatabase(t *testing.T, through int64) (context.Context, *postgrescontainer.PostgresContainer, *goose.Provider, *pgxpool.Pool) {
+	t.Helper()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	t.Cleanup(cancel)
 	container, err := containers.Start(ctx, func(ctx context.Context) (*postgrescontainer.PostgresContainer, error) {
 		return postgrescontainer.Run(ctx, "postgres:17.5",
 			postgrescontainer.WithDatabase("two_factor_test"),
@@ -39,7 +42,9 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		t.Fatalf("PostgreSQL integration requires Docker: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := container.Terminate(context.Background()); err != nil {
+		cleanup, stop := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stop()
+		if err := container.Terminate(cleanup); err != nil {
 			t.Errorf("terminate test container: %v", err)
 		}
 	})
@@ -51,20 +56,31 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	t.Cleanup(func() { _ = database.Close() })
 	migrations := filepath.Join("..", "..", "..", "..", "migrations")
 	provider, err := goose.NewProvider(goose.DialectPostgres, database, os.DirFS(migrations), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if through == 0 {
+		_, err = provider.Up(ctx)
+	} else {
+		_, err = provider.UpTo(ctx, through)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, connection)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
+
+	return ctx, container, provider, pool
+}
+
+func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
+	ctx, container, _, pool := openTwoFactorDatabase(t, 0)
 
 	repository := NewRepository(pool, passwords.NewVerifier(), testKeys())
 	if _, err := pool.Exec(ctx, `INSERT INTO users(id,email,display_name,role,password_hash,created_at,updated_at)
@@ -244,4 +260,22 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			t.Fatalf("remaining recovery codes=%d", remaining)
 		}
 	})
+	for _, tc := range []struct {
+		name string
+		run  func(*testing.T, context.Context, *pgxpool.Pool)
+	}{
+		{"SA14ContentionMatrix", testSA14ContentionMatrix},
+		{"SA14LockLifetimeAndRollback", testSA14LockLifetimeAndRollback},
+		{"SA14TimestampFloor", testSA14TimestampFloor},
+		{"SA14ApplicationBinding", testSA14ApplicationBinding},
+		{"SA14ConfirmationRaces", testSA14ConfirmationRaces},
+		{"SA14BatchFailureAndRetry", testSA14BatchFailureAndRetry},
+		{"SA14ProofBoundaries", testSA14ProofBoundaries},
+		{"SA14ResetFailure", testSA14ResetFailure},
+		{"SA14SingleFactorRead", testSA14SingleFactorRead},
+	} {
+		t.Run(tc.name, func(t *testing.T) { tc.run(t, ctx, pool) })
+	}
+	t.Run("SA14IdentitySeed", func(t *testing.T) { testSA14IdentitySeed(t, ctx, pool, container) })
+
 }
