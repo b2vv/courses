@@ -267,6 +267,10 @@ Total 54 of 54 mutants killed. Not run as separate mutants: guard hoisting into 
 
 Isolated reruns after `make seed`: C18, K23 (attempt 1), E9, K20 pass; after attempt 6, R04 and all four `recovery` tests pass behind the T7 profile, teardown restores the defaults. Every failure was outside identity and passed alone; the 2FA journey Acc26–Acc29, Acc31 passed in every attempt. The login-budget check B19 did not run in attempt 6 (it skips after any failure; it passed in the isolated reruns). No single run was fully green: an honest limitation of this host, not a pass.
 
+### Post-merge gate on `main` (2026-11-29/30)
+
+Owner «Так, запусти». Ordered `make check` on `main` at `7b0e300f` (after #124 and #125), started 23:29 at load 5: format, lint, typecheck, unit, integration and build passed; e2e 139 passed, 1 failed (En01: «Моє навчання» still showed «Перевіряємо сеанс» after 5 s under load), 37 did not run (its dependents), `GATE_EXIT=2`. The combined `accounts.spec.ts`, including Acc26–Acc31 (2.2 min), passed. Isolated reruns after `make seed`: En01 passed; setup and playback-profile 5 of 5; media, playback and recovery 33 passed, R04 failed again, 2 did not run; R04 with recovery then passed 5 of 5; teardown passed. Every test of the suite has a passing run on `main`; no single run was fully green.
+
 ## Code review
 
 `review_mode=independent_subagent` (Codex CLI); writer Courses 1. Working files `docs/security/_wip-review-sa14-code{,-r2,-r3,-r4,-r5}.md` (local).
