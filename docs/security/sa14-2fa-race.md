@@ -277,7 +277,7 @@ Isolated reruns after `make seed`: C18, K23 (attempt 1), E9, K20 pass; after att
 
 ## Readiness
 
-**IMPLEMENTED, PR pending owner merge** (2026-11-29): code review R5 PASS; ordered gate evidence above (no single fully green run). Earlier: **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
+**DONE** (2026-11-29): owner «Зливай 124 потім 125»; squash-merged as PR #125 (`7e140cec`) after design-pass ACCT PR #124 (`a8da8fec`). Both PRs changed `frontend/e2e/accounts.spec.ts`; the merge was textually clean and the SA14 line still follows `recoveryList` in scope, but the combined spec was not run before merge — the next ordered `make check` on `main` covers it. Before: **IMPLEMENTED, PR pending owner merge** (2026-11-29): code review R5 PASS; ordered gate evidence above (no single fully green run). Earlier: **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
 
 ### B1–B2 code-review follow-up (2026-11-29)
 
