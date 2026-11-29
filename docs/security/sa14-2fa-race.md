@@ -244,7 +244,9 @@ Batch 3 (2026-11-29, after code review B1–B3 and fix `1acc1c30`; baseline gree
 
 Batch 4 (2026-11-29, code review R2 B3: one guard at a time read from a plain pre-lock `SELECT` without `FOR UPDATE`, the locked read kept): **8 of 8 red**, each by its own matrix row — 41 enrol enabled (`SA14ContentionMatrix/enrol/enabled`), 42 confirm enabled (`…/confirm/enabled`), 43 confirm version (`…/confirm/version`), 44 confirm step (`…/confirm/counter`), 45 change enabled (`…/self-disable/{totp,recovery}/enabled`), 46 change version (`…/self-disable/{totp,recovery}/version`), 47 change replay (`…/self-disable/totp/counter`, `…/regenerate/totp/counter`), 48 login-recovery enabled (`…/login-recovery/enabled`). A first attempt of this batch used `LockUserTwoFactor` (with `FOR UPDATE`) as the «pre-read»; it waited on the holder and read the new state, so 7 of 8 survived — the instrument measured nothing; discarded and recorded here so the number is not mistaken for coverage.
 
-Total 48 of 48 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
+Batch 5 (2026-11-29, code review R3 B3): **5 of 5 red** — 49 seed `DELETE` without the owner filter, 50 seed without the secret reset, 51 seed without the flag reset (each `SA14IdentitySeed/clears-all-seven-seeded-factors`), 52 `00032` without the flag-only arm (`TestSA14Migration32/enabled_flag_only`), 53 `00032` without the counter-only arm (`TestSA14Migration32/counter_only`). Mutant 38 (early commit in self-disable/regeneration) failed on all four branches, including `SA14LockLifetimeAndRollback/regenerate/recovery/lock-lifetime`.
+
+Total 53 of 53 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
 
 ## Readiness
 
