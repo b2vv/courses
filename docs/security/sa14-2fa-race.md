@@ -189,8 +189,8 @@ No schema or wire change: `00032` only clears data, so the previous binary reads
 - R25 (on `852cd8d3`): **BLOCKED** — one finding: cleanup fixtures held only live codes, so a live-only `DELETE` passed (→ live and consumed rows in every cleanup fixture, live-only mutant per statement). R24 closed. Working file `docs/security/_wip-review-sa14-plan-r25.md` (local).
 - R26 (on `fdbcd3a0`): **BLOCKED** — B1 a zero-row assertion contradicted the issuers' postcondition (→ zero for pure resets, exact new batch for issuers); B2 the seed case dirtied one seeded user (→ every seeded owner). R25 closed. Working file `docs/security/_wip-review-sa14-plan-r26.md` (local).
 - R27 (on `ac941732`): **BLOCKED** — B1 the seed fixture dirtied only the counter and codes, so a retained secret passed (→ every factor field dirtied, one omission mutant per reset); B2 the code `DELETE` could sit after `COMMIT` (→ inside the transaction, real-script failure case, after-commit mutant). R26 closed. Working file `docs/security/_wip-review-sa14-plan-r27.md` (local).
-- R28: pending.
+- R28 (on `566bc9e0`): **ACCEPTED** — no blocking or non-blocking findings; R27 B1–B2 closed; adapter keeps database and transaction ownership (AGENTS.md Architecture), the full ordered gate matches AGENTS.md Verification. Working file `docs/security/_wip-review-sa14-plan-r28.md` (local).
 
 ## Readiness
 
-BLOCKED on the independent plan review R28.
+**READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
