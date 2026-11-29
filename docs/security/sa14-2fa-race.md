@@ -191,6 +191,57 @@ No schema or wire change: `00032` only clears data, so the previous binary reads
 - R27 (on `ac941732`): **BLOCKED** — B1 the seed fixture dirtied only the counter and codes, so a retained secret passed (→ every factor field dirtied, one omission mutant per reset); B2 the code `DELETE` could sit after `COMMIT` (→ inside the transaction, real-script failure case, after-commit mutant). R26 closed. Working file `docs/security/_wip-review-sa14-plan-r27.md` (local).
 - R28 (on `566bc9e0`): **ACCEPTED** — no blocking or non-blocking findings; R27 B1–B2 closed; adapter keeps database and transaction ownership (AGENTS.md Architecture), the full ordered gate matches AGENTS.md Verification. Working file `docs/security/_wip-review-sa14-plan-r28.md` (local).
 
+## Implementation evidence
+
+- Code: `74ae8fe3` (production, unit tests), `db28effd` (integration tests, e2e wait) on `fix/sa14-2fa-race`. `gofmt`, `go vet` (plain and `-tags integration`), `go test ./internal/identity/...` green.
+- `make integration` (2026-11-29, Kiri): identity package `ok` 232 s with every SA14 case; `course/adapters/postgres` failed on its shared 120 s test deadline at migration 31 (before `00032`) under load; rerun alone with the script's `TESTCONTAINERS_HOST_OVERRIDE` → `ok` 45.6 s. Three earlier manual reruns failed only because that override was missing (author's command error). The ordered `make check` re-runs the whole set.
+- Mutation sweep (2026-11-29, Courses 1; Codex declined to author mutants): 25 single-change mutants, each applied on HEAD, compiled, run with `-run '^(TestTwoFactorRepositoryAgainstPostgreSQL|TestSA14Migration32)$'` against PostgreSQL, then restored. Baseline green; **25 of 25 red**, every failure behavioural (no build error):
+
+| Mutant | First failing subtest |
+|---|---|
+| 01-lock-plain-read | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/enrol/enabled` |
+| 02-enrol-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/enrol/enabled` |
+| 03-confirm-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/confirm/enabled` |
+| 04-confirm-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/confirm/version` |
+| 05-confirm-stepused | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/confirm/counter` |
+| 06-confirm-no-delete | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback/confirm/lock-lifetime` |
+| 07-confirm-no-counter | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback` |
+| 08-change-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/totp/version` |
+| 09-change-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/totp/enabled` |
+| 10-change-replay | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/totp/counter` |
+| 11-clear-no-delete | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix` |
+| 12-advance-no-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-counter/version` |
+| 13-advance-no-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-counter/enabled` |
+| 14-advance-no-user | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-counter/enabled` |
+| 15-consume-no-enabled | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/login-recovery/enabled` |
+| 16-consume-no-owner | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix/self-disable/recovery/owner` |
+| 17-enable-plain-now | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14TimestampFloor/confirm` |
+| 18-seed-no-delete | `SA14IdentitySeed/clears-all-seven-seeded-factors` |
+| 19-seed-no-counter | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14IdentitySeed/clears-all-seven-seeded-factors` |
+| 20-mig-no-secret-arm | `TestSA14Migration32/pending_secret_only` |
+| 21-app-ignore-password | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ProofBoundaries/self-disable/wrong-password/totp` |
+| 22-app-reread-version | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ApplicationBinding/self-disable/totp` |
+| 23-confirm-commit-early | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback/confirm/lock-lifetime` |
+| 24-change-split-proof | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14LockLifetimeAndRollback/self-disable/totp/lock-lifetime` |
+| 25-delete-live-only | `TestTwoFactorRepositoryAgainstPostgreSQL/SA14ContentionMatrix` |
+
+Batch 2 (2026-11-29, same method, baseline green): **10 of 10 red**:
+
+| Mutant | Failing subtest |
+|---|---|
+| 26-reset-pool-write | self-deadlock on the held row lock → the run times out (`AdvanceTotpCounter_consumes_each_step_at_most_once` 299 s, then `context deadline exceeded` across the matrix) — killed, by timeout rather than by an assertion |
+| 27-confirm-decrypted-compare | `SA14ContentionMatrix/confirm/version` |
+| 28-get-second-read-version | `SA14SingleFactorRead` |
+| 29-enrol-plain-now | `SA14TimestampFloor/enrol` |
+| 30-disable-plain-now | `SA14TimestampFloor/admin-reset` |
+| 31-advance-plain-now | `SA14TimestampFloor/login-counter` |
+| 32-consume-stray-stamp | `SA14LockLifetimeAndRollback/login-recovery/lock-lifetime` |
+| 33-seed-delete-after-commit | `SA14IdentitySeed/delete-error-rolls-back-all-seven` |
+| 34-delete-no-user | `SA14ResetFailure/self-disable/recovery/DELETE` |
+| 35-disable-no-user | `SA14ResetFailure/self-disable/recovery/DELETE` |
+
+Total 35 of 35 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
+
 ## Readiness
 
 **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
