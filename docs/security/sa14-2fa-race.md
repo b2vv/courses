@@ -251,6 +251,22 @@ Batch 6 (2026-11-29, code review R4 B3): **1 of 1 red** — 54 login-counter rep
 Total 54 of 54 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
 
 
+
+## Ordered gate
+
+`make check` on Kiri (2026-11-29), six attempts on the code at `1acc1c30` and later (docs-only commits since):
+
+| Attempt | Result |
+|---|---|
+| 1 | every step before e2e green (integration identity `ok`); e2e 138 passed, 2 failed (ASR C18, discussion K23 — timing), 37 did not run (dependent `playback`/`media`/`recovery` projects skip after any `chromium` failure) |
+| 2 | stopped by the author (code changed after code review R1) |
+| 3 | e2e 134 passed, 1 failed (subtitles E9 — timing), 42 did not run |
+| 4 | e2e 131 passed, 4 failed (Acc01–Acc08 native form submit before hydration, ASR S6, ASR M3-R12b, audio S7 — timing under host load 22–32), 42 did not run |
+| 5 | failed at `make test`: 5 frontend unit timeouts at host load 166 (another project's storybook build and dev server) |
+| 6 | started after host load fell to 9: every step before e2e green; e2e **170 passed**, 1 failed (playback R04, the timing flake recorded in `_gotchas.md` 2026-10-14), 6 did not run |
+
+Isolated reruns after `make seed`: C18, K23 (attempt 1), E9, K20 pass; after attempt 6, R04 and all four `recovery` tests pass behind the T7 profile, teardown restores the defaults. Every failure was outside identity and passed alone; the 2FA journey Acc26–Acc29, Acc31 passed in every attempt. The login-budget check B19 did not run in attempt 6 (it skips after any failure; it passed in the isolated reruns). No single run was fully green: an honest limitation of this host, not a pass.
+
 ## Code review
 
 `review_mode=independent_subagent` (Codex CLI); writer Courses 1. Working files `docs/security/_wip-review-sa14-code{,-r2,-r3,-r4,-r5}.md` (local).
@@ -261,7 +277,7 @@ Total 54 of 54 mutants killed. Not run as separate mutants: guard hoisting into 
 
 ## Readiness
 
-**READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
+**IMPLEMENTED, PR pending owner merge** (2026-11-29): code review R5 PASS; ordered gate evidence above (no single fully green run). Earlier: **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
 
 ### B1–B2 code-review follow-up (2026-11-29)
 
