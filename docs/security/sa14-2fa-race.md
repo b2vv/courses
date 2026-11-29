@@ -240,8 +240,18 @@ Batch 2 (2026-11-29, same method, baseline green): **10 of 10 red**:
 | 34-delete-no-user | `SA14ResetFailure/self-disable/recovery/DELETE` |
 | 35-disable-no-user | `SA14ResetFailure/self-disable/recovery/DELETE` |
 
-Total 35 of 35 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
+Batch 3 (2026-11-29, after code review B1–B3 and fix `1acc1c30`; baseline green with the new B2 cases): **5 of 5 red** — 36-advance-version-hoist (`SA14ContentionMatrix/login-counter/version`), 37-enrol-commit-early (`SA14LockLifetimeAndRollback/enrol/lock-lifetime`), 38-change-commit-early (`…/self-disable/{totp,recovery}`, `…/regenerate/totp/lock-lifetime`), 39-reset-commit-early (`…/admin-reset/lock-lifetime`), 40-consume-commit-early (`…/login-recovery/lock-lifetime`). The shared mutants 24 (split proof) and 25 (live-only delete) failed on every path separately (both proof branches of self-disable and regeneration; confirm, reset), recorded in their logs.
+
+Total 40 of 40 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
 
 ## Readiness
 
 **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
+
+### B1–B2 code-review follow-up (2026-11-29)
+
+The owner requested “Fix two code-review findings on task SA14” at `0505d16c` on `fix/sa14-2fa-race`, with local Go checks and owner-run integration. Small fix **READY** against rev 28. The verified Courses checkout has no tracked changes at this checkpoint. The local review is the finding source. The HTTP enrolment handler delegates to `EnrollTwoFactor`, and `SetTotpSecret` already maps a missing user and decides the enabled refusal under its lock. Disable and regeneration share `changeFactor` and `factorOutcomeError`. The fix aligns enrolment with the accepted decision and extends the existing adapter and application proof cases. The scope and expected outcomes are explicit in B1–B2 and the accepted plan.
+
+B1 removed the unlocked enrolment read in `two_factor.go`. The regression failed before the fix and passed after it, alongside the A1 adapter-refusal case. B2 extended `sa14_application_integration_test.go` and `two_factor_test.go` for self-disable and regeneration with an already-recorded TOTP step or consumed recovery code on the enabled replacement. The integration cases assert `FactorChanged` and equality of the replacement's canonical snapshot. The application cases assert the domain error mapped to 409.
+
+Local verification at `0505d16c` with the three Go files and this task record modified: `gofmt -l ./internal` (no output), `go vet ./...`, `go vet -tags integration ./internal/identity/...`, and `go test ./internal/identity/...` all exited 0. Docker and the PostgreSQL integration run are reserved for the owner.
