@@ -250,6 +250,15 @@ Batch 6 (2026-11-29, code review R4 B3): **1 of 1 red** — 54 login-counter rep
 
 Total 54 of 54 mutants killed. Not run as separate mutants: guard hoisting into a preceding plain `SELECT` per matrix row (the lock-removal mutant 01 and the per-guard rows cover the same schedule); the plan's named equivalents (reset ordering, code-live rows, login counter lock).
 
+
+## Code review
+
+`review_mode=independent_subagent` (Codex CLI); writer Courses 1. Working files `docs/security/_wip-review-sa14-code{,-r2,-r3,-r4,-r5}.md` (local).
+
+- R1 (on `0505d16c`): BLOCKED — B1 enrolment refused from an unlocked pre-read; B2 no version-before-replay precedence test; B3 missing isolated mutants. Fixed in `1acc1c30` (code, tests) and batches 3–6.
+- R2 (on `423b4094`), R3, R4: BLOCKED on B3 evidence only (guard hoists, seed and migration arms, login replay hoist); B1, B2 closed in R2.
+- R5 (on `096d4d09`): **PASS** — no blocking or non-blocking findings against plan rev 28.
+
 ## Readiness
 
 **READY** (2026-11-29): plan rev 28 accepted by the independent review R28 after R1–R27; owner decisions «Fix 2FA», D5 (migration `00032`) and «запускай ревʼю поки нічого не буде знайдено». Next: implementation on `fix/sa14-2fa-race` from `main`, the mutation sweep recorded here, full `make integration`, ordered `make check`, independent Codex code review, PR.
