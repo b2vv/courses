@@ -33,6 +33,9 @@ type Repository struct {
 	passwords Passwords
 	random    io.Reader
 	keys      *identitycrypto.Keys
+
+	afterDecision func(ctx context.Context, op string, tx pgx.Tx)
+	beforeCommit  func(ctx context.Context, op string, tx pgx.Tx) error
 }
 
 var _ ports.UserWriter = (*Repository)(nil)
@@ -332,96 +335,198 @@ func (repository *Repository) GetTwoFactor(ctx context.Context, userID string) (
 	if err != nil {
 		return ports.TwoFactor{}, persistenceError(err)
 	}
-	secret := ""
+	secret, version := "", ""
 	if row.TotpSecret.Valid {
+		version = row.TotpSecret.String
 		// Stored ciphertext is decrypted on read; a NULL secret (not enrolled) is left empty without a
 		// decrypt call. A decryption failure is surfaced, never silently treated as plaintext — the
 		// format is forward-only (SA13-I / I-F6).
-		plaintext, err := repository.keys.DecryptSecret(row.TotpSecret.String)
+		plaintext, err := repository.keys.DecryptSecret(version)
 		if err != nil {
 			return ports.TwoFactor{}, persistenceError(err)
 		}
 		secret = plaintext
 	}
-	return ports.TwoFactor{Secret: secret, Enabled: row.TotpEnabled}, nil
+	return ports.TwoFactor{Secret: secret, Enabled: row.TotpEnabled, Version: version}, nil
 }
 
-func (repository *Repository) SetTotpSecret(ctx context.Context, userID, secret string) error {
+func (repository *Repository) SetTotpSecret(ctx context.Context, userID, secret string) (bool, error) {
+	const op = "SetTotpSecret"
+	tx, row, err := repository.lockTwoFactor(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	defer rollback(tx)
+	if row.TotpEnabled {
+		return false, nil
+	}
+	repository.factorDecision(ctx, op, tx)
+
 	encrypted, err := repository.keys.EncryptSecret(secret)
 	if err != nil {
-		return persistenceError(err)
+		return false, persistenceError(err)
 	}
-	rows, err := generated.New(repository.pool).SetUserTotpSecret(ctx, generated.SetUserTotpSecretParams{UserID: userID, TotpSecret: encrypted})
+	queries := generated.New(tx)
+	if err := requireFactorWrite(queries.SetUserTotpSecret(ctx, generated.SetUserTotpSecretParams{
+		UserID: userID, TotpSecret: encrypted,
+	})); err != nil {
+		return false, err
+	}
+	if err := repository.commitFactor(ctx, op, tx); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (repository *Repository) ConfirmTotp(ctx context.Context, userID, version string, counter int64, codes []string) (ports.ConfirmOutcome, error) {
+	const op = "ConfirmTotp"
+	tx, row, err := repository.lockTwoFactor(ctx, userID)
 	if err != nil {
-		return persistenceError(err)
+		return 0, err
 	}
-	if rows != 1 {
-		return domain.ErrUserNotFound
+	defer rollback(tx)
+	switch {
+	case row.TotpEnabled:
+		return ports.AlreadyEnabled, nil
+	case !row.TotpSecret.Valid || row.TotpSecret.String != version:
+		return ports.SecretChanged, nil
+	case row.TotpLastCounter >= counter:
+		return ports.StepUsed, nil
+	}
+	repository.factorDecision(ctx, op, tx)
+
+	queries := generated.New(tx)
+	if _, err := queries.DeleteRecoveryCodesForUser(ctx, userID); err != nil {
+		return 0, persistenceError(err)
+	}
+	if err := requireFactorWrite(queries.EnableUserTotp(ctx, generated.EnableUserTotpParams{
+		UserID: userID, Counter: counter,
+	})); err != nil {
+		return 0, err
+	}
+	if err := repository.insertRecoveryCodes(ctx, queries, userID, codes); err != nil {
+		return 0, err
+	}
+	if err := repository.commitFactor(ctx, op, tx); err != nil {
+		return 0, err
+	}
+	return ports.Enabled, nil
+}
+
+func (repository *Repository) DisableTotp(ctx context.Context, userID, version string, proof ports.FactorProof) (ports.FactorOutcome, error) {
+	return repository.changeFactor(ctx, "DisableTotp", userID, version, proof, func(queries *generated.Queries) error {
+		return clearTotp(ctx, queries, userID)
+	})
+}
+
+func (repository *Repository) ReplaceRecoveryCodes(ctx context.Context, userID, version string, proof ports.FactorProof, codes []string) (ports.FactorOutcome, error) {
+	return repository.changeFactor(ctx, "ReplaceRecoveryCodes", userID, version, proof, func(queries *generated.Queries) error {
+		if _, err := queries.DeleteRecoveryCodesForUser(ctx, userID); err != nil {
+			return persistenceError(err)
+		}
+		return repository.insertRecoveryCodes(ctx, queries, userID, codes)
+	})
+}
+
+func (repository *Repository) changeFactor(ctx context.Context, op, userID, version string, proof ports.FactorProof, write func(*generated.Queries) error) (ports.FactorOutcome, error) {
+	tx, row, err := repository.lockTwoFactor(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	defer rollback(tx)
+	if !row.TotpEnabled || !row.TotpSecret.Valid || row.TotpSecret.String != version {
+		return ports.FactorChanged, nil
+	}
+	if proof.RecoveryCode == "" && row.TotpLastCounter >= proof.Counter {
+		return ports.ProofInvalid, nil
+	}
+	repository.factorDecision(ctx, op, tx)
+
+	queries := generated.New(tx)
+	if proof.RecoveryCode != "" {
+		used, err := repository.consumeRecoveryCode(ctx, queries, userID, proof.RecoveryCode)
+		if err != nil {
+			return 0, err
+		}
+		if !used {
+			return ports.ProofInvalid, nil
+		}
+	} else if err := requireFactorWrite(queries.AdvanceUserTotpCounter(ctx, generated.AdvanceUserTotpCounterParams{
+		UserID: userID, Version: version, Counter: proof.Counter,
+	})); err != nil {
+		return 0, err
+	}
+	if err := write(queries); err != nil {
+		return 0, err
+	}
+	if err := repository.commitFactor(ctx, op, tx); err != nil {
+		return 0, err
+	}
+	return ports.Done, nil
+}
+
+func (repository *Repository) ResetTotp(ctx context.Context, userID string) error {
+	const op = "ResetTotp"
+	tx, _, err := repository.lockTwoFactor(ctx, userID)
+	if err != nil {
+		return err
+	}
+	defer rollback(tx)
+	repository.factorDecision(ctx, op, tx)
+
+	if err := clearTotp(ctx, generated.New(tx), userID); err != nil {
+		return err
+	}
+	return repository.commitFactor(ctx, op, tx)
+}
+
+func clearTotp(ctx context.Context, queries *generated.Queries, userID string) error {
+	if err := requireFactorWrite(queries.DisableUserTotp(ctx, userID)); err != nil {
+		return err
+	}
+	if _, err := queries.DeleteRecoveryCodesForUser(ctx, userID); err != nil {
+		return persistenceError(err)
 	}
 	return nil
 }
 
-func (repository *Repository) EnableTotp(ctx context.Context, userID string) error {
-	rows, err := generated.New(repository.pool).EnableUserTotp(ctx, userID)
-	if err != nil {
-		return persistenceError(err)
-	}
-	if rows != 1 {
-		return domain.ErrUserNotFound
-	}
-	return nil
-}
-
-func (repository *Repository) DisableTotp(ctx context.Context, userID string) error {
-	rows, err := generated.New(repository.pool).DisableUserTotp(ctx, userID)
-	if err != nil {
-		return persistenceError(err)
-	}
-	if rows != 1 {
-		return domain.ErrUserNotFound
-	}
-	return nil
-}
-
-// AdvanceTotpCounter consumes a TOTP step. The conditional UPDATE (totp_last_counter < counter) only
-// touches a row when the step is strictly newer than the one already recorded, so RowsAffected == 1
-// means the step was accepted and 0 means it was a replay (or the account no longer exists). The
-// strict comparison makes concurrent submissions of the same code race-safe: exactly one wins.
-func (repository *Repository) AdvanceTotpCounter(ctx context.Context, userID string, counter int64) (bool, error) {
-	rows, err := generated.New(repository.pool).AdvanceUserTotpCounter(ctx, generated.AdvanceUserTotpCounterParams{Counter: counter, UserID: userID})
+func (repository *Repository) AdvanceTotpCounter(ctx context.Context, userID, version string, counter int64) (bool, error) {
+	rows, err := generated.New(repository.pool).AdvanceUserTotpCounter(ctx, generated.AdvanceUserTotpCounterParams{
+		UserID: userID, Version: version, Counter: counter,
+	})
 	if err != nil {
 		return false, persistenceError(err)
 	}
 	return rows == 1, nil
 }
 
-func (repository *Repository) InsertCodes(ctx context.Context, userID string, codes []string) error {
-	tx, err := repository.pool.Begin(ctx)
+func (repository *Repository) ConsumeCode(ctx context.Context, userID, code string) (bool, error) {
+	const op = "ConsumeCode"
+	tx, row, err := repository.lockTwoFactor(ctx, userID)
+	if errors.Is(err, domain.ErrUserNotFound) {
+		return false, nil
+	}
 	if err != nil {
-		return persistenceError(err)
+		return false, err
 	}
-	queries := generated.New(tx)
-	for _, code := range codes {
-		id, err := repository.newUUID()
-		if err != nil {
-			rollback(tx)
-			return domain.ErrDependencyUnavailable
-		}
-		if err := queries.InsertRecoveryCode(ctx, generated.InsertRecoveryCodeParams{
-			ID: id, UserID: userID, CodeHash: repository.keys.RecoveryHash(code),
-		}); err != nil {
-			rollback(tx)
-			return persistenceError(err)
-		}
+	defer rollback(tx)
+	if !row.TotpEnabled {
+		return false, nil
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return persistenceError(err)
+	repository.factorDecision(ctx, op, tx)
+
+	used, err := repository.consumeRecoveryCode(ctx, generated.New(tx), userID, code)
+	if err != nil || !used {
+		return false, err
 	}
-	return nil
+	if err := repository.commitFactor(ctx, op, tx); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
-func (repository *Repository) ConsumeCode(ctx context.Context, userID string, code string) (bool, error) {
-	_, err := generated.New(repository.pool).ConsumeRecoveryCode(ctx, generated.ConsumeRecoveryCodeParams{
+func (repository *Repository) consumeRecoveryCode(ctx context.Context, queries *generated.Queries, userID, code string) (bool, error) {
+	_, err := queries.ConsumeRecoveryCode(ctx, generated.ConsumeRecoveryCodeParams{
 		UserID: userID, CodeHash: repository.keys.RecoveryHash(code),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -433,9 +538,61 @@ func (repository *Repository) ConsumeCode(ctx context.Context, userID string, co
 	return true, nil
 }
 
-func (repository *Repository) DeleteCodes(ctx context.Context, userID string) error {
-	if _, err := generated.New(repository.pool).DeleteRecoveryCodesForUser(ctx, userID); err != nil {
+func (repository *Repository) insertRecoveryCodes(ctx context.Context, queries *generated.Queries, userID string, codes []string) error {
+	for _, code := range codes {
+		id, err := repository.newUUID()
+		if err != nil {
+			return domain.ErrDependencyUnavailable
+		}
+		if err := queries.InsertRecoveryCode(ctx, generated.InsertRecoveryCodeParams{
+			ID: id, UserID: userID, CodeHash: repository.keys.RecoveryHash(code),
+		}); err != nil {
+			return persistenceError(err)
+		}
+	}
+	return nil
+}
+
+func (repository *Repository) lockTwoFactor(ctx context.Context, userID string) (pgx.Tx, generated.LockUserTwoFactorRow, error) {
+	tx, err := repository.pool.Begin(ctx)
+	if err != nil {
+		return nil, generated.LockUserTwoFactorRow{}, persistenceError(err)
+	}
+	row, err := generated.New(tx).LockUserTwoFactor(ctx, userID)
+	if err != nil {
+		rollback(tx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, row, domain.ErrUserNotFound
+		}
+		return nil, row, persistenceError(err)
+	}
+	return tx, row, nil
+}
+
+func (repository *Repository) factorDecision(ctx context.Context, op string, tx pgx.Tx) {
+	if repository.afterDecision != nil {
+		repository.afterDecision(ctx, op, tx)
+	}
+}
+
+func (repository *Repository) commitFactor(ctx context.Context, op string, tx pgx.Tx) error {
+	if repository.beforeCommit != nil {
+		if err := repository.beforeCommit(ctx, op, tx); err != nil {
+			return persistenceError(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return persistenceError(err)
+	}
+	return nil
+}
+
+func requireFactorWrite(rows int64, err error) error {
+	if err != nil {
+		return persistenceError(err)
+	}
+	if rows != 1 {
+		return domain.ErrUserNotFound
 	}
 	return nil
 }

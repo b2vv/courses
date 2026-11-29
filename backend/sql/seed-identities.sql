@@ -1,6 +1,7 @@
 -- Local development identity fixtures. All rows commit together and reconcile to this file.
 BEGIN;
 LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+WITH seeded AS (
 INSERT INTO users (id, email, display_name, role, password_hash, email_verified) VALUES
 ('40000000-0000-4000-8000-000000000001', 'student@courseforge.local', 'Студентка Курсу', 'student', '$argon2id$v=19$m=65536,t=3,p=2$c3R1ZGVudC1kZW1vLXNsdA$5S1MhXX3wgDMnIKuygFRfUNVvTtRktPECxV3ZUBg0is', true),
 ('40000000-0000-4000-8000-000000000002', 'instructor@courseforge.local', 'Викладач Курсу', 'instructor', '$argon2id$v=19$m=65536,t=3,p=2$aW5zdHJ1Y3Rvci1zZWVkIQ$zjeAhI2zv+SPciv5gZZegL3BFoWNrJGqMg721CkxRrI', true),
@@ -21,7 +22,12 @@ ON CONFLICT (id) DO UPDATE SET
     -- and a stray enrollment cannot persist across runs and block the auth.setup session.
     totp_secret = NULL,
     totp_enabled = false,
+    totp_last_counter = 0,
     disabled_at = NULL,
     deleted_at = NULL,
-    updated_at = now();
+    updated_at = now()
+RETURNING id
+)
+DELETE FROM recovery_codes
+WHERE user_id IN (SELECT id FROM seeded);
 COMMIT;

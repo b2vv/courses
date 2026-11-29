@@ -12,6 +12,7 @@ import (
 	"time"
 
 	passwords "courses/internal/identity/adapters/argon2id"
+	"courses/internal/identity/ports"
 	containers "courses/internal/testsupport/containers"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -71,14 +72,38 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	enroll := func(t *testing.T) string {
+		t.Helper()
+		stored, err := repository.SetTotpSecret(ctx, twoFactorUserID, "JBSWY3DPEHPK3PXP")
+		if err != nil || !stored {
+			t.Fatalf("store enrolled secret = %t, %v", stored, err)
+		}
+		state, err := repository.GetTwoFactor(ctx, twoFactorUserID)
+		if err != nil || state.Version == "" {
+			t.Fatalf("read enrolled version: %v", err)
+		}
+		return state.Version
+	}
+	confirm := func(t *testing.T, version string, counter int64, codes []string) {
+		t.Helper()
+		outcome, err := repository.ConfirmTotp(ctx, twoFactorUserID, version, counter, codes)
+		if err != nil || outcome != ports.Enabled {
+			t.Fatalf("confirm = %v, %v", outcome, err)
+		}
+	}
+	reset := func(t *testing.T) {
+		t.Helper()
+		if err := repository.ResetTotp(ctx, twoFactorUserID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	t.Run("TOTP state follows enrollment lifecycle", func(t *testing.T) {
 		state, err := repository.GetTwoFactor(ctx, twoFactorUserID)
 		if err != nil || state.Secret != "" || state.Enabled {
 			t.Fatalf("default state=%+v err=%v", state, err)
 		}
-		if err := repository.SetTotpSecret(ctx, twoFactorUserID, "JBSWY3DPEHPK3PXP"); err != nil {
-			t.Fatal(err)
-		}
+		version := enroll(t)
 		// The secret is encrypted at rest: the stored column must not be the plaintext, but must decrypt
 		// back to it (SA13-I / I-F6a).
 		var storedSecret string
@@ -92,18 +117,17 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			t.Fatalf("stored ciphertext did not decrypt: got %q err=%v", decrypted, err)
 		}
 		state, err = repository.GetTwoFactor(ctx, twoFactorUserID)
-		if err != nil || state.Secret != "JBSWY3DPEHPK3PXP" || state.Enabled {
+		if err != nil || state.Secret != "JBSWY3DPEHPK3PXP" || state.Enabled || state.Version != storedSecret {
 			t.Fatalf("pending state=%+v err=%v", state, err)
 		}
-		if err := repository.EnableTotp(ctx, twoFactorUserID); err != nil {
-			t.Fatal(err)
-		}
+		confirm(t, version, 1, nil)
 		state, err = repository.GetTwoFactor(ctx, twoFactorUserID)
 		if err != nil || !state.Enabled {
 			t.Fatalf("enabled state=%+v err=%v", state, err)
 		}
-		if err := repository.DisableTotp(ctx, twoFactorUserID); err != nil {
-			t.Fatal(err)
+		outcome, err := repository.DisableTotp(ctx, twoFactorUserID, version, ports.FactorProof{Counter: 2})
+		if err != nil || outcome != ports.Done {
+			t.Fatalf("disable = %v, %v", outcome, err)
 		}
 		state, err = repository.GetTwoFactor(ctx, twoFactorUserID)
 		if err != nil || state.Secret != "" || state.Enabled {
@@ -112,10 +136,9 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 	})
 
 	t.Run("AdvanceTotpCounter consumes each step at most once (I-F5)", func(t *testing.T) {
-		// Baseline the recorded step so the assertions do not depend on earlier subtests.
-		if _, err := pool.Exec(ctx, `UPDATE users SET totp_last_counter=100 WHERE id=$1`, twoFactorUserID); err != nil {
-			t.Fatal(err)
-		}
+		reset(t)
+		version := enroll(t)
+		confirm(t, version, 100, nil)
 		cases := []struct {
 			name    string
 			counter int64
@@ -127,7 +150,7 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			{"replay of the just-consumed step", 101, false},
 		}
 		for _, tc := range cases {
-			advanced, err := repository.AdvanceTotpCounter(ctx, twoFactorUserID, tc.counter)
+			advanced, err := repository.AdvanceTotpCounter(ctx, twoFactorUserID, version, tc.counter)
 			if err != nil || advanced != tc.want {
 				t.Fatalf("%s: advanced=%t err=%v, want %t", tc.name, advanced, err, tc.want)
 			}
@@ -147,7 +170,7 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 			go func(index int) {
 				defer wg.Done()
 				<-start
-				results[index], errs[index] = repository.AdvanceTotpCounter(ctx, twoFactorUserID, 500)
+				results[index], errs[index] = repository.AdvanceTotpCounter(ctx, twoFactorUserID, version, 500)
 			}(i)
 		}
 		close(start)
@@ -171,17 +194,34 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		for index := range codes {
 			codes[index] = "CODE" + string(rune('A'+index)) + "-0000"
 		}
-		if err := repository.InsertCodes(ctx, twoFactorUserID, codes); err != nil {
-			t.Fatal(err)
-		}
+		reset(t)
+		confirm(t, enroll(t), 1, codes)
 		// Codes are stored as a keyed HMAC, not reversible and not the plaintext: the row must equal the
 		// keyed hash of the code (SA13-I / I-F6b).
-		var storedHash string
-		if err := pool.QueryRow(ctx, `SELECT code_hash FROM recovery_codes WHERE user_id=$1 ORDER BY created_at LIMIT 1`, twoFactorUserID).Scan(&storedHash); err != nil {
+		hashes := make(map[string]int, len(codes))
+		for _, code := range codes {
+			hashes[testKeys().RecoveryHash(code)]++
+		}
+		rows, err := pool.Query(ctx, `SELECT code_hash FROM recovery_codes WHERE user_id=$1`, twoFactorUserID)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if storedHash == codes[0] || storedHash != testKeys().RecoveryHash(codes[0]) {
-			t.Fatalf("recovery code not stored as keyed HMAC: %q", storedHash)
+		defer rows.Close()
+		for rows.Next() {
+			var storedHash string
+			if err := rows.Scan(&storedHash); err != nil {
+				t.Fatal(err)
+			}
+			if hashes[storedHash] != 1 {
+				t.Fatal("unexpected or duplicate recovery hash")
+			}
+			delete(hashes, storedHash)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		if len(hashes) != 0 {
+			t.Fatalf("%d recovery codes were not stored as keyed HMACs", len(hashes))
 		}
 		consumed, err := repository.ConsumeCode(ctx, twoFactorUserID, codes[0])
 		if err != nil || !consumed {
@@ -195,9 +235,7 @@ func TestTwoFactorRepositoryAgainstPostgreSQL(t *testing.T) {
 		if err != nil || consumed {
 			t.Fatalf("unknown consume consumed=%t err=%v", consumed, err)
 		}
-		if err := repository.DeleteCodes(ctx, twoFactorUserID); err != nil {
-			t.Fatal(err)
-		}
+		reset(t)
 		var remaining int
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM recovery_codes WHERE user_id=$1`, twoFactorUserID).Scan(&remaining); err != nil {
 			t.Fatal(err)
