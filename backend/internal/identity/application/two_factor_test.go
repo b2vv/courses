@@ -296,6 +296,20 @@ func TestEnrollTwoFactorMapsStoreRefusal(t *testing.T) {
 	}
 }
 
+func TestEnrollTwoFactorUsesStoreDecisionWhenReadWouldReportEnabled(t *testing.T) {
+	enabled := ports.TwoFactor{Secret: twoFactorSecret, Version: "previous", Enabled: true}
+	store := &twoFactorStore{readState: &enabled}
+	service := application.NewTwoFactor(store, store, nil, nil, time.Now)
+
+	result, err := service.EnrollTwoFactor(context.Background(), twoFactorUserID)
+	if err != nil || result.Secret == "" || result.URI == "" {
+		t.Fatalf("enroll result = %+v, %v", result, err)
+	}
+	if store.set != 1 || store.state.Secret != result.Secret || store.state.Enabled {
+		t.Fatal("store must persist the new unconfirmed secret")
+	}
+}
+
 func TestConfirmTwoFactorMapsStoreOutcomes(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	code := totp(twoFactorSecret, now)
@@ -336,23 +350,30 @@ func TestFactorChangesMapStoreOutcomes(t *testing.T) {
 		{"TOTP", totp(twoFactorSecret, now)},
 		{"recovery", recoveryCode},
 	}
+	cases := []struct {
+		name    string
+		changed bool
+		used    bool
+		want    error
+	}{
+		{"invalid proof", false, true, domain.ErrRecoveryCodeInvalid},
+		{"factor changed", true, false, domain.ErrTwoFactorNotEnabled},
+		{"factor changed with used proof", true, true, domain.ErrTwoFactorNotEnabled},
+	}
 	for _, operation := range []string{"disable", "regenerate"} {
 		for _, proof := range proofs {
-			for _, changed := range []bool{false, true} {
-				outcome, want := "invalid proof", domain.ErrRecoveryCodeInvalid
-				if changed {
-					outcome, want = "factor changed", domain.ErrTwoFactorNotEnabled
-				}
-				t.Run(operation+"/"+proof.name+"/"+outcome, func(t *testing.T) {
+			for _, tc := range cases {
+				t.Run(operation+"/"+proof.name+"/"+tc.name, func(t *testing.T) {
 					read := ports.TwoFactor{Secret: twoFactorSecret, Enabled: true, Version: "original"}
 					state := read
-					var counter int64
-					if changed {
+					if tc.changed {
 						state.Version = "replacement"
-					} else {
+					}
+					var counter int64
+					if tc.used {
 						counter = now.Unix() / 30
 					}
-					store := &twoFactorStore{state: state, readState: &read, lastCounter: counter, codes: map[string]bool{recoveryCode: !changed}}
+					store := &twoFactorStore{state: state, readState: &read, lastCounter: counter, codes: map[string]bool{recoveryCode: tc.used}}
 					service := application.NewTwoFactor(store, store, nil, nil, func() time.Time { return now }, application.TwoFactorDependency{Passwords: &passwordVerifier{}})
 
 					var err error
@@ -365,10 +386,10 @@ func TestFactorChangesMapStoreOutcomes(t *testing.T) {
 							t.Fatal("refused regeneration returned recovery codes")
 						}
 					}
-					if !errors.Is(err, want) {
-						t.Fatalf("error = %v, want %v", err, want)
+					if !errors.Is(err, tc.want) {
+						t.Fatalf("error = %v, want %v", err, tc.want)
 					}
-					if store.state != state || store.lastCounter != counter || len(store.codes) != 1 || store.codes[recoveryCode] != !changed {
+					if store.state != state || store.lastCounter != counter || len(store.codes) != 1 || store.codes[recoveryCode] != tc.used {
 						t.Fatal("refused change altered factor state or its proof")
 					}
 				})

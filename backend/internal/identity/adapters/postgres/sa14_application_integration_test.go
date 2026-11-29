@@ -402,14 +402,17 @@ func testSA14ProofBoundaries(t *testing.T, root context.Context, pool *pgxpool.P
 			sa14Batch(t, replacement, pending, codes)
 			op.run(ctx, f, codes).check(t, ports.FactorChanged, nil)
 			sa14Equal(t, sa14Read(t, ctx, f.reader, f.id), replacement)
-			f.version = replacement.Version.String
+			current := f
+			current.version = replacement.Version.String
 			if op.recovery() {
-				sa14Consume.run(ctx, f, nil).check(t, true, nil)
+				sa14Consume.run(ctx, current, nil).check(t, true, nil)
 			} else {
-				sa14Advance.run(ctx, f, nil).check(t, true, nil)
+				sa14Advance.run(ctx, current, nil).check(t, true, nil)
 			}
 			used := sa14Read(t, ctx, f.reader, f.id)
-			op.run(ctx, f, codes).check(t, ports.ProofInvalid, nil)
+			op.run(ctx, current, codes).check(t, ports.ProofInvalid, nil)
+			sa14Equal(t, sa14Read(t, ctx, f.reader, f.id), used)
+			op.run(ctx, f, codes).check(t, ports.FactorChanged, nil)
 			sa14Equal(t, sa14Read(t, ctx, f.reader, f.id), used)
 		})
 	}

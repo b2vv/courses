@@ -56,13 +56,6 @@ func NewTwoFactor(store ports.TwoFactorStore, recovery ports.RecoveryCodeStore, 
 }
 
 func (service *TwoFactor) EnrollTwoFactor(ctx context.Context, userID string, accounts ...string) (EnrollTwoFactorResult, error) {
-	state, err := service.store.GetTwoFactor(ctx, userID)
-	if err != nil {
-		return EnrollTwoFactorResult{}, err
-	}
-	if state.Enabled {
-		return EnrollTwoFactorResult{}, domain.ErrTwoFactorAlreadyEnabled
-	}
 	secret, err := domain.GenerateTOTPSecret()
 	if err != nil {
 		return EnrollTwoFactorResult{}, domain.ErrDependencyUnavailable
