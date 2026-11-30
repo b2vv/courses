@@ -152,4 +152,4 @@ Boxes are CSS px, `x y w×h` from the top of the document, at 1440 unless named.
 
 ## Owner answers
 
-_Pending._
+2026-11-30, owner: «You all question need fix, because it's trouble» — every entry 1–15 is **yes, fix**, including the suspects and the taste entries. Recorded as the scope of the fix slice (plan §19).

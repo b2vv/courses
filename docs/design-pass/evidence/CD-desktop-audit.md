@@ -178,4 +178,4 @@ I read this as a **learning product for working developers**, in a calm, practic
 
 ## Owner answers
 
-_Pending._
+2026-11-30, owner: «You all question need fix, because it's trouble» — every entry 1–16 is **yes, fix**, including the suspects and the taste entries. Recorded as the scope of the fix slice (plan §19).
