@@ -2,6 +2,8 @@
 
 Для нової/відновленої задачі чинний phase/task plan є джерелом pre-code checkpoint (контракт — `ai-factory/pre-code-checkpoint.md` у керованому kit, правила Courses — [AGENTS.md](../AGENTS.md#ai-workflow)): acceptance, рішення/grilling, залежності, scoped impact і READY/BLOCKED. Схвалення фази/пакета не дає READY усім рядкам. Цей tracker лишається індексом фаз, без нового sprint registry; історичні результати не переписуються.
 
+**Записи задач (AI Factory work layout, власник 2026-11-30):** відкриті задачі — по файлу в [`work/tasks/`](tasks/), задача в роботі — у [`work/in-progress/`](in-progress/), закриті — вказівником у [`work/archive/`](archive/). Ця таблиця лишається індексом фаз і історією; рядок відкритої задачі посилається на її файл.
+
 Джерело scope: [spec](../docs/foundation/spec.md). Детальні файли, gates і acceptance links: [plan](../docs/foundation/plan.md). Стани: `planned` → `in_progress` → `done` або `blocked`. При завершенні рядок зберігається як archive pointer з посиланням на результат/commit і evidence в ledger; задачі не видаляються.
 
 | ID | Назва | Estimate | Depends on | Status | Result / archive pointer |
