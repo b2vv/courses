@@ -2937,6 +2937,7 @@ a.ui-button {
   white-space: pre-wrap;
 }
 .course-outline {
+  display: block;
   position: sticky;
   top: var(--space-4);
   max-block-size: calc(100vh - 2 * var(--space-4));

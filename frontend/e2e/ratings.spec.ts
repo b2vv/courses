@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import axe from 'axe-core';
 import type { AdminCourseTree } from '../src/adapters/api/generated/models';
-import { authFixtures, authStatePath } from './auth';
+import { authStatePath } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
 import { expectLessonSectionGaps, reviewSectionGaps } from './learn-layout';
@@ -567,7 +567,7 @@ for (const failRefresh of [false, true]) {
         Array.from({ length: 21 }, (_, index) => ({
           index: (failRefresh ? 620 : 590) + index,
           stars: 4,
-          body: `Other review ${index}`,
+          body: `Other review ${index} ${runNamespace}`,
         })),
       );
       const ownBody = `Original review ${runNamespace}`;
@@ -963,7 +963,7 @@ test('LD-15 a final learning page containing only the viewer’s review focuses 
       Array.from({ length: 20 }, (_, index) => ({
         index: 700 + index,
         stars: 4,
-        body: `Visible review ${index}`,
+        body: `Visible review ${index} ${runNamespace}`,
       })),
     );
     await page.goto(paths.lesson);
@@ -997,39 +997,49 @@ test('LD-15 a final learning page containing only the viewer’s review focuses 
   }
 });
 
+async function registerReviewViewer(request: APIRequestContext, baseURL: string, label: 'A' | 'B') {
+  const response = await request.post('/api/v1/auth/register', {
+    headers: origin(baseURL),
+    data: {
+      email: `${runNamespace}-viewer-${label.toLowerCase()}@example.test`,
+      password: randomUUID(),
+      displayName: `Review viewer ${label}`,
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const viewer: unknown = await response.json();
+  if (
+    typeof viewer !== 'object' ||
+    viewer === null ||
+    !('id' in viewer) ||
+    typeof viewer.id !== 'string'
+  )
+    throw new Error('Registration must return the viewer ID');
+  return viewer.id;
+}
+
 test('LD-11 (и) a held viewer-A PUT neither leaks flags nor disables viewer B in the same tab', async ({
   browser,
-  page,
   baseURL,
 }) => {
   if (baseURL === undefined) throw new Error('Playwright baseURL is required');
   const admin = await openAs(browser, baseURL, 'admin');
-  const viewerB = await openAs(browser, baseURL, 'instructor');
+  const viewerA = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+  const viewerB = await browser.newContext({ baseURL });
   const written = holdReviewRequest();
   try {
-    const owner = randomUUID();
+    // Registration issues disposable sessions without spending B19's /auth/login budget.
+    const a = await registerReviewViewer(viewerA.request, baseURL, 'A');
+    const b = await registerReviewViewer(viewerB.request, baseURL, 'B');
     await sql(
-      `INSERT INTO users (id, email, display_name, role, password_hash) SELECT ${literal(owner)}::uuid, ${literal(`${runNamespace}-owner@example.test`)}, 'Fixture owner', 'instructor', password_hash FROM users WHERE id = ${literal(instructorID)}`,
+      `UPDATE users SET email_verified = true WHERE id IN (${literal(a)}::uuid, ${literal(b)}::uuid)`,
     );
-    const course = await createCourse(admin.request, baseURL, 'ld-viewer-scope', {
-      instructor: owner,
-    });
+    const course = await createCourse(admin.request, baseURL, 'ld-viewer-scope');
     const paths = reviewPaths(course);
-    await seedProgress(course);
-    await seedProgress(course, instructorID);
+    await seedProgress(course, a);
+    await seedProgress(course, b);
     const headers = origin(baseURL);
-    // Sign out a disposable session, preserving the Playwright worker's shared storage-state session.
-    expect(
-      (
-        await page.request.post('/api/v1/auth/login', {
-          headers,
-          data: {
-            email: authFixtures.student.email,
-            password: authFixtures.student.password,
-          },
-        })
-      ).status(),
-    ).toBe(200);
+    const page = await viewerA.newPage();
     const bodyA = `Original review A ${runNamespace}`;
     const updatedA = `Updated review A ${runNamespace}`;
     const bodyB = `Review B ${runNamespace}`;
@@ -1063,28 +1073,45 @@ test('LD-11 (и) a held viewer-A PUT neither leaks flags nor disables viewer B i
     );
     await own.getByRole('button', { name: 'Зберегти' }).click();
     await expect.poll(() => held).toBe(true);
-    await page.getByRole('button', { name: 'Меню' }).click();
-    await page.getByRole('button', { name: 'Вийти' }).click();
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    const header = page.getByRole('banner');
+    const logout = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/auth/logout' &&
+        response.request().method() === 'POST',
+    );
+    await header.getByRole('button', { name: 'Вийти' }).click();
+    expect((await logout).status()).toBe(204);
     await expect(page).toHaveURL(/\/courses$/);
+    await expect(header.getByRole('link', { name: 'Увійти', exact: true })).toBeVisible();
+    // Install B's real session without reloading the document or clearing its query cache.
+    await viewerA.addCookies(await viewerB.cookies(baseURL));
     await page.evaluate(async (lesson) => {
       const router: unknown = Reflect.get(window, '__TSR_ROUTER__');
       if (typeof router !== 'object' || router === null) throw new Error('Missing app router');
       const navigate: unknown = Reflect.get(router, 'navigate');
       if (typeof navigate !== 'function') throw new Error('Missing app navigation');
-      await Reflect.apply(navigate, router, [{ to: '/login', search: { returnTo: lesson } }]);
-    }, paths.lesson);
-    await page.getByLabel('Електронна пошта').fill(authFixtures.instructor.email);
-    await page.getByLabel('Пароль').fill(authFixtures.instructor.password);
-    await page.getByRole('button', { name: 'Увійти', exact: true }).click();
+      await Reflect.apply(navigate, router, [{ to: '/learn/$', params: { _splat: lesson } }]);
+    }, `${course.slug}/${course.lessonId}`);
     await expect(page).toHaveURL(new RegExp(`${paths.lesson}$`));
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     await expect(own.getByText(bodyB)).toBeVisible();
     await expect(own.getByRole('button', { name: 'Видалити' })).toBeEnabled();
     await expect(list.getByText(updatedA)).toBeVisible();
     await expect(list.getByText(bodyB)).toHaveCount(0);
+    const saved = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === paths.own && response.request().method() === 'PUT',
+    );
     written.release();
+    expect((await saved).status()).toBe(200);
     await expect(own.getByText(bodyB)).toBeVisible();
+    await expect(own.getByRole('button', { name: 'Видалити' })).toBeEnabled();
+    await expect(list.getByText(updatedA)).toBeVisible();
+    await expect(list.getByText(bodyB)).toHaveCount(0);
   } finally {
     written.release();
+    await viewerA.close();
     await viewerB.close();
     await admin.close();
   }

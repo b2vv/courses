@@ -483,6 +483,9 @@ test.describe('discussion branches', () => {
     const slug = `${runNamespace}-refresh`;
     const admin = await openAs(browser, baseURL, 'admin');
     const student = await openAs(browser, baseURL, 'student');
+    const post = holdRequest();
+    const refresh = holdRequest();
+    const lastPost = holdRequest();
     try {
       const course = await createCourse(
         admin.request,
@@ -595,8 +598,6 @@ test.describe('discussion branches', () => {
       const warning = panel.locator('.discussion-warning');
       await expect(list.getByText('Cached root')).toBeVisible();
 
-      const post = holdRequest();
-      const refresh = holdRequest();
       heldWrite = post.promise;
       heldFirst = refresh.promise;
       await composer.fill('A new thread');
@@ -638,7 +639,7 @@ test.describe('discussion branches', () => {
       await expect(list.getByText('Older comment')).toBeVisible();
       expect(cursors.slice(-2)).toEqual(['updated-cursor', 'updated-cursor']);
 
-      const target = commentCard(page, 'Cached root');
+      const target = list.locator(`article[data-comment-id="${root.id}"]`);
       await target.getByRole('button', { name: /^(Reply|Відповісти)$/ }).click();
       const reply = target.getByRole('textbox', { name: /^(Reply|Відповідь)$/ });
       await reply.fill('Keep this reply');
@@ -705,7 +706,6 @@ test.describe('discussion branches', () => {
 
       // Leaving the discussion during a write preserves the viewer's new focus.
       omitCreated = false;
-      const lastPost = holdRequest();
       heldWrite = lastPost.promise;
       await composer.fill('Published without moving focus');
       await publish.click();
@@ -721,6 +721,9 @@ test.describe('discussion branches', () => {
       await expect(list.getByText('Published without moving focus')).toBeVisible();
       expect(await outside?.evaluate((node) => node === document.activeElement)).toBe(true);
     } finally {
+      post.release();
+      refresh.release();
+      lastPost.release();
       await student.close();
       await admin.close();
     }
