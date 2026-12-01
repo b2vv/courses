@@ -115,7 +115,10 @@ function reviewWriteOptions(viewerId: string, courseId: string) {
 function invalidateReviews(client: QueryClient, courseId: string) {
   // List and summary reads run independently of the own-review panel.
   const own = client.invalidateQueries({ queryKey: ['learn', 'review', courseId] });
-  void client.invalidateQueries({ queryKey: learningReviewsPrefix(courseId) });
+  const list = { queryKey: learningReviewsPrefix(courseId) };
+  // A save can finish while the list's first read is still pending.
+  void client.cancelQueries(list);
+  void client.invalidateQueries(list);
   void client.invalidateQueries({ queryKey: ['learn', 'course'] });
   void client.invalidateQueries({ queryKey: ['catalog'] });
   void client.invalidateQueries({ queryKey: ['course'] });

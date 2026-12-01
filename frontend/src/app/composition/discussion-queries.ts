@@ -38,7 +38,11 @@ function unwrap<T>(result: DiscussionResult<T>): T {
 }
 
 function invalidate(client: QueryClient, lessonId: string) {
-  return client.invalidateQueries({ queryKey: discussionPrefix(lessonId) });
+  const filters = { queryKey: discussionPrefix(lessonId) };
+  // Cancellation updates query state synchronously. Invalidate in the same turn so pagination
+  // and focus handling see the next read start without an intervening idle state.
+  void client.cancelQueries(filters);
+  return client.invalidateQueries(filters);
 }
 
 type ViewerLesson = { lessonId: string; viewerId: string };

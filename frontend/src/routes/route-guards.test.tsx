@@ -18,7 +18,7 @@ import { createAuthoring } from '../modules/admin';
 import { createAudioTracks, createLessonVideos } from '../modules/media';
 import type { AudioTrack, LessonVideo, AudioTrackRepository } from '../modules/media';
 import { createUserAdministration } from '../modules/admin';
-import { createCatalog } from '../modules/catalog';
+import { createApiCourseRepository, createCatalog } from '../modules/catalog';
 import { createSession } from '../modules/identity';
 import { createAdminQueries } from '../app/composition/admin-queries';
 import { createAdminUserQueries } from '../app/composition/admin-user-queries';
@@ -66,7 +66,11 @@ import { createAdminStatsQueries } from '../app/composition/admin-stats-queries'
 import type { PurchaseRepository } from '../modules/purchase';
 import type { TeachRepository } from '../modules/teach';
 import type { TranscriptRepository } from '../modules/transcript';
-import type { DiscussionPage, DiscussionRepository } from '../modules/discussion';
+import {
+  createApiDiscussionRepository,
+  type DiscussionPage,
+  type DiscussionRepository,
+} from '../modules/discussion';
 import type { CreatePlaybackMedia } from '../modules/playback';
 import type { LessonTranscript } from '../modules/transcript';
 import type { LearningCourse } from '../modules/playback';
@@ -2390,20 +2394,134 @@ test('LD-P locks discussion pagination while the confirmed write refresh is paus
   }
 });
 
+function holdRequest() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const ldComment = {
+  id: '40000000-0000-4000-8000-000000000010',
+  author: { displayName: 'Ada' },
+  body: 'An editable comment',
+  positionMs: null,
+  createdAt: '2026-12-01T10:00:00Z',
+  editedAt: null,
+  removed: false,
+  canEdit: true,
+  canRemove: true,
+};
+
+test('LD-11 publishes during a cold GET and waits for a fresh list before clearing the draft', async () => {
+  const lessonId = '30000000-0000-4000-8000-000000000001';
+  const url = `${apiOrigin()}/api/v1/learn/lessons/${lessonId}/comments`;
+  const api = createApiDiscussionRepository();
+  const initial = holdRequest();
+  const refreshed = holdRequest();
+  const oldResponse = holdRequest();
+  const newComment = {
+    ...ldComment,
+    id: '40000000-0000-4000-8000-000000000011',
+    body: 'Published during the initial read',
+  };
+  const requests: string[] = [];
+  server.use(
+    http.get(url, async () => {
+      const first = requests.length === 0;
+      requests.push('GET');
+      if (first) {
+        await initial.promise;
+        oldResponse.resolve();
+      } else {
+        await refreshed.promise;
+      }
+      return HttpResponse.json({
+        threads: [ldComment, ...(first ? [] : [newComment])].map((root) => ({ root, replies: [] })),
+        nextCursor: null,
+      });
+    }),
+    http.post(url, async ({ request }) => {
+      requests.push('POST');
+      expect(await request.json()).toMatchObject({ body: newComment.body });
+      return HttpResponse.json(newComment, { status: 201 });
+    }),
+  );
+  try {
+    await captionRouteFixture({
+      readDiscussion: api.list,
+      discussionWrites: { publish: api.publish },
+    });
+    await waitFor(() => expect(requests).toEqual(['GET']));
+    const panel = within(screen.getByRole('region', { name: 'Discussion' }));
+    const draft = panel.getByRole('textbox');
+    const human = userEvent.setup();
+    await human.type(draft, newComment.body);
+    await human.click(panel.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(requests).toEqual(['GET', 'POST', 'GET']));
+    initial.resolve();
+    await oldResponse.promise;
+    expect(panel.getByDisplayValue(newComment.body)).toBe(draft);
+    expect(draft.hasAttribute('readonly')).toBe(true);
+    expect(panel.queryByText(newComment.body, { selector: 'article p' })).toBeNull();
+    refreshed.resolve();
+    const publishedCard = (
+      await panel.findByText(newComment.body, { selector: 'article p' })
+    ).closest('article');
+    expect(publishedCard).not.toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(publishedCard);
+      expect(panel.getByDisplayValue('')).toBe(draft);
+    });
+  } finally {
+    initial.resolve();
+    refreshed.resolve();
+  }
+});
+
+test('LD-12 a rejected PATCH retains the edit draft, card error and discussion list', async () => {
+  const api = createApiDiscussionRepository();
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch(`${apiOrigin()}/api/v1/learn/comments/${ldComment.id}`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(dependencyUnavailable, { status: 503 });
+    }),
+  );
+  const another = { ...ldComment, id: 'other', body: 'Another visible thread' };
+  await captionRouteFixture({
+    readDiscussion: async () => ({
+      ok: true,
+      value: {
+        threads: [ldComment, another].map((root) => ({ root, replies: [] })),
+        nextCursor: null,
+      },
+    }),
+    discussionWrites: { update: api.update },
+  });
+  const panel = within(screen.getByRole('region', { name: 'Discussion' }));
+  const article = (await panel.findByText(ldComment.body)).closest('article');
+  if (article === null) throw new Error('Missing comment card');
+  const card = within(article);
+  const human = userEvent.setup();
+  await human.click(card.getByRole('button', { name: 'Edit' }));
+  const editor = card.getByDisplayValue(ldComment.body);
+  await human.clear(editor);
+  await human.type(editor, 'Keep this edit');
+  await human.click(card.getByRole('button', { name: 'Save' }));
+  expect((await card.findByRole('alert')).textContent).toContain('The service is unavailable');
+  expect(card.getByDisplayValue('Keep this edit')).toBe(editor);
+  expect(panel.getByText(another.body)).toBeTruthy();
+  expect(bodies).toEqual([{ body: 'Keep this edit' }]);
+  await human.click(card.getByRole('button', { name: 'Close' }));
+  expect(card.getByText(ldComment.body)).toBeTruthy();
+});
+
 test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () => {
   const lessonA = '30000000-0000-4000-8000-000000000001';
   const lessonB = '30000000-0000-4000-8000-000000000002';
-  const initial = {
-    id: '40000000-0000-4000-8000-000000000010',
-    author: { displayName: 'Ada' },
-    body: 'An editable comment',
-    positionMs: null,
-    createdAt: '2026-12-01T10:00:00Z',
-    editedAt: null,
-    removed: false,
-    canEdit: true,
-    canRemove: true,
-  };
+  const initial = ldComment;
   let stored = initial;
   let deletes = 0;
   let release = () => {};
@@ -2457,6 +2575,60 @@ test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () 
     expect(panel().getByText('Delete this comment?')).toBeTruthy();
   } finally {
     release();
+  }
+});
+
+test('LD-12 a held DELETE keeps Edit pending across lesson remounts', async () => {
+  const lessonA = '30000000-0000-4000-8000-000000000001';
+  const lessonB = '30000000-0000-4000-8000-000000000002';
+  const deletion = holdRequest();
+  let deleted = false;
+  let deletes = 0;
+  let patches = 0;
+  const { router } = await captionRouteFixture({
+    readDiscussion: async (lessonId) => ({
+      ok: true,
+      value: {
+        threads: lessonId === lessonA && !deleted ? [{ root: ldComment, replies: [] }] : [],
+        nextCursor: null,
+      },
+    }),
+    discussionWrites: {
+      remove: async () => {
+        deletes += 1;
+        await deletion.promise;
+        deleted = true;
+        return { ok: true, value: undefined };
+      },
+      update: async () => {
+        patches += 1;
+        return { ok: true, value: ldComment };
+      },
+    },
+  });
+  const goTo = (lessonId: string) =>
+    act(async () =>
+      router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonId}` } }),
+    );
+  const human = userEvent.setup();
+  const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
+  try {
+    await human.click(await panel().findByRole('button', { name: 'Delete' }));
+    await human.click(panel().getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(deletes).toBe(1));
+    await goTo(lessonB);
+    await panel().findByText('No comments yet.');
+    await goTo(lessonA);
+    const edit = await panel().findByRole('button', { name: 'Edit' });
+    expect(edit.getAttribute('aria-disabled')).toBe('true');
+    await human.click(edit);
+    expect(panel().queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(patches).toBe(0);
+    deletion.resolve();
+    await panel().findByText('No comments yet.');
+    expect(patches).toBe(0);
+  } finally {
+    deletion.resolve();
   }
 });
 
@@ -4761,6 +4933,110 @@ const ldOtherReview = {
   id: '75000000-0000-4000-8000-000000000002',
   body: 'Another learner review',
 };
+
+test('LD-W offline transport failures keep the submitted comment and review drafts in their forms', async () => {
+  const lessonId = '30000000-0000-4000-8000-000000000001';
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  const commentDraft = 'My offline comment';
+  const reviewDraft = 'Keep this review while offline';
+  const sent: unknown[] = [];
+  const offline = async ({ request }: { request: Request }) => {
+    sent.push(await request.json());
+    return HttpResponse.error();
+  };
+  server.use(
+    http.post(`${apiOrigin()}/api/v1/learn/lessons/${lessonId}/comments`, offline),
+    http.put(`${apiOrigin()}/api/v1/learn/courses/${courseId}/review`, offline),
+  );
+  const { router } = await captionRouteFixture({
+    discussionWrites: { publish: createApiDiscussionRepository().publish },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+      putReview: createApiCourseRepository().putReview,
+    },
+  });
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  const review = within(screen.getByRole('region', { name: 'Your review' }));
+  const human = userEvent.setup();
+  await discussion.findByText('No comments yet.');
+  await human.click(await review.findByRole('radio', { name: '4 out of 5' }));
+  await human.type(review.getByRole('textbox'), reviewDraft);
+  await human.type(discussion.getByRole('textbox'), commentDraft);
+  act(() => onlineManager.setOnline(false));
+  try {
+    await human.click(discussion.getByRole('button', { name: 'Publish' }));
+    await discussion.findByText('The service is unavailable. Try again.');
+    await human.click(review.getByRole('button', { name: 'Save' }));
+    await review.findByRole('alert');
+    expect(discussion.getByDisplayValue(commentDraft)).toBeTruthy();
+    expect(review.getByDisplayValue(reviewDraft)).toBeTruthy();
+    expect(review.getByRole('radio', { name: '4 out of 5' })).toHaveProperty('checked', true);
+    const client = router.options.context.queryClient;
+    expect(client.isMutating()).toBe(0);
+    expect(sent).toEqual([
+      { body: commentDraft, positionMs: null },
+      { stars: 4, body: reviewDraft },
+    ]);
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+    });
+    expect(sent).toHaveLength(2);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+test('LD-P a review save replaces a pending cold list read', async () => {
+  const oldRead = holdRequest();
+  let reads = 0;
+  let saved = false;
+  try {
+    await captionRouteFixture({
+      reviewRepository: {
+        ownReview: async () => ({
+          ok: true,
+          value: { eligibility: 'ok', review: saved ? ldReview : null },
+        }),
+        listLearningReviews: async () => {
+          const first = ++reads === 1;
+          if (first) await oldRead.promise;
+          return {
+            ok: true,
+            value: {
+              rating: null,
+              items: [
+                {
+                  ...(first ? ldOtherReview : { ...ldOtherReview, body: 'Fresh list row' }),
+                  isOwn: false,
+                },
+              ],
+              nextCursor: null,
+            },
+          };
+        },
+        putReview: async () => {
+          saved = true;
+          return { ok: true, value: ldReview };
+        },
+      },
+    });
+    await waitFor(() => expect(reads).toBe(1));
+    const own = within(screen.getByRole('region', { name: 'Your review' }));
+    const list = within(screen.getByRole('region', { name: 'Reviews' }));
+    const human = userEvent.setup();
+    await human.click(await own.findByRole('radio', { name: '4 out of 5' }));
+    await human.type(own.getByRole('textbox'), ldReview.body);
+    await human.click(own.getByRole('button', { name: 'Save' }));
+    await list.findByText('Fresh list row');
+    await act(async () => oldRead.resolve());
+    expect(list.getByText('Fresh list row')).toBeTruthy();
+    expect(list.queryByText(ldOtherReview.body)).toBeNull();
+    expect(reads).toBe(2);
+  } finally {
+    oldRead.resolve();
+  }
+});
 
 test('LD-P locks review pagination on a paused DELETE refresh and resumes from the new cursor', async () => {
   let deleted = false;

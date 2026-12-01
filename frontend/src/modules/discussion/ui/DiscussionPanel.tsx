@@ -93,6 +93,7 @@ type CardProps = Pick<
   | 'isCommentPending'
 > & {
   readonly comment: DiscussionComment;
+  readonly parentId?: string;
   readonly replies: readonly DiscussionComment[];
   readonly canReply: boolean;
   readonly onWritten: (target: FocusTarget) => void;
@@ -160,7 +161,11 @@ function CommentCard(props: CardProps) {
                 () => props.onUpdate(comment.id, body),
                 () => {
                   setEditing(false);
-                  onWritten({ id: comment.id, action: 'edit' });
+                  onWritten({
+                    id: comment.id,
+                    action: 'edit',
+                    ...(props.parentId === undefined ? {} : { fallbackId: props.parentId }),
+                  });
                 },
               );
             }}
@@ -324,7 +329,14 @@ function CommentCard(props: CardProps) {
       {replies.length > 0 && (
         <ol className="discussion-replies">
           {replies.map((reply) => (
-            <CommentCard key={reply.id} {...props} comment={reply} replies={[]} canReply={false} />
+            <CommentCard
+              key={reply.id}
+              {...props}
+              comment={reply}
+              parentId={comment.id}
+              replies={[]}
+              canReply={false}
+            />
           ))}
         </ol>
       )}

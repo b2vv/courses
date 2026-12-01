@@ -546,7 +546,7 @@ test.describe('discussion branches', () => {
             if (failCursor) await route.fulfill(unavailable);
             else
               await route.fulfill({
-                json: { threads: [{ root: older, replies: [] }], nextCursor: null },
+                json: { threads: [{ root: older, replies: [] }], nextCursor: 'remaining-cursor' },
               });
             return;
           }
@@ -659,6 +659,7 @@ test.describe('discussion branches', () => {
 
       // Delete the root while it still has a reply. A failed refresh leaves the cached list and
       // the immediate overlay, then a GET-only retry shows the server tombstone.
+      await expect(more).toBeEnabled();
       failFirst = true;
       await confirmCommentDeletion(commentCard(page, 'Edited root'));
       const tombstone = panel
@@ -669,9 +670,14 @@ test.describe('discussion branches', () => {
       await expect(tombstone).toBeVisible();
       await expect(tombstone.getByRole('button')).toHaveCount(0);
       await expect(list.getByText('Cached reply')).toBeVisible();
+      await expect(more).toBeDisabled();
+      const beforeRootPage = cursors.length;
+      await more.press('Enter');
+      expect(cursors).toHaveLength(beforeRootPage);
       failFirst = false;
       await retry.click();
       await expect(tombstone).toBeFocused();
+      await expect(more).toBeEnabled();
       expect(deletes).toBe(1);
 
       // A deleted leaf disappears when the refreshed result is committed.
@@ -680,10 +686,15 @@ test.describe('discussion branches', () => {
       await confirmCommentDeletion(replyCard);
       await expect(warning).toBeFocused();
       await expect(panel.getByText(/Comment removed|Коментар видалено/)).toHaveCount(2);
+      await expect(more).toBeDisabled();
+      const beforeLeafPage = cursors.length;
+      await more.press('Enter');
+      expect(cursors).toHaveLength(beforeLeafPage);
       failFirst = false;
       await retry.click();
       await expect(panel.getByText(/Comment removed|Коментар видалено/)).toHaveCount(1);
       await expect(commentCard(page, 'Older comment')).toBeFocused();
+      await expect(more).toBeEnabled();
       expect(deletes).toBe(2);
 
       // A server-confirmed new root removed before the list read falls back to the heading.

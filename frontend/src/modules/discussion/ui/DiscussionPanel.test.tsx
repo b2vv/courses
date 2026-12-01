@@ -429,6 +429,54 @@ test('LD-12 a successful reply focuses the parent card when Reply disappears', a
   expect(document.activeElement).toBe(screen.getByText('Comment removed').closest('article'));
 });
 
+test.each([true, false])(
+  'LD-F editing a reply removed by refresh restores focus (parent remains: %s)',
+  async (parentRemains) => {
+    const reply = { ...rootComment, id: 'reply', body: 'Editable reply', canEdit: true };
+    const refresh = deferred<void>();
+    function Fixture() {
+      const [discussion, setDiscussion] = useState<DiscussionPage>({
+        threads: [{ root: rootComment, replies: [reply] }],
+        nextCursor: null,
+      });
+      return (
+        <DiscussionPanel
+          page={discussion}
+          isLoading={false}
+          onRetry={() => {}}
+          positionMs={0}
+          onPublish={async () => rootComment}
+          onUpdate={async (_id, body) => {
+            await refresh.promise;
+            setDiscussion(parentRemains ? page : { threads: [], nextCursor: null });
+            return { ...reply, body };
+          }}
+          onRemove={async () => {}}
+        />
+      );
+    }
+    render(
+      <I18nProvider instance={createI18n('en')}>
+        <Fixture />
+      </I18nProvider>,
+    );
+    const human = userEvent.setup();
+    await human.click(screen.getByRole('button', { name: 'Edit' }));
+    const editor = screen.getByDisplayValue(reply.body);
+    await human.clear(editor);
+    await human.type(editor, 'Edited reply');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await human.click(save);
+    expect(document.activeElement).toBe(save);
+    await act(async () => refresh.resolve());
+    const target = parentRemains
+      ? screen.getByText(rootComment.body).closest('article')
+      : screen.getByRole('heading', { name: 'Discussion' });
+    expect(screen.queryByDisplayValue('Edited reply')).toBeNull();
+    expect(document.activeElement).toBe(target);
+  },
+);
+
 test('LD-F publishes without moving focus after the viewer leaves the discussion', async () => {
   const published = { ...rootComment, id: 'new', body: 'New thread' };
   const write = deferred<DiscussionComment>();
