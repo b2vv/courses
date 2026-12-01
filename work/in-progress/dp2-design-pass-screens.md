@@ -25,8 +25,14 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - Checked on `c4491125`: rstest 1736/1736, lint, typecheck, format; `go test ./...`.
 - Not checked: ordered `make check` (Postgres integration, e2e), 200 % text in the browser, contrast measurement.
 
+- Ordered `make check` (owner: «Так, запускай», 2026-12-01, Kiri, `local-runtime.override.json`):
+  - round 1 at `3a1abfe8`: all steps green up to e2e; e2e 14 failed / 51 did not run / 121 passed. One product defect: the outline `nav` inherited a wrapping flex layout, rows 551 px short of the panel at 1024 (L-audit #10). Thirteen test defects, eight of them a cascade from a new test (ratings LD-11 (и)) that signed in over the shared stored student session. Fixed `871d3b78`.
+  - round 2 at `871d3b78`: e2e 1 failed (subtitles E10, strict mode: the LD-1 «Наступний урок → <title>» link shares the outline link's name) / 41 did not run / 144 passed. Class scanned: only `subtitles.spec.ts` had unscoped lesson-link lookups; scoped to the outline `f6bc59f1`.
+  - **round 3 at `f6bc59f1`: GATE_EXIT=0, e2e 186 passed** (25.3 min).
+- Not checked: 200 % text in the browser, contrast measurement.
+
 ## Next action
-Owner: consent to the ordered `make check` on `design-pass-ld`. Then PR and squash-merge on the owner's word.
+PR for `design-pass-ld`; squash-merge on the owner's word. Then PL.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
