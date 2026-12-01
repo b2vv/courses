@@ -31,8 +31,10 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
   - **round 3 at `f6bc59f1`: GATE_EXIT=0, e2e 186 passed** (25.3 min).
 - Not checked: 200 % text in the browser, contrast measurement.
 
+- **Merged** as PR #126, squash `6a55790e` (owner: «Merge», 2026-12-01).
+
 ## Next action
-PR for `design-pass-ld`; squash-merge on the owner's word. Then PL.
+Slice PL (player look, plan §19.3): branch `design-pass-pl` from `main`, same route (Codex sub-slices, browser pass, independent code review, ordered `make check` with the owner's consent, PR). Then CC.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
