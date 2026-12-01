@@ -604,11 +604,13 @@ async function railContrast(stage: Locator) {
       const node = root.querySelector(selector);
       if (node === null) throw new Error(`Missing ${selector}`);
       const value = getComputedStyle(node).backgroundColor;
-      const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(value);
+      // An opaque fill only: a translucent one composites with what is under it, which this
+      // ratio does not model, so it would overstate the contrast.
+      const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
       if (srgb !== null) return srgb.slice(1, 4).map(Number);
-      const legacy = /^rgba?\((\d+), (\d+), (\d+)/.exec(value);
+      const legacy = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
       if (legacy !== null) return legacy.slice(1, 4).map((part) => Number(part) / 255);
-      throw new Error(`Unsupported colour ${value} on ${selector}`);
+      throw new Error(`Unsupported or translucent colour ${value} on ${selector}`);
     };
     const luminance = (channels: number[]) => {
       const [r = 0, g = 0, b = 0] = channels.map((c) =>
