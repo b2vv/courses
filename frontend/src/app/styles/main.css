@@ -3168,7 +3168,8 @@ a.ui-button {
   flex: 1;
   min-inline-size: 0;
   min-block-size: var(--control-min-size);
-  accent-color: var(--color-primary);
+  /* The thumb matches the played fill it heads. */
+  accent-color: var(--color-player-accent);
 }
 .lesson-player-seek:focus-visible,
 .lesson-player-volumeslider:focus-visible {
@@ -3352,7 +3353,7 @@ a.ui-button {
   transform: translateY(-50%);
   block-size: 0.3rem;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-player-muted) 50%, var(--color-media-frame));
+  background: color-mix(in srgb, var(--color-player-muted) 25%, var(--color-media-frame));
   overflow: hidden;
   pointer-events: none;
 }
@@ -3364,10 +3365,10 @@ a.ui-button {
   border-radius: inherit;
 }
 .lesson-player-buffered {
-  background: var(--color-player-muted);
+  background: color-mix(in srgb, var(--color-player-muted) 45%, var(--color-media-frame));
 }
 .lesson-player-played {
-  background: var(--color-primary);
+  background: var(--color-player-accent);
 }
 .lesson-player-scrubtip {
   position: absolute;
@@ -3497,9 +3498,11 @@ a.ui-button {
     flex-direction: column;
     align-items: stretch;
   }
+  /* The icon tools keep the trailing edge they have on wider bars (owner, 2026-12-01). */
   .lesson-player-tools {
     margin-inline-start: 0;
     inline-size: 100%;
+    justify-content: flex-end;
   }
   /* Phone width: each menu takes a full-width row so its value shows in full — no spill past the
      bar and no clipped text — and the inline labels move to assistive tech only (kept in the a11y

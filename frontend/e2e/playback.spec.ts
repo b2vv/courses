@@ -597,6 +597,36 @@ async function expectUnclippedPlayerFocus(control: Locator, message: string) {
   expect.soft(failures, message).toEqual([]);
 }
 
+// Non-text contrast (WCAG 1.4.11) between the seek rail's adjacent fills, read from computed paint.
+async function railContrast(stage: Locator) {
+  return stage.evaluate((root) => {
+    const rgb = (selector: string) => {
+      const node = root.querySelector(selector);
+      if (node === null) throw new Error(`Missing ${selector}`);
+      const value = getComputedStyle(node).backgroundColor;
+      const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(value);
+      if (srgb !== null) return srgb.slice(1, 4).map(Number);
+      const legacy = /^rgba?\((\d+), (\d+), (\d+)/.exec(value);
+      if (legacy !== null) return legacy.slice(1, 4).map((part) => Number(part) / 255);
+      throw new Error(`Unsupported colour ${value} on ${selector}`);
+    };
+    const luminance = (channels: number[]) => {
+      const [r = 0, g = 0, b = 0] = channels.map((c) =>
+        c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => {
+      const [high, low] = [luminance(rgb(a)), luminance(rgb(b))].sort((x, y) => y - x);
+      return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
+    };
+    return {
+      playedOnBuffered: ratio('.lesson-player-played', '.lesson-player-buffered'),
+      playedOnRail: ratio('.lesson-player-played', '.lesson-player-rail'),
+    };
+  });
+}
+
 async function setPosition(page: Page, seconds: number) {
   await page.getByRole('slider', { name: 'Позиція відтворення' }).evaluate((node, value) => {
     if (!(node instanceof HTMLInputElement)) throw new Error('Playback position is not an input');
@@ -894,23 +924,41 @@ test.describe('T7 playback milestone', () => {
       await expect.poll(() => videoTime(page)).toBeGreaterThan(0);
       await capture('playing');
 
-      // Seek beyond the current buffer and hold real HLS segments until the waiting state is captured.
+      // Hold every real HLS segment, then seek to a position the buffer does not cover: the player
+      // can only stall. Proven three ways before the capture: 240 s is outside video.buffered at the
+      // seek, readyState stays below HAVE_FUTURE_DATA, and currentTime does not advance.
       const segments = /\/media\/p\/.*\.m4s(?:\?|$)/;
       let releaseSegments = () => {};
       const gate = new Promise<void>((resolve) => {
         releaseSegments = resolve;
       });
-      let segmentHeld = false;
       await page.route(segments, async (route) => {
-        segmentHeld = true;
         await gate;
         // hls.js aborts superseded segment loads; an aborted route is already handled.
         await route.continue().catch(() => {});
       });
+      const media = frame.locator('video');
+      const mediaState = () =>
+        media.evaluate((node) => {
+          if (!(node instanceof HTMLVideoElement)) throw new Error('Video element is unavailable');
+          let buffered240 = false;
+          for (let index = 0; index < node.buffered.length; index += 1)
+            if (node.buffered.start(index) <= 240 && node.buffered.end(index) > 240)
+              buffered240 = true;
+          return { buffered240, readyState: node.readyState, time: node.currentTime };
+        });
       try {
-        // Far past what the player has buffered so far, so the held segments really stall it.
+        expect((await mediaState()).buffered240, '240 s must be unbuffered before the seek').toBe(
+          false,
+        );
         await setPosition(page, 240);
-        await expect.poll(() => segmentHeld).toBe(true);
+        await expect(spinner).toBeVisible();
+        const stalled = await mediaState();
+        await page.waitForTimeout(1_500);
+        const stillStalled = await mediaState();
+        expect(stalled.readyState).toBeLessThan(3);
+        expect(stillStalled.readyState).toBeLessThan(3);
+        expect(stillStalled.time - stalled.time).toBeLessThan(0.1);
         await expect(spinner).toBeVisible();
         await capture('buffering');
       } finally {
@@ -926,45 +974,17 @@ test.describe('T7 playback milestone', () => {
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
 
-      const fullscreenAvailable = await frame.evaluate(
-        (node) => document.fullscreenEnabled && typeof node.requestFullscreen === 'function',
-      );
-      if (fullscreenAvailable) {
-        await frame.evaluate((node) => {
-          node.addEventListener(
-            'fullscreenerror',
-            () => node.setAttribute('data-pl-fullscreen-error', ''),
-            {
-              once: true,
-            },
-          );
-        });
-        await fullscreen.click();
-        const outcome = page.locator(
-          '.lesson-player-frame:is(:fullscreen, [data-pl-fullscreen-error])',
-        );
-        await expect(outcome).toBeAttached();
-        if ((await outcome.getAttribute('data-pl-fullscreen-error')) === null) {
-          await capture('fullscreen');
-          await page.evaluate(() => document.exitFullscreen());
-          await expect(fullscreen).toBeVisible();
-        } else {
-          testInfo.annotations.push({
-            type: 'fullscreen-skipped',
-            description:
-              'Chromium emitted fullscreenerror after the fullscreen button was pressed.',
-          });
-        }
-      } else {
-        testInfo.annotations.push({
-          type: 'fullscreen-skipped',
-          description: 'The Fullscreen API is disabled or unavailable in this browser.',
-        });
-      }
+      // The fullscreen capture is required: a refused or unavailable request fails the test.
+      await fullscreen.click();
+      await expect(page.locator('.lesson-player-frame:fullscreen')).toBeAttached();
+      await capture('fullscreen');
+      await page.evaluate(() => document.exitFullscreen());
+      await expect(fullscreen).toBeVisible();
 
       await pauseAndRecord(page);
       const layouts = [
         { viewport: { width: 320, height: 700 }, zoom: false },
+        { viewport: { width: 320, height: 700 }, zoom: true },
         { viewport: desktop, zoom: true },
       ];
       const controlOrder = [
@@ -986,6 +1006,13 @@ test.describe('T7 playback milestone', () => {
           const label = `${viewport.width}px, ${zoom ? '200%' : '100%'} text, ${colorScheme}`;
           await stage.scrollIntoViewIfNeeded();
           await capture(`${viewport.width}${zoom ? '-200' : ''}-${colorScheme}`);
+          const rail = await railContrast(stage);
+          expect
+            .soft(rail.playedOnBuffered, `${colorScheme}: played vs buffered`)
+            .toBeGreaterThanOrEqual(3);
+          expect
+            .soft(rail.playedOnRail, `${colorScheme}: played vs empty rail`)
+            .toBeGreaterThanOrEqual(3);
           await stage.focus();
           for (const control of controlOrder) {
             await page.keyboard.press('Tab');
@@ -1048,7 +1075,8 @@ test.describe('T7 playback milestone', () => {
       await expect(upNext.getByRole('button', { name: 'Відтворити зараз' })).toBeVisible();
       await stage.scrollIntoViewIfNeeded();
       await capture('ended');
-      await page.unroute(heartbeats);
+      // The intercept stays until the page closes: an unload or visibility heartbeat sent after an
+      // unroute would still reach the server with lesson 3's end position.
     });
 
     test('P01 P09 P10 plays real HLS, selects a rung and seeks into unloaded media', async ({
