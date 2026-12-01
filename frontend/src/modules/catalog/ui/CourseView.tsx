@@ -472,10 +472,14 @@ export function Reviews({
           ) : null}
         </>
       ) : null}
-      <output aria-live="polite" className="sr-only">
-        <span ref={status} />
-        {isLoadingMore ? t('ratings.loading') : ''}
-      </output>
+      {/* Only with a loaded list, as before LD-e: a page without reviews must not gain a second
+          `role="status"` that other lookups count (AGENTS.md, globally counted instances). */}
+      {items === undefined ? null : (
+        <output aria-live="polite" className="sr-only">
+          <span ref={status} />
+          {isLoadingMore ? t('ratings.loading') : ''}
+        </output>
+      )}
     </section>
   );
 }
