@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OwnReview, PublicReviewPage } from '../../contracts/course';
 import { formatDate } from '../format-timestamp';
@@ -18,10 +18,14 @@ export function ReviewBlock({
   own,
   ownError = false,
   onRetryOwn = () => {},
+  acknowledgement,
+  writePending = false,
   reviews,
   reviewsError,
+  reviewsRefreshError = false,
   hasMore,
   loadingMore,
+  paginationPending = loadingMore,
   nextPageError,
   onMore,
   onRetry,
@@ -31,21 +35,39 @@ export function ReviewBlock({
 }: {
   own: OwnReview | undefined;
   ownError?: boolean | undefined;
+  acknowledgement?: 'saved' | 'deleted' | undefined;
+  writePending?: boolean;
   onRetryOwn?: (() => void) | undefined;
   reviews: PublicReviewPage | undefined;
   reviewsError: boolean;
+  reviewsRefreshError?: boolean;
   hasMore: boolean;
   loadingMore: boolean;
+  paginationPending?: boolean;
   nextPageError: boolean;
   onMore: () => void;
   onRetry: () => void;
   onRetryMore: () => void;
-  onSave: (stars: number, body: string) => Promise<void>;
-  onDelete: () => Promise<void>;
+  onSave: (stars: number, body: string) => Promise<void> | undefined;
+  onDelete: () => Promise<void> | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? 'uk';
-  const [editing, setEditing] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const inFlight = useRef(false);
+  const [focusAfterSave, setFocusAfterSave] = useState<Element | null>(null);
+  const [editingReviewId, setEditingReviewId] = useState<string>();
+  useLayoutEffect(() => {
+    if (focusAfterSave === null) return;
+    const active = document.activeElement;
+    if (
+      panel.current?.contains(active) ||
+      (active === document.body &&
+        (focusAfterSave === document.body || !focusAfterSave.isConnected))
+    )
+      heading.current?.focus();
+  }, [focusAfterSave]);
   const [stars, setStars] = useState<string>();
   const [body, setBody] = useState('');
   const [error, setError] = useState<string>();
@@ -58,6 +80,9 @@ export function ReviewBlock({
     <Reviews
       reviews={reviews}
       error={reviewsError}
+      isRefreshError={reviewsRefreshError}
+      paginationPending={paginationPending}
+      otherReviews
       hasMore={hasMore}
       isLoadingMore={loadingMore}
       isNextPageError={nextPageError}
@@ -69,45 +94,45 @@ export function ReviewBlock({
       onReport={async () => {}}
     />
   );
-  if (own === undefined)
-    return (
-      <>
-        <section aria-labelledby="your-review-heading">
-          <h2 id="your-review-heading">{t('ratings.yourHeading')}</h2>
-          {ownError ? (
-            <div role="alert">
-              <p>{t('ratings.ownFailure')}</p>
-              <Button variant="secondary" onPress={onRetryOwn}>
-                {t('ratings.retry')}
-              </Button>
-            </div>
-          ) : null}
-        </section>
-        {reviewList}
-      </>
-    );
-  const eligibility = own.eligibility;
+  const review = own?.review;
+  const editing = review != null && editingReviewId === review.id;
+  const eligibility = own?.eligibility;
+  const warning =
+    acknowledgement === 'saved'
+      ? 'ratings.savedRefreshFailure'
+      : acknowledgement === 'deleted'
+        ? 'ratings.deletedRefreshFailure'
+        : 'ratings.ownFailure';
   const refusal =
-    eligibility === 'ok'
+    eligibility === undefined || eligibility === 'ok'
       ? undefined
       : t(`ratings.eligibility.${eligibility}`, {
           defaultValue: t('ratings.eligibility.review_not_available'),
         });
   const openEdit = () => {
-    setStars(String(own.review?.stars ?? ''));
-    setBody(own.review?.body ?? '');
+    if (review == null) return;
+    setStars(String(review.stars));
+    setBody(review.body);
     setError(undefined);
-    setEditing(true);
+    setEditingReviewId(review.id);
   };
   const length = runeCount(body);
   const valid =
     stars !== undefined && stars !== '' && length >= minimumRunes && length <= maximumRunes;
   const save = async () => {
-    if (!valid) return;
-    setError(undefined);
+    if (!valid || writePending || inFlight.current) return;
+    const origin = document.activeElement;
+    const shouldRestoreFocus = origin === document.body || panel.current?.contains(origin);
+    inFlight.current = true;
     try {
-      await onSave(Number(stars), body);
-      setEditing(false);
+      const result = onSave(Number(stars), body);
+      if (result === undefined) return;
+      setError(undefined);
+      await result;
+      setEditingReviewId(undefined);
+      setBody('');
+      setStars(undefined);
+      if (shouldRestoreFocus) setFocusAfterSave(origin);
     } catch (failure) {
       setError(
         failure instanceof Error && failure.message === 'review_removed'
@@ -119,57 +144,94 @@ export function ReviewBlock({
             ? t(`ratings.errors.${failure.message}`)
             : t('ratings.writeFailure'),
       );
+    } finally {
+      inFlight.current = false;
     }
   };
   const remove = async () => {
-    setDeleteError(undefined);
+    if (writePending || inFlight.current) return;
+    inFlight.current = true;
     try {
-      await onDelete();
+      const result = onDelete();
+      if (result === undefined) return;
+      setDeleteError(undefined);
+      await result;
     } catch {
       setDeleteError(t('ratings.deleteFailure'));
+    } finally {
+      inFlight.current = false;
     }
   };
   return (
     <>
-      <section aria-labelledby="your-review-heading">
-        <h2 id="your-review-heading">{t('ratings.yourHeading')}</h2>
-        {own.review !== null && !editing ? (
+      <section ref={panel} aria-labelledby="your-review-heading" className="review-section">
+        <h2 ref={heading} id="your-review-heading" tabIndex={-1}>
+          {t('ratings.yourHeading')}
+        </h2>
+        {ownError && (acknowledgement !== undefined || own === undefined) ? (
+          <div role="alert">
+            <p>{t(warning)}</p>
+            <Button variant="secondary" onPress={onRetryOwn}>
+              {t('ratings.retry')}
+            </Button>
+          </div>
+        ) : null}
+        {acknowledgement === undefined && review != null && !editing ? (
           <article>
             <p>
-              <span aria-hidden="true">{'★'.repeat(own.review.stars)}</span>
-              <span className="sr-only">{t('ratings.stars', { count: own.review.stars })}</span>
+              <span aria-hidden="true">
+                {'★'.repeat(review.stars) + '☆'.repeat(5 - review.stars)}
+              </span>
+              <span className="sr-only">{t('ratings.stars', { count: review.stars })}</span>
             </p>
-            <p style={{ whiteSpace: 'pre-line' }}>{own.review.body}</p>
-            <p>{t('ratings.progress', { percent: own.review.percent })}</p>
-            <time dateTime={own.review.createdAt}>{formatDate(own.review.createdAt, locale)}</time>
-            {own.review.editedAt ? (
-              <span> {t('ratings.edited', { date: formatDate(own.review.editedAt, locale) })}</span>
-            ) : null}
-            {/* Editing needs a current right (G4); without it the reason is shown instead of a dead button. */}
-            {refusal === undefined ? (
-              <Button variant="secondary" onPress={openEdit}>
-                {t('ratings.edit')}
-              </Button>
-            ) : (
-              <p>{refusal}</p>
-            )}
-            <Dialog
-              triggerLabel={t('ratings.delete')}
-              title={t('ratings.deleteTitle')}
-              closeLabel={t('common.close')}
-            >
-              <p>{t('ratings.deletePrompt')}</p>
-              {/* Inside the modal: an alert outside an open modal dialog is not heard by assistive tech. */}
-              {deleteError ? <p role="alert">{deleteError}</p> : null}
-              <Button variant="danger" onPress={() => void remove()}>
-                {t('ratings.delete')}
-              </Button>
-            </Dialog>
+            <p className="review-body">{review.body}</p>
+            <p className="review-progress">{t('ratings.progress', { percent: review.percent })}</p>
+            <footer className="review-meta">
+              <time dateTime={review.createdAt}>{formatDate(review.createdAt, locale)}</time>
+              {review.editedAt ? (
+                <span> {t('ratings.edited', { date: formatDate(review.editedAt, locale) })}</span>
+              ) : null}
+              {/* Editing needs a current right (G4); without it the reason is shown instead of a dead button. */}
+              {refusal === undefined ? (
+                <Button
+                  variant="secondary"
+                  className="review-quiet-action"
+                  isDisabled={writePending}
+                  onPress={openEdit}
+                >
+                  {t('ratings.edit')}
+                </Button>
+              ) : (
+                <p>{refusal}</p>
+              )}
+              <Dialog
+                trigger={
+                  <Button
+                    variant="secondary"
+                    className="review-quiet-action"
+                    isDisabled={writePending}
+                  >
+                    {t('ratings.delete')}
+                  </Button>
+                }
+                triggerLabel={t('ratings.delete')}
+                title={t('ratings.deleteTitle')}
+                closeLabel={t('common.close')}
+              >
+                <p>{t('ratings.deletePrompt')}</p>
+                {deleteError ? <p role="alert">{deleteError}</p> : null}
+                <Button variant="danger" isPending={writePending} onPress={() => void remove()}>
+                  {t('ratings.delete')}
+                </Button>
+              </Dialog>
+            </footer>
             {error ? <p role="alert">{error}</p> : null}
           </article>
         ) : null}
-        {own.review === null && refusal !== undefined ? <p>{refusal}</p> : null}
-        {eligibility === 'ok' && (own.review === null || editing) ? (
+        {acknowledgement === undefined && review === null && refusal !== undefined ? (
+          <p>{refusal}</p>
+        ) : null}
+        {acknowledgement === undefined && eligibility === 'ok' && (review === null || editing) ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -179,13 +241,16 @@ export function ReviewBlock({
             <RadioGroup
               label={t('ratings.starsLabel')}
               value={stars}
-              onChange={setStars}
+              onChange={(value) => {
+                if (!writePending) setStars(value);
+              }}
               options={choices}
             />
             <TextArea
               label={t('ratings.body')}
               value={body}
               onChange={setBody}
+              isReadOnly={writePending}
               description={t('ratings.minimum')}
             />
             {/* The visible counter is not a live region (it would speak on every keystroke); only crossing
@@ -197,7 +262,7 @@ export function ReviewBlock({
               {length > maximumRunes ? t('ratings.tooLong') : ''}
             </output>
             {error ? <p role="alert">{error}</p> : null}
-            <Button type="submit" isDisabled={!valid}>
+            <Button type="submit" isDisabled={!valid} isPending={writePending}>
               {t('ratings.save')}
             </Button>
           </form>

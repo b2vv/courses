@@ -5,7 +5,7 @@ import type { PurchaseErrorCode } from '../../purchase';
 import { purchaseErrorKey } from '../../purchase';
 import { Button, Link } from '../../../presentation/ui';
 import { useTranslation } from 'react-i18next';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { RatingSummary } from './RatingSummary';
 import { formatDate } from '../../../presentation/format-timestamp';
 import { formatPrice } from '../../../presentation/format-price';
@@ -330,6 +330,9 @@ export function Reviews({
   hasMore,
   isLoadingMore,
   isNextPageError,
+  isRefreshError = false,
+  paginationPending = isLoadingMore,
+  otherReviews = false,
   onLoadMore,
   onRetry,
   onRetryMore,
@@ -342,6 +345,9 @@ export function Reviews({
   hasMore: boolean;
   isLoadingMore: boolean;
   isNextPageError: boolean;
+  isRefreshError?: boolean;
+  paginationPending?: boolean;
+  otherReviews?: boolean;
   onLoadMore: () => void;
   onRetry: () => void;
   onRetryMore: () => void;
@@ -350,49 +356,89 @@ export function Reviews({
   onReport: (id: string) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
-  const priorCount = useRef(reviews?.items.length ?? 0);
-  const addedReview = useRef<HTMLLIElement>(null);
-  const [firstAddedIndex, setFirstAddedIndex] = useState<number>();
-  const [announcement, setAnnouncement] = useState('');
-  const count = reviews?.items.length ?? 0;
-  useEffect(() => {
-    const added = count - priorCount.current;
-    if (added > 0) {
-      setFirstAddedIndex(priorCount.current);
-      setAnnouncement(hasMore ? t('ratings.loadedMore', { count: added }) : t('ratings.allShown'));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const focusedRow = useRef<HTMLElement | null>(null);
+  const pageRequest = useRef<{
+    origin: HTMLElement | null;
+    ids: Set<string>;
+    cursor: string | null | undefined;
+  } | null>(null);
+  const status = useRef<HTMLSpanElement>(null);
+  const items = reviews?.items;
+
+  useLayoutEffect(() => {
+    const rememberRow = (event: FocusEvent) => {
+      const target = event.target;
+      focusedRow.current =
+        target instanceof HTMLElement && list.current?.contains(target)
+          ? target.closest<HTMLElement>('[data-review-id]')
+          : null;
+    };
+    document.addEventListener('focusin', rememberRow);
+    return () => document.removeEventListener('focusin', rememberRow);
+  }, []);
+
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const request = pageRequest.current;
+    if (
+      request !== null &&
+      request.cursor !== reviews?.nextCursor &&
+      !paginationPending &&
+      !isNextPageError
+    ) {
+      pageRequest.current = null;
+      const added = Array.from(list.current?.children ?? []).filter(
+        (row) => row instanceof HTMLElement && !request.ids.has(row.dataset.reviewId ?? ''),
+      );
+      if (status.current !== null)
+        status.current.textContent = hasMore
+          ? t('ratings.loadedMore', { count: added.length })
+          : t('ratings.allShown');
+      if (active === document.body && request.origin !== null && !request.origin.isConnected) {
+        const first = added[0];
+        (more.current ?? (first instanceof HTMLElement ? first : heading.current))?.focus();
+        return;
+      }
     }
-    priorCount.current = count;
-  }, [count, hasMore, t]);
-  useEffect(() => {
-    if (!hasMore && firstAddedIndex !== undefined) addedReview.current?.focus();
-  }, [firstAddedIndex, hasMore]);
-  if (error && reviews === undefined)
-    return (
-      <section aria-labelledby="reviews-heading">
-        <h2 id="reviews-heading">{t('ratings.heading')}</h2>
-        <div role="alert">
-          <p>{t('ratings.failure')}</p>
-          <Button onPress={onRetry}>{t('ratings.retry')}</Button>
-        </div>
-      </section>
-    );
-  if (reviews === undefined)
-    return (
-      <section aria-labelledby="reviews-heading">
-        <h2 id="reviews-heading">{t('ratings.heading')}</h2>
-      </section>
-    );
+    if (focusedRow.current !== null && !focusedRow.current.isConnected) {
+      focusedRow.current = null;
+      if (active === document.body) heading.current?.focus();
+    }
+  });
+
+  const requestPage = (action: () => void, target: Element) => {
+    if (paginationPending) return;
+    const focused = document.activeElement;
+    pageRequest.current = {
+      origin: focused instanceof HTMLElement && focused === target ? focused : null,
+      ids: new Set(items?.map((review) => review.id)),
+      cursor: reviews?.nextCursor,
+    };
+    action();
+  };
   return (
-    <section aria-labelledby="reviews-heading">
-      <h2 id="reviews-heading">{t('ratings.heading')}</h2>
-      {reviews.items.length === 0 ? (
-        <p>{t('ratings.empty')}</p>
-      ) : (
-        <ol aria-label={t('ratings.list')}>
-          {reviews.items.map((review, index) => (
+    <section aria-labelledby="reviews-heading" className="review-section">
+      <h2 ref={heading} id="reviews-heading" tabIndex={-1}>
+        {t('ratings.heading')}
+      </h2>
+      {(error && items === undefined) || isRefreshError ? (
+        <div role="alert">
+          <p>{t(isRefreshError ? 'ratings.refreshFailure' : 'ratings.failure')}</p>
+          <Button variant="secondary" onPress={onRetry}>
+            {t('ratings.retry')}
+          </Button>
+        </div>
+      ) : null}
+      {items?.length === 0 ? (
+        <p>{t(otherReviews ? 'ratings.emptyOthers' : 'ratings.empty')}</p>
+      ) : items === undefined ? null : (
+        <ol ref={list} aria-label={t('ratings.list')} className="review-list">
+          {items.map((review) => (
             <ReviewCard
               key={review.id}
-              {...(index === firstAddedIndex ? { itemRef: addedReview } : {})}
               review={review}
               signedIn={signedIn}
               ownReviewId={ownReviewId}
@@ -404,15 +450,22 @@ export function Reviews({
       )}
       {hasMore ? (
         <>
-          {/* isPending, not isDisabled: a native `disabled` on the focused button sends focus to <body>
-              (HTML focus fixup) while the next page loads. */}
-          <Button variant="secondary" isPending={isLoadingMore} onPress={onLoadMore}>
+          <Button
+            variant="secondary"
+            isPending={paginationPending}
+            ref={more}
+            onPress={(event) => requestPage(onLoadMore, event.target)}
+          >
             {t('ratings.more')}
           </Button>
           {isNextPageError ? (
             <div role="alert">
               <p>{t('ratings.failure')}</p>
-              <Button variant="secondary" onPress={onRetryMore}>
+              <Button
+                variant="secondary"
+                isPending={paginationPending}
+                onPress={(event) => requestPage(onRetryMore, event.target)}
+              >
                 {t('ratings.retry')}
               </Button>
             </div>
@@ -420,7 +473,8 @@ export function Reviews({
         </>
       ) : null}
       <output aria-live="polite" className="sr-only">
-        {isLoadingMore ? t('ratings.loading') : announcement}
+        <span ref={status} />
+        {isLoadingMore ? t('ratings.loading') : ''}
       </output>
     </section>
   );
@@ -432,36 +486,36 @@ function ReviewCard({
   ownReviewId,
   onReport,
   locale,
-  itemRef,
 }: {
   review: PublicReviewPage['items'][number];
   signedIn: boolean;
   ownReviewId: string | undefined;
   onReport: (id: string) => Promise<void>;
   locale: string;
-  itemRef?: React.RefObject<HTMLLIElement | null>;
 }) {
   const { t } = useTranslation();
   const [reported, setReported] = useState(false);
   const [reportError, setReportError] = useState<string>();
   const [isReporting, setIsReporting] = useState(false);
   return (
-    <li ref={itemRef} tabIndex={itemRef === undefined ? undefined : -1}>
+    <li data-review-id={review.id} tabIndex={-1}>
       <article>
-        <header>
+        <header className="review-meta">
           <strong>{review.authorDisplayName ?? t('ratings.formerAuthor')}</strong>
-          <span aria-hidden="true">{'★'.repeat(review.stars)}</span>
+          <span aria-hidden="true">{'★'.repeat(review.stars) + '☆'.repeat(5 - review.stars)}</span>
           <span className="sr-only">{t('ratings.stars', { count: review.stars })}</span>
           <time dateTime={review.createdAt}>{formatDate(review.createdAt, locale)}</time>
           {review.editedAt ? (
             <span>{t('ratings.edited', { date: formatDate(review.editedAt, locale) })}</span>
           ) : null}
+          {review.id === ownReviewId ? <span>{t('ratings.yourHeading')}</span> : null}
         </header>
-        <p style={{ whiteSpace: 'pre-line' }}>{review.body}</p>
-        <p>{t('ratings.progress', { percent: review.percent })}</p>
+        <p className="review-body">{review.body}</p>
+        <p className="review-progress">{t('ratings.progress', { percent: review.percent })}</p>
         {signedIn && review.id !== ownReviewId ? (
           <Button
             variant="secondary"
+            className="review-quiet-action"
             // Never natively disabled while focused (focus would drop to <body>): pending while sending, then
             // the press is a no-op once the report is sent.
             isPending={isReporting}

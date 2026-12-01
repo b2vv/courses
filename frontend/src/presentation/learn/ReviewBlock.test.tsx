@@ -69,6 +69,7 @@ test('submits, renders the saved review, and opens edit prefilled', async () => 
   await user.type(screen.getByRole('textbox'), review.body);
   await user.click(screen.getByRole('button', { name: 'Зберегти' }));
   expect(saved).toBe(true);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ваш відгук' }));
   rerender(
     <ReviewBlock
       own={{ review, eligibility: 'ok' }}
@@ -84,7 +85,7 @@ test('submits, renders the saved review, and opens edit prefilled', async () => 
       onDelete={async () => {}}
     />,
   );
-  await user.click(screen.getByRole('button', { name: 'Редагувати' }));
+  await user.click(screen.getByRole('button', { name: 'Змінити' }));
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(review.body);
 });
 test('deletes only through the dialog', async () => {
@@ -192,7 +193,7 @@ test('names the star choices in the current locale', () => {
 
 test('shows the reason instead of Edit when the author lost the right (G4)', () => {
   renderBlock({ review, eligibility: 'review_purchase_required' });
-  expect(screen.queryByRole('button', { name: 'Редагувати' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Змінити' })).toBeNull();
   expect(screen.getByText('Відгук можна залишити після покупки курсу')).toBeTruthy();
 });
 
@@ -263,3 +264,92 @@ for (const [code, message] of [
     expect((await screen.findByRole('alert')).textContent).toBe(message);
   });
 }
+
+const blockProps = {
+  own: undefined,
+  reviews: page,
+  reviewsError: false,
+  hasMore: false,
+  loadingMore: false,
+  nextPageError: false,
+  onMore: () => {},
+  onRetry: () => {},
+  onRetryMore: () => {},
+  onSave: async () => {},
+  onDelete: async () => {},
+};
+
+test.each([
+  ['saved', 'Відгук збережено, але не вдалося його показати'],
+  ['deleted', 'Відгук видалено, але не вдалося оновити панель'],
+] as const)(
+  'shows only a GET retry for an acknowledged %s write with a failed read',
+  async (acknowledgement, message) => {
+    let reads = 0;
+    const props = { ...blockProps, own: { review, eligibility: 'ok' }, acknowledgement };
+    const { rerender } = render(<ReviewBlock {...props} />);
+    expect(screen.queryByText(review.body)).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    rerender(
+      <ReviewBlock
+        {...props}
+        ownError
+        onRetryOwn={() => {
+          reads += 1;
+        }}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toContain(message);
+    await userEvent.click(screen.getByRole('button', { name: 'Спробувати ще раз' }));
+    expect(reads).toBe(1);
+    rerender(<ReviewBlock {...blockProps} own={{ review, eligibility: 'ok' }} />);
+    expect(screen.getByText(review.body)).toBeTruthy();
+  },
+);
+
+test('keeps paging focus on the intermediate button and falls back to the heading for an empty final page', async () => {
+  const user = userEvent.setup();
+  const visible = { ...page, items: [review] };
+  const { rerender } = render(
+    <ReviewBlock {...blockProps} reviews={{ ...visible, nextCursor: 'first' }} hasMore />,
+  );
+  const more = screen.getByRole('button', { name: 'Показати ще' });
+  expect(document.activeElement).toBe(document.body);
+  await user.click(more);
+  rerender(
+    <ReviewBlock
+      {...blockProps}
+      reviews={{ ...visible, nextCursor: 'first' }}
+      hasMore
+      paginationPending
+    />,
+  );
+  rerender(<ReviewBlock {...blockProps} reviews={{ ...visible, nextCursor: 'last' }} hasMore />);
+  expect(document.activeElement).toBe(more);
+  await user.click(more);
+  rerender(<ReviewBlock {...blockProps} reviews={visible} />);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Відгуки' }));
+});
+
+test.each([false, true])(
+  'a late filter respects focus outside the removed row: %s',
+  async (outside) => {
+    const user = userEvent.setup();
+    const renderList = (reviews: PublicReviewPage) => (
+      <>
+        <button type="button">Elsewhere</button>
+        <ReviewBlock {...blockProps} reviews={reviews} />
+      </>
+    );
+    const { rerender } = render(renderList({ ...page, items: [review] }));
+    screen.getByRole('listitem').focus();
+    if (outside) await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    rerender(renderList(page));
+    expect(screen.getByText('Інших відгуків ще немає')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      outside
+        ? screen.getByRole('button', { name: 'Elsewhere' })
+        : screen.getByRole('heading', { name: 'Відгуки' }),
+    );
+  },
+);

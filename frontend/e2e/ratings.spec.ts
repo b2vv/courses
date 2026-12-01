@@ -4,9 +4,10 @@ import { promisify } from 'node:util';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import axe from 'axe-core';
 import type { AdminCourseTree } from '../src/adapters/api/generated/models';
-import { authStatePath } from './auth';
+import { authFixtures, authStatePath } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
+import { expectLessonSectionGaps, reviewSectionGaps } from './learn-layout';
 
 declare global {
   interface Window {
@@ -57,7 +58,7 @@ async function createCourse(
   admin: APIRequestContext,
   baseURL: string,
   label: string,
-  options: { paid?: boolean; lessons?: number } = {},
+  options: { paid?: boolean; lessons?: number; instructor?: string } = {},
 ): Promise<CourseFixture> {
   const slug = `${runNamespace}-${label}`;
   const title = `Рейтинги ${label} ${runNamespace}`;
@@ -66,7 +67,7 @@ async function createCourse(
     title,
     summary: 'Run-scoped ratings browser fixture.',
     description: 'A course created only for the ratings browser journey.',
-    instructorId: instructorID,
+    instructorId: options.instructor ?? instructorID,
   };
   const created = await admin.post('/api/v1/admin/courses', {
     data: draft,
@@ -197,8 +198,9 @@ async function writeReviewInUI(page: Page, stars: number, body: string) {
   await form.getByRole('textbox', { name: 'Текст відгуку' }).fill(body);
   await form.getByRole('button', { name: 'Зберегти' }).click();
   // The save must land: the form closes and the stored review is shown with its Edit action.
-  await expect(form.getByRole('button', { name: 'Редагувати' })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Змінити' })).toBeVisible();
   await expect(form.getByText(body)).toBeVisible();
+  await expect(form.getByRole('heading', { name: 'Ваш відгук' })).toBeFocused();
 }
 
 test.use({ storageState: authStatePath('student') });
@@ -237,7 +239,7 @@ test('Rt01 writes a free-course review from learning and shows its frozen progre
   await writeReviewInUI(page, 4, body);
   await page.goto(`/courses/${course.slug}`);
   await expect(page.getByText(body)).toBeVisible();
-  await expect(page.getByText('пройдено 0% на момент відгуку')).toBeVisible();
+  await expect(page.getByText('пройдено 0 %')).toBeVisible();
 });
 
 test('Rt03 edits 4 stars to 2 and Rt04 deletes through the dialog then writes again', async ({
@@ -257,11 +259,11 @@ test('Rt03 edits 4 stars to 2 and Rt04 deletes through the dialog then writes ag
   await page.goto(`/learn/${course.slug}/${course.lessonId}`);
   await writeReviewInUI(page, 4, `Rt03 original ${runNamespace}`);
   const own = reviewForm(page);
-  await own.getByRole('button', { name: 'Редагувати' }).click();
+  await own.getByRole('button', { name: 'Змінити' }).click();
   await own.locator('label.ui-radio').filter({ hasText: '2 з 5' }).click();
   await expect(own.getByRole('radio', { name: '2 з 5' })).toBeChecked();
   await own.getByRole('button', { name: 'Зберегти' }).click();
-  await expect(own.getByRole('button', { name: 'Редагувати' })).toBeVisible();
+  await expect(own.getByRole('button', { name: 'Змінити' })).toBeVisible();
   await page.goto(`/courses/${course.slug}`);
   await expect(page.getByText('2 з 5')).toBeVisible();
   await expect(page.getByText(/змінено/)).toBeVisible();
@@ -415,6 +417,7 @@ test('Rt14 pages 20 + 20 + 5 by keyboard, keeps focus on «Показати ще
   const list = page.getByRole('list', { name: 'Відгуки про курс' });
   const items = list.getByRole('listitem');
   await expect(items).toHaveCount(20);
+  await expect(items.first()).not.toBeFocused();
   await expect(items.first()).toContainText(`Rt14 review 44 ${runNamespace}`);
   const more = page.getByRole('button', { name: 'Показати ще' });
   await more.focus();
@@ -520,4 +523,569 @@ test('a11y audits the public reviews, open learning form, and teach queue review
   const adminPage = await (await openAs(browser, baseURL, 'admin')).newPage();
   await adminPage.goto(`/teach/courses/${course.id}`);
   expect(await axeViolations(adminPage)).toEqual([]);
+});
+
+function holdReviewRequest() {
+  let release = () => {};
+  const untilReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { untilReleased, release };
+}
+
+const reviewUnavailable = { status: 503, json: { error: { code: 'dependency_unavailable' } } };
+
+function reviewPaths(course: CourseFixture) {
+  const own = `/api/v1/learn/courses/${course.id}/review`;
+  return { own, list: `${own}s`, lesson: `/learn/${course.slug}/${course.lessonId}` };
+}
+
+async function deleteReviewInUI(page: Page) {
+  await reviewForm(page).getByRole('button', { name: 'Видалити' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click();
+}
+
+for (const failRefresh of [false, true]) {
+  test(`LD-11 (${failRefresh ? 'б' : 'а'}) DELETE locks paging through a ${failRefresh ? 'failed' : 'held'} list refresh`, async ({
+    browser,
+    page,
+    baseURL,
+  }) => {
+    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+    const admin = await openAs(browser, baseURL, 'admin');
+    const refresh = holdReviewRequest();
+    try {
+      const course = await createCourse(
+        admin.request,
+        baseURL,
+        failRefresh ? 'ld-read-fail' : 'ld-read-hold',
+      );
+      const paths = reviewPaths(course);
+      await seedProgress(course);
+      await seedReviews(
+        course,
+        Array.from({ length: 21 }, (_, index) => ({
+          index: (failRefresh ? 620 : 590) + index,
+          stars: 4,
+          body: `Other review ${index}`,
+        })),
+      );
+      const ownBody = `Original review ${runNamespace}`;
+      expect(
+        (
+          await page.request.put(paths.own, {
+            data: { stars: 4, body: ownBody },
+            headers: origin(baseURL),
+          })
+        ).status(),
+      ).toBe(201);
+      // Sort the own review first so deletion moves the page boundary and changes its cursor.
+      await sql(
+        `UPDATE discussion_reviews SET created_at = now() + interval '1 day' WHERE course_id = ${literal(course.id)} AND author_id = ${literal(studentID)}`,
+      );
+      let holdNext = false;
+      let held = false;
+      let refreshedCursor: string | null = null;
+      const pageCursors: string[] = [];
+      await page.route(
+        (url) => url.pathname === paths.list,
+        async (route) => {
+          const cursor = new URL(route.request().url()).searchParams.get('cursor');
+          if (cursor !== null) {
+            pageCursors.push(cursor);
+            await route.continue();
+            return;
+          }
+          if (holdNext && !held) {
+            held = true;
+            await refresh.untilReleased;
+            if (failRefresh) {
+              await route.fulfill(reviewUnavailable);
+              return;
+            }
+          }
+          const response = await route.fetch();
+          if (holdNext) {
+            const payload: unknown = await response.json();
+            if (
+              typeof payload === 'object' &&
+              payload !== null &&
+              'nextCursor' in payload &&
+              typeof payload.nextCursor === 'string'
+            )
+              refreshedCursor = payload.nextCursor;
+          }
+          await route.fulfill({ response });
+        },
+      );
+      await page.goto(paths.lesson);
+      const list = page.getByRole('region', { name: 'Відгуки', exact: true });
+      await expect(list.getByRole('listitem')).toHaveCount(19);
+      await expect(reviewForm(page).getByText(ownBody)).toBeVisible();
+      holdNext = true;
+      const ownRead = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === paths.own && response.request().method() === 'GET',
+      );
+      await deleteReviewInUI(page);
+      expect((await ownRead).status()).toBe(200);
+      await expect.poll(() => held).toBe(true);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      const more = list.getByRole('button', { name: 'Показати ще' });
+      await expect(more).toHaveAttribute('aria-disabled', 'true');
+      await more.focus();
+      await page.keyboard.press('Enter');
+      expect(pageCursors).toEqual([]);
+      refresh.release();
+      if (failRefresh) {
+        await expect(list.getByRole('alert')).toContainText('Список відгуків не оновився');
+        await expect(list.getByRole('listitem')).toHaveCount(19);
+        await expect(more).toHaveAttribute('aria-disabled', 'true');
+        await more.focus();
+        await page.keyboard.press('Enter');
+        expect(pageCursors).toEqual([]);
+        await expect(list.getByRole('alert')).toBeVisible();
+        await list.getByRole('button', { name: 'Спробувати ще раз' }).click();
+      }
+      await expect(list.getByRole('listitem')).toHaveCount(20);
+      await expect(more).toBeEnabled();
+      await more.click();
+      await expect(list.getByRole('listitem')).toHaveCount(21);
+      expect(refreshedCursor).not.toBeNull();
+      expect(pageCursors).toEqual([refreshedCursor]);
+      await expect(page.getByText(ownBody)).toHaveCount(0);
+    } finally {
+      refresh.release();
+      await admin.close();
+    }
+  });
+}
+
+test('LD-11 (д, р) only the first fresh own-review GET lifts deletion acknowledgment', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  const second = await openAs(browser, baseURL, 'student');
+  const ownRead = holdReviewRequest();
+  try {
+    const course = await createCourse(admin.request, baseURL, 'ld-recreate');
+    const paths = reviewPaths(course);
+    await seedProgress(course);
+    const original = `Original review ${runNamespace}`;
+    const newBody = `Recreated review ${runNamespace}`;
+    expect(
+      (
+        await page.request.put(paths.own, {
+          data: { stars: 4, body: original },
+          headers: origin(baseURL),
+        })
+      ).status(),
+    ).toBe(201);
+    await page.goto(paths.lesson);
+    const list = page.getByRole('region', { name: 'Відгуки', exact: true });
+    await expect(list.getByText('Інших відгуків ще немає')).toBeVisible();
+    await expect(reviewForm(page).getByText(original)).toBeVisible();
+    let reads = 0;
+    await page.route(
+      (url) => url.pathname === paths.own,
+      async (route) => {
+        if (route.request().method() === 'GET') {
+          reads += 1;
+          await ownRead.untilReleased;
+        }
+        await route.continue();
+      },
+    );
+    const listRefresh = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === paths.list,
+    );
+    await deleteReviewInUI(page);
+    expect((await listRefresh).status()).toBe(200);
+    await expect.poll(() => reads).toBe(1);
+    await expect(reviewForm(page).getByText(original)).toHaveCount(0);
+    expect(
+      (
+        await second.request.put(paths.own, {
+          data: { stars: 5, body: newBody },
+          headers: origin(baseURL),
+        })
+      ).status(),
+    ).toBe(201);
+    ownRead.release();
+    await expect(reviewForm(page).getByText(newBody)).toBeVisible();
+    expect(reads).toBe(1);
+  } finally {
+    ownRead.release();
+    await second.close();
+    await admin.close();
+  }
+});
+
+test('LD-11 (д, е) retains other reviews when stale own A and flagged replacement B both fail to refresh', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  const second = await openAs(browser, baseURL, 'student');
+  const listRefresh = holdReviewRequest();
+  try {
+    const course = await createCourse(admin.request, baseURL, 'ld-stale');
+    const paths = reviewPaths(course);
+    await seedProgress(course);
+    const headers = origin(baseURL);
+    const original = `Review from the first tab ${runNamespace}`;
+    const replacement = `Replacement from the second tab ${runNamespace}`;
+    const other = `Review by another learner ${runNamespace}`;
+    await seedReview(course, 662, 4, other);
+    expect(
+      (await page.request.put(paths.own, { headers, data: { stars: 4, body: original } })).status(),
+    ).toBe(201);
+    const stale = await page.request.get(paths.own);
+    const staleBody = await stale.text();
+    expect(stale.status()).toBe(200);
+    expect((await second.request.delete(paths.own, { headers })).status()).toBe(204);
+    expect(
+      (
+        await second.request.put(paths.own, { headers, data: { stars: 5, body: replacement } })
+      ).status(),
+    ).toBe(201);
+    let deleted = false;
+    let deletes = 0;
+    let ownReads = 0;
+    let failOwnReads = true;
+    let held = false;
+    await page.route(
+      (url) => url.pathname === paths.own,
+      async (route) => {
+        if (route.request().method() === 'DELETE') {
+          deletes += 1;
+          const response = await route.fetch();
+          expect(response.status()).toBe(204);
+          deleted = true;
+          await route.fulfill({ response });
+          return;
+        }
+        ownReads += 1;
+        if (!deleted) {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: staleBody });
+        } else if (failOwnReads) {
+          await route.fulfill(reviewUnavailable);
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await page.route(
+      (url) => url.pathname === paths.list,
+      async (route) => {
+        if (!deleted) {
+          await route.continue();
+          return;
+        }
+        held = true;
+        await listRefresh.untilReleased;
+        await route.fulfill(reviewUnavailable);
+      },
+    );
+    await page.goto(paths.lesson);
+    const own = reviewForm(page);
+    const list = page.getByRole('region', { name: 'Відгуки', exact: true });
+    await expect(own.getByText(original)).toBeVisible();
+    await expect(list.getByText(other)).toBeVisible();
+    await expect(list.getByText(replacement)).toHaveCount(0);
+    await deleteReviewInUI(page);
+    await expect.poll(() => held).toBe(true);
+    await expect(own.getByRole('alert')).toContainText(
+      'Відгук видалено, але не вдалося оновити панель',
+    );
+    await expect(own.getByText(original)).toHaveCount(0);
+    await expect(list.getByText(replacement)).toHaveCount(0);
+    await expect(list.getByText(other)).toBeVisible();
+    listRefresh.release();
+    await expect(list.getByRole('alert')).toContainText('Список відгуків не оновився');
+    await expect(list.getByText(other)).toBeVisible();
+    await expect(list.getByText(replacement)).toHaveCount(0);
+    failOwnReads = false;
+    const beforeRetry = ownReads;
+    await own.getByRole('button', { name: 'Спробувати ще раз' }).click();
+    await expect(own.getByRole('button', { name: 'Зберегти' })).toBeVisible();
+    expect(ownReads).toBe(beforeRetry + 1);
+    expect(deletes).toBe(1);
+  } finally {
+    listRefresh.release();
+    await second.close();
+    await admin.close();
+  }
+});
+
+test('LD-11 (ж) a successful create and edit each surface a failed own GET and retry without writing', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  try {
+    const course = await createCourse(admin.request, baseURL, 'ld-write-refresh');
+    const paths = reviewPaths(course);
+    await seedProgress(course);
+    const writes: number[] = [];
+    let failOwnRead = false;
+    await page.route(
+      (url) => url.pathname === paths.own,
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          const response = await route.fetch();
+          writes.push(response.status());
+          failOwnRead = true;
+          await route.fulfill({ response });
+        } else if (failOwnRead && route.request().method() === 'GET') {
+          await route.fulfill(reviewUnavailable);
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await page.goto(paths.lesson);
+    const own = reviewForm(page);
+    const list = page.getByRole('region', { name: 'Відгуки', exact: true });
+    for (const operation of ['create', 'edit']) {
+      const body = `Review after ${operation} ${runNamespace}`;
+      if (operation === 'edit') await own.getByRole('button', { name: 'Змінити' }).click();
+      await own.locator('label.ui-radio').filter({ hasText: '4 з 5' }).click();
+      await own.getByRole('textbox').fill(body);
+      const listRefresh = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === paths.list,
+      );
+      await own.getByRole('button', { name: 'Зберегти' }).click();
+      expect((await listRefresh).status()).toBe(200);
+      await expect(own.getByRole('alert')).toContainText(
+        'Відгук збережено, але не вдалося його показати',
+      );
+      await expect(own.getByRole('heading')).toBeFocused();
+      await expect(own.getByRole('textbox')).toHaveCount(0);
+      await expect(own.getByRole('button', { name: 'Змінити' })).toHaveCount(0);
+      await expect(list.getByText(body)).toHaveCount(0);
+      failOwnRead = false;
+      await own.getByRole('button', { name: 'Спробувати ще раз' }).click();
+      await expect(own.getByText(body)).toBeVisible();
+    }
+    expect(writes).toEqual([201, 200]);
+  } finally {
+    await admin.close();
+  }
+});
+
+test('LD-11 (є) a PUT held across lesson navigation keeps Delete unavailable until it settles', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  const write = holdReviewRequest();
+  try {
+    const course = await createCourse(admin.request, baseURL, 'ld-remount', { lessons: 2 });
+    const paths = reviewPaths(course);
+    await seedProgress(course);
+    const initial = `Original review ${runNamespace}`;
+    expect(
+      (
+        await page.request.put(paths.own, {
+          data: { stars: 4, body: initial },
+          headers: origin(baseURL),
+        })
+      ).status(),
+    ).toBe(201);
+    await page.goto(paths.lesson);
+    const own = reviewForm(page);
+    await own.getByRole('button', { name: 'Змінити' }).click();
+    const edited = `Edited after lesson navigation ${runNamespace}`;
+    await own.getByRole('textbox').fill(edited);
+    let sent = false;
+    await page.route(
+      (url) => url.pathname === paths.own,
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          const response = await route.fetch();
+          expect(response.status()).toBe(200);
+          sent = true;
+          await write.untilReleased;
+          await route.fulfill({ response });
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await own.getByRole('button', { name: 'Зберегти' }).click();
+    await expect.poll(() => sent).toBe(true);
+    await page.getByRole('link', { name: /Наступний урок.*Урок 2/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Урок 2 ld-remount' })).toBeVisible();
+    await page.getByRole('link', { name: /Попередній урок.*Урок 1/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${paths.lesson}$`));
+    await expect(own.getByRole('button', { name: 'Видалити' })).toBeDisabled();
+    write.release();
+    await expect(own.getByText(edited)).toBeVisible();
+    await expect(own.getByRole('button', { name: 'Видалити' })).toBeEnabled();
+    await deleteReviewInUI(page);
+    await expect(page.getByText(edited)).toHaveCount(0);
+    await expect(own.getByRole('button', { name: 'Зберегти' })).toBeVisible();
+  } finally {
+    write.release();
+    await admin.close();
+  }
+});
+
+test('LD-15 a final learning page containing only the viewer’s review focuses the list heading', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  try {
+    const course = await createCourse(admin.request, baseURL, 'ld-final-own-page');
+    const paths = reviewPaths(course);
+    await seedProgress(course);
+    const body = `Only own review on the final page ${runNamespace}`;
+    expect(
+      (
+        await page.request.put(paths.own, { headers: origin(baseURL), data: { stars: 4, body } })
+      ).status(),
+    ).toBe(201);
+    await seedReviews(
+      course,
+      Array.from({ length: 20 }, (_, index) => ({
+        index: 700 + index,
+        stars: 4,
+        body: `Visible review ${index}`,
+      })),
+    );
+    await page.goto(paths.lesson);
+    const list = page.getByRole('region', { name: 'Відгуки', exact: true });
+    const rows = list.getByRole('listitem');
+    await expect(rows).toHaveCount(20);
+    await expect(rows.first()).not.toBeFocused();
+    const more = list.getByRole('button', { name: 'Показати ще' });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveCount(0);
+    await expect(rows).toHaveCount(20);
+    await expect(list.getByText(body)).toHaveCount(0);
+    await expect(list.getByRole('heading', { name: 'Відгуки' })).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expectLessonSectionGaps(page, reviewSectionGaps);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const footer = reviewForm(page).locator('footer');
+    await expect(footer).toBeVisible();
+    await expect
+      .poll(() => footer.evaluate((node) => node.scrollWidth - node.clientWidth))
+      .toBeLessThanOrEqual(1);
+    for (const name of ['Змінити', 'Видалити']) {
+      const bounds = await footer.getByRole('button', { name }).boundingBox();
+      expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  } finally {
+    await admin.close();
+  }
+});
+
+test('LD-11 (и) a held viewer-A PUT neither leaks flags nor disables viewer B in the same tab', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  const viewerB = await openAs(browser, baseURL, 'instructor');
+  const written = holdReviewRequest();
+  try {
+    const owner = randomUUID();
+    await sql(
+      `INSERT INTO users (id, email, display_name, role, password_hash) SELECT ${literal(owner)}::uuid, ${literal(`${runNamespace}-owner@example.test`)}, 'Fixture owner', 'instructor', password_hash FROM users WHERE id = ${literal(instructorID)}`,
+    );
+    const course = await createCourse(admin.request, baseURL, 'ld-viewer-scope', {
+      instructor: owner,
+    });
+    const paths = reviewPaths(course);
+    await seedProgress(course);
+    await seedProgress(course, instructorID);
+    const headers = origin(baseURL);
+    // Sign out a disposable session, preserving the Playwright worker's shared storage-state session.
+    expect(
+      (
+        await page.request.post('/api/v1/auth/login', {
+          headers,
+          data: {
+            email: authFixtures.student.email,
+            password: authFixtures.student.password,
+          },
+        })
+      ).status(),
+    ).toBe(200);
+    const bodyA = `Original review A ${runNamespace}`;
+    const updatedA = `Updated review A ${runNamespace}`;
+    const bodyB = `Review B ${runNamespace}`;
+    expect(
+      (await page.request.put(paths.own, { headers, data: { stars: 4, body: bodyA } })).status(),
+    ).toBe(201);
+    expect(
+      (await viewerB.request.put(paths.own, { headers, data: { stars: 5, body: bodyB } })).status(),
+    ).toBe(201);
+    await page.goto(paths.lesson);
+    const own = reviewForm(page);
+    const list = page.getByRole('region', { name: 'Відгуки', exact: true });
+    await expect(list.getByText(bodyB)).toBeVisible();
+    await expect(list.getByText(bodyA)).toHaveCount(0);
+    await own.getByRole('button', { name: 'Змінити' }).click();
+    await own.getByRole('textbox').fill(updatedA);
+    let held = false;
+    await page.route(
+      (url) => url.pathname === paths.own,
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          const response = await route.fetch();
+          expect(response.status()).toBe(200);
+          held = true;
+          await written.untilReleased;
+          await route.fulfill({ response });
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await own.getByRole('button', { name: 'Зберегти' }).click();
+    await expect.poll(() => held).toBe(true);
+    await page.getByRole('button', { name: 'Меню' }).click();
+    await page.getByRole('button', { name: 'Вийти' }).click();
+    await expect(page).toHaveURL(/\/courses$/);
+    await page.evaluate(async (lesson) => {
+      const router: unknown = Reflect.get(window, '__TSR_ROUTER__');
+      if (typeof router !== 'object' || router === null) throw new Error('Missing app router');
+      const navigate: unknown = Reflect.get(router, 'navigate');
+      if (typeof navigate !== 'function') throw new Error('Missing app navigation');
+      await Reflect.apply(navigate, router, [{ to: '/login', search: { returnTo: lesson } }]);
+    }, paths.lesson);
+    await page.getByLabel('Електронна пошта').fill(authFixtures.instructor.email);
+    await page.getByLabel('Пароль').fill(authFixtures.instructor.password);
+    await page.getByRole('button', { name: 'Увійти', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${paths.lesson}$`));
+    await expect(own.getByText(bodyB)).toBeVisible();
+    await expect(own.getByRole('button', { name: 'Видалити' })).toBeEnabled();
+    await expect(list.getByText(updatedA)).toBeVisible();
+    await expect(list.getByText(bodyB)).toHaveCount(0);
+    written.release();
+    await expect(own.getByText(bodyB)).toBeVisible();
+  } finally {
+    written.release();
+    await viewerB.close();
+    await admin.close();
+  }
 });

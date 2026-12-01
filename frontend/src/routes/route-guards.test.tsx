@@ -28,6 +28,7 @@ import { createCatalogQueries } from '../app/composition/catalog-queries';
 import { createSessionQueries, sessionQueryKey } from '../app/composition/identity-queries';
 import {
   createLearnQueries,
+  learningReviewsQueryKey,
   learningCourseQueryKey,
   refreshAfterHeartbeat,
 } from '../app/composition/learn-queries';
@@ -171,6 +172,9 @@ type CourseAccessOverrides = {
   readonly course?: CourseDetail;
   /** Replaces the course read entirely: failures, slow answers (C3b). */
   readonly getPublished?: CourseRepository['getPublished'];
+  readonly reviews?: Partial<
+    Pick<CourseRepository, 'ownReview' | 'listLearningReviews' | 'putReview' | 'deleteReview'>
+  >;
   readonly membership?: EnrollmentRepository['membership'];
   readonly enroll?: EnrollmentRepository['enroll'];
   readonly readDetail?: (id: CourseId, signal: AbortSignal) => Promise<CourseTree>;
@@ -224,6 +228,7 @@ function createTestRouter(
       ok: true,
       value: { eligibility: 'review_not_started', review: null },
     }),
+    ...courseAccess.reviews,
   };
   const adminRepository: AdminCourseRepository = {
     list: async (query) => {
@@ -2124,6 +2129,7 @@ async function captionRouteFixture({
   readDocument,
   readDiscussion,
   discussionWrites,
+  reviewRepository,
   onCommit,
   paid = false,
   locale = 'en',
@@ -2137,6 +2143,7 @@ async function captionRouteFixture({
   readDocument?: DocumentRepository['getLearnLessonDocument'];
   readDiscussion?: DiscussionRepository['list'];
   discussionWrites?: Partial<Pick<DiscussionRepository, 'publish' | 'update' | 'remove'>>;
+  reviewRepository?: NonNullable<CourseAccessOverrides['reviews']>;
   onCommit?: () => void;
   paid?: boolean;
   locale?: Locale;
@@ -2252,7 +2259,7 @@ async function captionRouteFixture({
     discussion,
     createMedia,
     purchaseStub,
-    {},
+    reviewRepository === undefined ? {} : { reviews: reviewRepository },
     readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
@@ -4733,3 +4740,228 @@ describe('design-pass ACCT account routes', () => {
     expect(page().queryByRole('button', { name: 'Скасувати' })).toBeNull();
   });
 });
+
+const ldReview = {
+  id: '75000000-0000-4000-8000-000000000001',
+  authorDisplayName: 'Ada',
+  stars: 4,
+  body: 'Review shown in the own panel',
+  completedLessons: 1,
+  totalLessons: 2,
+  percent: 50,
+  createdAt: '2026-10-01T09:00:00Z',
+  editedAt: null,
+};
+const ldOtherReview = {
+  ...ldReview,
+  id: '75000000-0000-4000-8000-000000000002',
+  body: 'Another learner review',
+};
+
+test('LD-P locks review pagination on a paused DELETE refresh and resumes from the new cursor', async () => {
+  let deleted = false;
+  const cursors: (string | undefined)[] = [];
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  const { router } = await captionRouteFixture({
+    reviewRepository: {
+      ownReview: async () => ({
+        ok: true,
+        value: { review: deleted ? null : ldReview, eligibility: 'ok' },
+      }),
+      listLearningReviews: async (_id, cursor) => {
+        cursors.push(cursor);
+        return {
+          ok: true,
+          value: {
+            rating: null,
+            items:
+              cursor === undefined
+                ? [
+                    { ...ldOtherReview, isOwn: false },
+                    ...(deleted ? [] : [{ ...ldReview, isOwn: true }]),
+                  ]
+                : [{ ...ldOtherReview, id: 'next-row', body: 'Next row after DELETE' }],
+            nextCursor: cursor === undefined ? (deleted ? 'new-cursor' : 'old-cursor') : null,
+          },
+        };
+      },
+      deleteReview: async () => {
+        deleted = true;
+        onlineManager.setOnline(false);
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const viewer = user('student').id;
+  const key = learningReviewsQueryKey(courseId, viewer);
+  const client = router.options.context.queryClient;
+  const list = within(screen.getByRole('region', { name: 'Reviews' }));
+  const own = within(screen.getByRole('region', { name: 'Your review' }));
+  const human = userEvent.setup();
+  try {
+    await own.findByText(ldReview.body);
+    await list.findByText(ldOtherReview.body);
+    expect(list.queryByText(ldReview.body)).toBeNull();
+    const { queryClient, learn, acknowledgedDeletions } = router.options.context;
+    const write = queryClient
+      .getMutationCache()
+      .build(
+        queryClient,
+        learn.deleteReview(queryClient, acknowledgedDeletions, user('student').id, courseId),
+      );
+    void write.execute(undefined);
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('paused'));
+    const more = list.getByRole('button', { name: 'Show more' });
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    expect(own.queryByText(ldReview.body)).toBeNull();
+    await human.click(more);
+    expect(cursors).toEqual([undefined]);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(more.getAttribute('aria-disabled')).not.toBe('true'));
+    await human.click(more);
+    await list.findByText('Next row after DELETE');
+    expect(cursors).toEqual([undefined, undefined, 'new-cursor']);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+test('LD-O keeps a replaced review hidden after both GETs fail and reconciles on the first successful own GET', async () => {
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  const replacement = {
+    ...ldReview,
+    id: 'replacement',
+    body: 'Replacement written in another tab',
+  };
+  const recreated = { ...ldReview, id: 'recreated', body: 'Recreated after the delete' };
+  let removeCount = 0;
+  let readCount = 0;
+  let release = () => {};
+  const heldRead = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let failRead = true;
+  const { router } = await captionRouteFixture({
+    reviewRepository: {
+      ownReview: async () => {
+        readCount += 1;
+        if (removeCount > 0) await heldRead;
+        return removeCount > 0 && failRead
+          ? { ok: false, error: { code: 'dependency_unavailable' } }
+          : {
+              ok: true,
+              value: { review: removeCount > 0 ? recreated : ldReview, eligibility: 'ok' },
+            };
+      },
+      listLearningReviews: async () =>
+        removeCount > 0
+          ? { ok: false, error: { code: 'dependency_unavailable' } }
+          : {
+              ok: true,
+              value: {
+                rating: null,
+                nextCursor: null,
+                items: [
+                  { ...replacement, isOwn: true },
+                  { ...ldOtherReview, isOwn: false },
+                ],
+              },
+            },
+      deleteReview: async () => {
+        removeCount += 1;
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const own = within(screen.getByRole('region', { name: 'Your review' }));
+  const list = within(screen.getByRole('region', { name: 'Reviews' }));
+  const human = userEvent.setup();
+  try {
+    await own.findByText(ldReview.body);
+    await list.findByText(ldOtherReview.body);
+    const { queryClient, learn, acknowledgedDeletions } = router.options.context;
+    const write = queryClient
+      .getMutationCache()
+      .build(
+        queryClient,
+        learn.deleteReview(queryClient, acknowledgedDeletions, user('student').id, courseId),
+      );
+    void write.execute(undefined);
+    await waitFor(() => expect(readCount).toBe(2));
+    expect(own.queryByText(ldReview.body)).toBeNull();
+    expect(list.queryByText(replacement.body)).toBeNull();
+    expect(list.getByText(ldOtherReview.body)).toBeTruthy();
+    release();
+    await own.findByText('Your review was deleted, but the panel could not be refreshed');
+    await list.findByText('The review list could not be refreshed');
+    failRead = false;
+    await human.click(own.getByRole('button', { name: 'Try again' }));
+    await own.findByText(recreated.body);
+    expect(list.getByText(ldOtherReview.body)).toBeTruthy();
+    expect(removeCount).toBe(1);
+    expect(readCount).toBe(3);
+    expect(router.options.context.acknowledgedDeletions.getSnapshot()).toBeGreaterThan(1);
+  } finally {
+    release();
+  }
+});
+
+test.each([false, true])(
+  'LD-11 acknowledges a successful %s PUT when the own read fails, then retries only GET',
+  async (editing) => {
+    let current = editing ? ldReview : null;
+    let ownReads = 0;
+    let writes = 0;
+    let failOwnRead = false;
+    const updated = { ...ldReview, body: 'Text committed by PUT on the server' };
+    await captionRouteFixture({
+      reviewRepository: {
+        ownReview: async () => {
+          ownReads += 1;
+          return failOwnRead
+            ? { ok: false, error: { code: 'dependency_unavailable' } }
+            : { ok: true, value: { eligibility: 'ok', review: current } };
+        },
+        listLearningReviews: async () => ({
+          ok: true,
+          value: {
+            rating: null,
+            nextCursor: null,
+            items: [
+              { ...ldOtherReview, isOwn: false },
+              ...(current === null ? [] : [{ ...current, isOwn: true }]),
+            ],
+          },
+        }),
+        putReview: async (_course, input) => {
+          writes += 1;
+          current = { ...updated, body: input.body };
+          failOwnRead = true;
+          return { ok: true, value: current };
+        },
+      },
+    });
+    const own = within(screen.getByRole('region', { name: 'Your review' }));
+    const list = within(screen.getByRole('region', { name: 'Reviews' }));
+    const human = userEvent.setup();
+    await list.findByText(ldOtherReview.body);
+    if (editing) await human.click(await own.findByRole('button', { name: 'Edit' }));
+    else await human.click(await own.findByRole('radio', { name: '4 out of 5' }));
+    const body = own.getByRole('textbox');
+    await human.clear(body);
+    await human.type(body, updated.body);
+    await human.click(own.getByRole('button', { name: 'Save' }));
+    await own.findByText('Your review was saved, but could not be displayed');
+    expect(own.queryByText(ldReview.body)).toBeNull();
+    expect(own.queryByRole('textbox')).toBeNull();
+    expect(list.queryByText(updated.body)).toBeNull();
+    expect(list.getByText(ldOtherReview.body)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(own.getByRole('heading')));
+    expect(ownReads).toBe(2);
+    failOwnRead = false;
+    await human.click(own.getByRole('button', { name: 'Try again' }));
+    await own.findByText(updated.body);
+    expect(writes).toBe(1);
+    expect(ownReads).toBe(3);
+  },
+);

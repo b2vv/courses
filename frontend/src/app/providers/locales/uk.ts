@@ -277,7 +277,7 @@ export const uk = {
     },
     ratings: {
       yourHeading: 'Ваш відгук',
-      edit: 'Редагувати',
+      edit: 'Змінити',
       delete: 'Видалити',
       deleteTitle: 'Видалити відгук?',
       deletePrompt: 'Цю дію не можна скасувати.',
@@ -294,6 +294,10 @@ export const uk = {
       writeFailure: 'Не вдалося зберегти, спробуйте ще',
       deleteFailure: 'Не вдалося видалити відгук, спробуйте ще',
       ownFailure: 'Не вдалося завантажити ваш відгук',
+      emptyOthers: 'Інших відгуків ще немає',
+      refreshFailure: 'Список відгуків не оновився',
+      savedRefreshFailure: 'Відгук збережено, але не вдалося його показати',
+      deletedRefreshFailure: 'Відгук видалено, але не вдалося оновити панель',
       tooLong: 'Текст довший за 2000 символів',
       removed: 'Відгук знято модератором',
       eligibility: {
@@ -319,7 +323,7 @@ export const uk = {
       loadedMore: 'Завантажено ще {{count}} відгуків',
       allShown: 'Усі відгуки показано',
       reporting: 'Надсилаємо скаргу…',
-      progress: 'пройдено {{percent}}% на момент відгуку',
+      progress: 'пройдено {{percent}} %',
       stars: '{{count}} з 5',
       formerAuthor: 'Колишній учасник',
       summary_one: 'Рейтинг {{average}} з 5, {{count}} оцінка',

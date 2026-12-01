@@ -1,5 +1,7 @@
 import { infiniteQueryOptions, mutationOptions, queryOptions } from '@tanstack/react-query';
-import type { QueryClient } from '@tanstack/react-query';
+import type { InfiniteData, QueryClient } from '@tanstack/react-query';
+import type { LearningReviewPage, PublicReviewPage } from '../../contracts/course';
+import type { AcknowledgedDeletions } from './acknowledged-deletions';
 import type { CourseRepository } from '../../modules/catalog';
 import type { PlaybackErrorCode } from '../../modules/playback';
 import type { PlaybackRepository } from '../../modules/playback';
@@ -64,20 +66,60 @@ export function refreshAfterHeartbeat(
 export function ownReviewQueryKey(courseId: string, userId: string) {
   return ['learn', 'review', courseId, userId] as const;
 }
-export function learningReviewsQueryKey(courseId: string) {
-  return ['learn', 'reviews', courseId] as const;
+const learningReviewsPrefix = (courseId: string) => ['learn', 'reviews', courseId] as const;
+
+export function learningReviewsQueryKey(courseId: string, viewerId: string) {
+  return [...learningReviewsPrefix(courseId), viewerId] as const;
 }
+
+export function visibleLearningReviews(
+  data: InfiniteData<LearningReviewPage> | undefined,
+  ownReviewId: string | undefined,
+): PublicReviewPage | undefined {
+  return (
+    data && {
+      rating: data.pages[0]?.rating ?? null,
+      items: data.pages.flatMap((page) =>
+        page.items.filter((review) => !(review.isOwn ?? review.id === ownReviewId)),
+      ),
+      nextCursor: data.pages.at(-1)?.nextCursor ?? null,
+    }
+  );
+}
+
+export const reviewMutationKey = (viewerId: string, courseId: string) =>
+  ['review', viewerId, courseId] as const;
+
+export const removedOwnReviewKey = (courseId: string) => `ownReview:${courseId}`;
+export const savedOwnReviewKey = (courseId: string) => `savedReview:${courseId}`;
+
+export function runReviewMutation<T>(
+  client: QueryClient,
+  viewerId: string,
+  courseId: string,
+  action: () => Promise<T>,
+): Promise<T> | undefined {
+  if (client.isMutating({ mutationKey: reviewMutationKey(viewerId, courseId), exact: true }) > 0)
+    return undefined;
+  return action();
+}
+
+function reviewWriteOptions(viewerId: string, courseId: string) {
+  return {
+    mutationKey: reviewMutationKey(viewerId, courseId),
+    scope: { id: `review:${viewerId}:${courseId}` },
+    networkMode: 'always' as const,
+  };
+}
+
 function invalidateReviews(client: QueryClient, courseId: string) {
-  // A review changes the own review, the learning list and the rating summary shown on the learning course,
-  // the catalog card and the course page. The mutation knows only the course id, so the slug-keyed
-  // summaries are refreshed by prefix.
-  return Promise.all([
-    client.invalidateQueries({ queryKey: ['learn', 'review', courseId] }),
-    client.invalidateQueries({ queryKey: learningReviewsQueryKey(courseId) }),
-    client.invalidateQueries({ queryKey: ['learn', 'course'] }),
-    client.invalidateQueries({ queryKey: ['catalog'] }),
-    client.invalidateQueries({ queryKey: ['course'] }),
-  ]);
+  // List and summary reads run independently of the own-review panel.
+  const own = client.invalidateQueries({ queryKey: ['learn', 'review', courseId] });
+  void client.invalidateQueries({ queryKey: learningReviewsPrefix(courseId) });
+  void client.invalidateQueries({ queryKey: ['learn', 'course'] });
+  void client.invalidateQueries({ queryKey: ['catalog'] });
+  void client.invalidateQueries({ queryKey: ['course'] });
+  return own;
 }
 
 export function createLearnQueries(playback: PlaybackRepository, courses: CourseRepository) {
@@ -102,9 +144,9 @@ export function createLearnQueries(playback: PlaybackRepository, courses: Course
           return result.value;
         },
       }),
-    reviews: (courseId: string) =>
+    reviews: (courseId: string, viewerId: string) =>
       infiniteQueryOptions({
-        queryKey: learningReviewsQueryKey(courseId),
+        queryKey: learningReviewsQueryKey(courseId, viewerId),
         initialPageParam: undefined as string | undefined,
         queryFn: async ({ signal, pageParam }) => {
           const result = await courses.listLearningReviews(courseId, pageParam, signal);
@@ -113,32 +155,46 @@ export function createLearnQueries(playback: PlaybackRepository, courses: Course
         },
         getNextPageParam: (page) => page.nextCursor ?? undefined,
       }),
-    putReview: (client: QueryClient) =>
+    putReview: (
+      client: QueryClient,
+      acknowledgements: AcknowledgedDeletions,
+      viewerId: string,
+      courseId: string,
+    ) =>
       mutationOptions({
-        mutationFn: async ({
-          courseId,
-          stars,
-          body,
-        }: {
-          courseId: string;
-          stars: number;
-          body: string;
-        }) => {
+        ...reviewWriteOptions(viewerId, courseId),
+        mutationFn: async ({ stars, body }: { stars: number; body: string }) => {
           const result = await courses.putReview(courseId, { stars, body });
           if (!result.ok) throw new LearnQueryError(result.error.code as PlaybackErrorCode);
-          return result.value;
         },
-        // Both the own review and the learning-scoped list change: invalidating only the own review left
-        // the list showing the old or deleted review.
-        onSuccess: (_, variables) => invalidateReviews(client, variables.courseId),
+        onSuccess: () => {
+          // A saved panel needs the same fresh-read boundary as an acknowledged deletion.
+          acknowledgements.acknowledge(
+            ownReviewQueryKey(courseId, viewerId),
+            savedOwnReviewKey(courseId),
+          );
+          return invalidateReviews(client, courseId);
+        },
       }),
-    deleteReview: (client: QueryClient) =>
+    deleteReview: (
+      client: QueryClient,
+      deletions: AcknowledgedDeletions,
+      viewerId: string,
+      courseId: string,
+    ) =>
       mutationOptions({
-        mutationFn: async (courseId: string) => {
+        ...reviewWriteOptions(viewerId, courseId),
+        mutationFn: async () => {
           const result = await courses.deleteReview(courseId);
           if (!result.ok) throw new LearnQueryError(result.error.code as PlaybackErrorCode);
         },
-        onSuccess: (_, courseId) => invalidateReviews(client, courseId),
+        onSuccess: () => {
+          deletions.acknowledge(
+            ownReviewQueryKey(courseId, viewerId),
+            removedOwnReviewKey(courseId),
+          );
+          return invalidateReviews(client, courseId);
+        },
       }),
   };
 }

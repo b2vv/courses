@@ -9,7 +9,16 @@ import {
 } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
-import { learningCourseQueryKey, refreshAfterHeartbeat } from '../app/composition/learn-queries';
+import {
+  learningCourseQueryKey,
+  ownReviewQueryKey,
+  refreshAfterHeartbeat,
+  removedOwnReviewKey,
+  reviewMutationKey,
+  runReviewMutation,
+  savedOwnReviewKey,
+  visibleLearningReviews,
+} from '../app/composition/learn-queries';
 import { parseCourseRoute, parseLessonRoute } from '../app/router/learn-route';
 import {
   captionQuery,
@@ -302,9 +311,30 @@ function OpenLesson({
   const viewerId = identity.status === 'signed-in' ? identity.user.id : 'anonymous';
   const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
   const ownReview = useQuery(learn.ownReview(course.id, viewerId));
-  const reviewsQuery = useInfiniteQuery(learn.reviews(course.id));
-  const putReview = useMutation(learn.putReview(queryClient));
-  const deleteReview = useMutation(learn.deleteReview(queryClient));
+  const reviewsQuery = useInfiniteQuery(learn.reviews(course.id, viewerId));
+  const putReview = useMutation(
+    learn.putReview(queryClient, acknowledgedDeletions, viewerId, course.id),
+  );
+  const deleteReview = useMutation(
+    learn.deleteReview(queryClient, acknowledgedDeletions, viewerId, course.id),
+  );
+  const pendingReviews = useMutationState({
+    filters: {
+      mutationKey: reviewMutationKey(viewerId, course.id),
+      exact: true,
+      status: 'pending',
+    },
+  });
+  const ownKey = ownReviewQueryKey(course.id, viewerId);
+  const reviewAcknowledgement = acknowledgedDeletions.has(ownKey, removedOwnReviewKey(course.id))
+    ? 'deleted'
+    : acknowledgedDeletions.has(ownKey, savedOwnReviewKey(course.id))
+      ? 'saved'
+      : undefined;
+  const loadMoreReviews = () => {
+    if (reviewsQuery.fetchStatus !== 'idle' || reviewsQuery.isRefetchError) return;
+    void reviewsQuery.fetchNextPage({ cancelRefetch: false });
+  };
   const publishDiscussion = useMutation(learn.discussion.publish(queryClient));
   const reportDiscussion = useMutation(learn.discussion.report(queryClient));
   const pendingComments = useMutationState({
@@ -482,31 +512,30 @@ function OpenLesson({
         onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, viewerId, commentId })}
       />
       <ReviewBlock
+        key={JSON.stringify(['reviews', lessonId, viewerId])}
         own={ownReview.data}
         ownError={ownReview.isError}
+        acknowledgement={reviewAcknowledgement}
+        writePending={pendingReviews.length > 0}
         onRetryOwn={() => void ownReview.refetch()}
-        reviews={
-          reviewsQuery.data
-            ? {
-                rating: reviewsQuery.data.pages[0]?.rating ?? null,
-                items: reviewsQuery.data.pages.flatMap((page) => page.items),
-                nextCursor: reviewsQuery.data.pages.at(-1)?.nextCursor ?? null,
-              }
-            : undefined
-        }
-        // Section error only without data: TanStack v5 also sets an error for a failed next page, and that
-        // must keep the reviews already shown (nextPageError carries the inline retry).
+        reviews={visibleLearningReviews(reviewsQuery.data, ownReview.data?.review?.id)}
         reviewsError={reviewsQuery.isError && reviewsQuery.data === undefined}
+        reviewsRefreshError={reviewsQuery.isRefetchError}
         hasMore={reviewsQuery.hasNextPage}
         loadingMore={reviewsQuery.isFetchingNextPage}
+        paginationPending={reviewsQuery.fetchStatus !== 'idle' || reviewsQuery.isRefetchError}
         nextPageError={reviewsQuery.isFetchNextPageError}
-        onMore={() => void reviewsQuery.fetchNextPage()}
+        onMore={loadMoreReviews}
         onRetry={() => void reviewsQuery.refetch()}
-        onRetryMore={() => void reviewsQuery.fetchNextPage()}
+        onRetryMore={loadMoreReviews}
         onSave={(stars, body) =>
-          putReview.mutateAsync({ courseId: course.id, stars, body }).then(() => undefined)
+          runReviewMutation(queryClient, viewerId, course.id, () =>
+            putReview.mutateAsync({ stars, body }),
+          )
         }
-        onDelete={() => deleteReview.mutateAsync(course.id)}
+        onDelete={() =>
+          runReviewMutation(queryClient, viewerId, course.id, () => deleteReview.mutateAsync())
+        }
       />
     </CourseLearningView>
   );
