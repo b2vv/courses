@@ -4,8 +4,6 @@ import { formatPrice, type DisplayPrice } from '../../../presentation/format-pri
 import { Button } from '../../../presentation/ui';
 
 type LockedLessonPanelProps = {
-  readonly courseTitle: string;
-  readonly lessonTitle: string;
   readonly price: DisplayPrice | null;
   readonly isStarting: boolean;
   readonly error?: PurchaseErrorCode;
@@ -17,19 +15,11 @@ type LockedLessonPanelProps = {
  * the route renders this instead of the player, so no playback, transcript or discussion
  * request is made for a lesson the viewer cannot open.
  */
-export function LockedLessonPanel({
-  courseTitle,
-  lessonTitle,
-  price,
-  isStarting,
-  error,
-  onBuy,
-}: LockedLessonPanelProps) {
+export function LockedLessonPanel({ price, isStarting, error, onBuy }: LockedLessonPanelProps) {
   const { t, i18n } = useTranslation();
   return (
     <section className="lesson-player locked-lesson" aria-labelledby="locked-lesson-title">
-      <p className="eyebrow">{courseTitle}</p>
-      <h1 id="locked-lesson-title">{lessonTitle}</h1>
+      <h2 id="locked-lesson-title">{t('learn.purchase.lockedTitle')}</h2>
       <div className="locked-lesson-offer">
         <p>{t('learn.purchase.locked')}</p>
         {price !== null && (

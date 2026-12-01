@@ -70,7 +70,6 @@ function renderPlayer(
     <I18nProvider instance={createI18n('en')}>
       <LessonPlayer
         mount={mount}
-        courseTitle="Reliable Go"
         lesson={lesson(state)}
         actions={playerActions}
         createMedia={mediaFactory}
@@ -86,8 +85,12 @@ afterEach(() => {
 });
 
 describe('lesson player states', () => {
+  it('renders no player or video placeholder when no video exists', () => {
+    const { container } = renderPlayer(null);
+    expect(container.firstChild).toBeNull();
+  });
+
   it.each([
-    [null, 'This lesson has no video yet.'],
     ['processing', 'The video is being prepared.'],
     ['failed', 'The video could not be prepared.'],
   ] as const)('B02 B03 B04 renders %s as a state, not a broken video', (state, copy) => {
@@ -739,7 +742,6 @@ describe('A2 Up Next autoplay', () => {
       <I18nProvider instance={createI18n('en')}>
         <LessonPlayer
           mount={mount}
-          courseTitle="Reliable Go"
           lesson={lesson('ready')}
           actions={actions()}
           createMedia={createMedia}
@@ -1040,7 +1042,6 @@ describe('MS4 caption track lifecycle', () => {
       <I18nProvider instance={createI18n('en')}>
         <LessonPlayer
           mount={mount}
-          courseTitle="Go"
           lesson={lesson('ready')}
           actions={playerActions}
           createMedia={createMedia}

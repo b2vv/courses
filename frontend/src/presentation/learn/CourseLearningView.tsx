@@ -1,13 +1,19 @@
+import { Link as RouterLink } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LearningCourse } from '../../modules/playback';
+import {
+  nextLesson,
+  previousLesson,
+  type LearningCourse,
+  type LearningLesson,
+} from '../../modules/playback';
 import type { PurchaseErrorCode } from '../../modules/purchase';
 import { Button, Link } from '../ui';
 import { purchaseErrorKey } from '../../modules/purchase';
 
 type CourseLearningViewProps = {
   readonly course: LearningCourse;
-  readonly currentLessonId: string;
+  readonly lesson: LearningLesson;
   readonly children: ReactNode;
   readonly onBuy?: (() => void) | undefined;
   readonly buying?: boolean | undefined;
@@ -16,7 +22,7 @@ type CourseLearningViewProps = {
 
 export function CourseLearningView({
   course,
-  currentLessonId,
+  lesson: currentLesson,
   children,
   onBuy,
   buying = false,
@@ -25,12 +31,63 @@ export function CourseLearningView({
   const { t } = useTranslation();
   // The preview badge only means something to a viewer who still has locked lessons.
   const hasLocked = course.modules.some((module) => module.lessons.some((lesson) => lesson.locked));
+  const previous = previousLesson(course, currentLesson.id);
+  const next = nextLesson(course, currentLesson.id);
   return (
     <article className="course-learning">
-      <div className="course-learning-player">{children}</div>
-      <nav className="course-outline" aria-labelledby="course-outline-heading">
+      <div className="course-learning-player">
+        <header className="lesson-heading">
+          <a className="ui-link course-outline-jump" href="#course-outline">
+            {t('learn.outline')}
+          </a>
+          <p className="lesson-course-title">{course.title}</p>
+          <h1>{currentLesson.title}</h1>
+        </header>
+        {children}
+        {/* Match the outline: read the course on navigation. Intent preloading would
+            refresh the displayed lesson's shared course cache on hover or focus. */}
+        {previous === null && next === null ? null : (
+          <nav className="lesson-neighbours" aria-label={t('learn.lessonNavigation')}>
+            {previous === null ? null : (
+              <RouterLink
+                className="ui-link lesson-neighbour"
+                to="/learn/$"
+                preload={false}
+                params={{ _splat: `${course.slug}/${previous.id}` }}
+              >
+                <span className="sr-only">{t('learn.previousLesson')}</span>
+                <span className="lesson-neighbour-title">
+                  <span aria-hidden="true">← </span>
+                  {previous.title}
+                </span>
+                {lessonStates(previous)}
+              </RouterLink>
+            )}
+            {next === null ? null : (
+              <RouterLink
+                className="ui-link lesson-neighbour lesson-neighbour-next"
+                to="/learn/$"
+                preload={false}
+                params={{ _splat: `${course.slug}/${next.id}` }}
+              >
+                <span className="sr-only">{t('learn.nextLesson')}</span>
+                <span className="lesson-neighbour-title">
+                  {next.title}
+                  <span aria-hidden="true"> →</span>
+                </span>
+                {lessonStates(next)}
+              </RouterLink>
+            )}
+          </nav>
+        )}
+      </div>
+      <nav
+        id="course-outline"
+        className="course-outline"
+        aria-labelledby="course-outline-heading"
+        tabIndex={-1}
+      >
         <header className="course-outline-heading">
-          <p className="eyebrow">{t('learn.program')}</p>
           <h2 id="course-outline-heading">{t('learn.outline')}</h2>
           {/* Only for a viewer who may buy but sees no locked lesson (e.g. a paid course whose
               lessons are all preview): a student with a locked lesson buys there, and two entries
@@ -56,7 +113,7 @@ export function CourseLearningView({
               </h3>
               <ol className="course-outline-lessons">
                 {module.lessons.map((lesson, lessonIndex) => {
-                  const isCurrent = lesson.id === currentLessonId;
+                  const isCurrent = lesson.id === currentLesson.id;
                   return (
                     <li key={lesson.id}>
                       <Link
@@ -69,21 +126,7 @@ export function CourseLearningView({
                           {moduleIndex + 1}.{lessonIndex + 1}
                         </span>
                         <span className="course-outline-title">{lesson.title}</span>
-                        {lesson.completed && (
-                          <span className="course-outline-state" data-state="completed">
-                            {t('learn.completed')}
-                          </span>
-                        )}
-                        {lesson.locked && (
-                          <span className="course-outline-state" data-state="locked">
-                            {t('learn.lockedLesson')}
-                          </span>
-                        )}
-                        {hasLocked && lesson.isPreview && (
-                          <span className="course-outline-state" data-state="preview">
-                            {t('learn.preview')}
-                          </span>
-                        )}
+                        {lessonStates(lesson)}
                         {isCurrent && (
                           <span className="course-outline-state" data-state="current">
                             {t('learn.current')}
@@ -100,4 +143,26 @@ export function CourseLearningView({
       </nav>
     </article>
   );
+
+  function lessonStates(lesson: LearningLesson) {
+    return (
+      <>
+        {lesson.completed && (
+          <span className="course-outline-state" data-state="completed">
+            {t('learn.completed')}
+          </span>
+        )}
+        {lesson.locked && (
+          <span className="course-outline-state" data-state="locked">
+            {t('learn.lockedLesson')}
+          </span>
+        )}
+        {hasLocked && lesson.isPreview && (
+          <span className="course-outline-state" data-state="preview">
+            {t('learn.preview')}
+          </span>
+        )}
+      </>
+    );
+  }
 }

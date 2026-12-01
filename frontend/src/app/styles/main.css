@@ -2264,7 +2264,57 @@ a.ui-button {
   gap: clamp(var(--space-6), 4vw, var(--space-8));
 }
 .course-learning-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
   min-inline-size: 0;
+}
+.course-learning-player > .lesson-document {
+  margin-block-start: 0;
+}
+.course-learning-player > .discussion-panel {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.course-learning-player > .transcript > .transcript-header {
+  padding-block-start: 0;
+}
+.course-outline-jump.ui-link {
+  display: none;
+}
+.lesson-neighbours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.lesson-neighbour.ui-link {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-min-size);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  text-decoration: none;
+}
+.lesson-neighbour-title {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.lesson-neighbour > .course-outline-state {
+  grid-column: auto;
+}
+.lesson-neighbour-next {
+  grid-column: 2;
+}
+@media (max-width: 36em) {
+  .lesson-neighbours {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lesson-neighbour-next {
+    grid-column: auto;
+  }
 }
 .lesson-document {
   display: grid;
@@ -2861,12 +2911,8 @@ a.ui-button {
   padding: var(--space-6) var(--space-4) var(--space-4);
   border-block-end: 1px solid var(--color-border);
 }
-.course-outline-heading .eyebrow,
 .course-outline-heading h2 {
   margin: 0;
-}
-.course-outline-heading h2 {
-  margin-block-start: var(--space-1);
   font-size: 1.35rem;
 }
 .course-outline-modules,
@@ -2890,8 +2936,9 @@ a.ui-button {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
 }
-.course-outline-lesson {
+.course-outline .course-outline-lesson {
   display: grid;
+  inline-size: 100%;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
@@ -2975,12 +3022,17 @@ a.ui-button {
     position: static;
     max-block-size: none;
   }
+  .course-outline-jump.ui-link {
+    display: inline-flex;
+    justify-self: start;
+    min-block-size: var(--control-min-size);
+  }
 }
-.lesson-player-head {
+.lesson-heading {
   display: grid;
   gap: var(--space-1);
 }
-.lesson-player h1 {
+.lesson-heading h1 {
   margin: 0;
   /* The slug-shaped seed titles wrap hard; cap the display size and let long words break so the
      title never pushes the video below the fold on desktop. */
@@ -2988,13 +3040,9 @@ a.ui-button {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.lesson-player-course {
+.lesson-course-title {
   margin: 0;
   color: var(--color-muted);
-  font: 0.78rem var(--font-utility);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 /* The frame and its controls are one bordered media surface, not a video followed by a form. */
 .lesson-player-stage {

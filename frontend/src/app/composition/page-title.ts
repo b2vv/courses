@@ -16,6 +16,6 @@ export function namedPageTitle(name: string): string {
 }
 
 /** `head` result that sets only the document title. */
-export function pageTitleHead(i18n: I18n, key: PageTitleKey) {
-  return { meta: [{ title: pageTitle(i18n, key) }] };
+export function pageTitleHead(i18n: I18n, key: PageTitleKey, name?: string) {
+  return { meta: [{ title: name === undefined ? pageTitle(i18n, key) : namedPageTitle(name) }] };
 }

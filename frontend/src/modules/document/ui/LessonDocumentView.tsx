@@ -13,6 +13,7 @@ import {
 
 type LessonDocumentViewProps = {
   readonly document: LessonDocument;
+  readonly showHeading?: boolean;
 };
 
 /**
@@ -21,11 +22,12 @@ type LessonDocumentViewProps = {
  * player, not here, so a document that is only a video slot renders nothing — the same as a lesson
  * with no published body.
  */
-export function LessonDocumentView({ document }: LessonDocumentViewProps) {
+export function LessonDocumentView({ document, showHeading = false }: LessonDocumentViewProps) {
   const { t } = useTranslation();
   if (!hasRenderableSections(document)) return null;
   return (
     <section className="lesson-document" aria-label={t('learn.document.region')}>
+      {showHeading ? <h2>{t('learn.document.region')}</h2> : null}
       {document.sections.map((section) => renderSection(section, t('learn.document.task')))}
     </section>
   );

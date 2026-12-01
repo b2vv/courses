@@ -48,7 +48,6 @@ export type LessonPlayerActions = {
 
 type LessonPlayerProps = {
   readonly mount: symbol;
-  readonly courseTitle: string;
   readonly lesson: LearningLesson;
   readonly actions: LessonPlayerActions;
   readonly createMedia: CreatePlaybackMedia;
@@ -131,7 +130,6 @@ function audioTrackOptions(tracks: readonly PlaybackAudioTrack[]) {
 
 export function LessonPlayer({
   mount,
-  courseTitle,
   lesson,
   actions,
   createMedia,
@@ -870,7 +868,7 @@ export function LessonPlayer({
     });
   });
 
-  if (lesson.videoState === null) return <EmptyState title={t('learn.video.noVideo')} />;
+  if (lesson.videoState === null) return null;
   if (lesson.videoState === 'processing') return <EmptyState title={t('learn.video.processing')} />;
   if (lesson.videoState === 'failed') return <ErrorState title={t('learn.video.failed')} />;
 
@@ -925,10 +923,7 @@ export function LessonPlayer({
           : captionSelection.state
       }
     >
-      <header className="lesson-player-head">
-        <p className="lesson-player-course">{courseTitle}</p>
-        <h1 id="lesson-player-title">{lesson.title}</h1>
-      </header>
+      <h2 id="lesson-player-title">{t('learn.video.heading')}</h2>
       {/* The whole player is one surface: the frame and its controls read as a single media object
           rather than a video followed by a form. The stage is focusable only programmatically
           (tabIndex -1) — a click on the video focuses it — so Space/arrows/F/M drive playback

@@ -41,6 +41,7 @@ import {
   createTeachDocumentQueries,
   createDocumentQueries,
   type DocumentRepository,
+  type LessonDocument,
 } from '../modules/document';
 import {
   lessonTranscriptQueryKey,
@@ -185,6 +186,7 @@ function createTestRouter(
   createMediaOverride?: CreatePlaybackMedia,
   purchaseRepository: PurchaseRepository = purchaseStub,
   courseAccess: CourseAccessOverrides = {},
+  documentRepository: DocumentRepository = documentStub,
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const i18n = createI18n(locale);
@@ -334,7 +336,7 @@ function createTestRouter(
       learn: {
         ...createLearnQueries(playbackRepository, catalogRepository),
         ...createTranscriptQueries(transcriptRepository),
-        ...createDocumentQueries(documentStub),
+        ...createDocumentQueries(documentRepository),
         discussion: createDiscussionQueries(discussionRepository),
         purchase: createPurchaseQueries(purchaseRepository),
         primeAv1Probe: () => undefined,
@@ -2105,6 +2107,9 @@ async function captionRouteFixture({
   ],
   remembered = null,
   read,
+  readDocument,
+  paid = false,
+  locale = 'en',
 }: {
   videoState?: LearningCourse['modules'][number]['lessons'][number]['videoState'];
   locked?: boolean;
@@ -2112,6 +2117,9 @@ async function captionRouteFixture({
   tracks?: readonly { language: string; isDefault: boolean }[];
   remembered?: string | null;
   read?: TranscriptRepository['getLessonTranscript'];
+  readDocument?: DocumentRepository['getLearnLessonDocument'];
+  paid?: boolean;
+  locale?: Locale;
 } = {}) {
   const lessonId = '30000000-0000-4000-8000-000000000001';
   const student = { ...user('student'), emailVerified };
@@ -2122,7 +2130,7 @@ async function captionRouteFixture({
     summary: '',
     description: '',
     status: 'published',
-    price: null,
+    price: paid ? { minor: 189000, currency: 'UAH' } : null,
     continueLessonId: lessonId,
     modules: [
       {
@@ -2201,7 +2209,7 @@ async function captionRouteFixture({
   const router = createTestRouter(
     `/learn/${course.slug}/${lessonId}`,
     student,
-    'en',
+    locale,
     [],
     {},
     [],
@@ -2222,6 +2230,9 @@ async function captionRouteFixture({
     repository,
     discussion,
     createMedia,
+    purchaseStub,
+    {},
+    readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
   const view = renderRouter(router);
@@ -2231,21 +2242,191 @@ async function captionRouteFixture({
     localStorage.clear();
   });
   if (!emailVerified) await screen.findByRole('heading', { name: 'Confirm your email to watch' });
-  else if (locked || videoState === 'ready')
-    await screen.findByRole('heading', { name: 'Caption lesson' });
-  else await screen.findByRole('region', { name: 'Transcript' });
+  await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
 
 test.each([null, 'processing', 'failed'] as const)(
-  'MS4 M4 non-ready %s actually requests primary and renders it',
+  'LD-10 non-ready %s hides the transcript and skips its request',
   async (videoState) => {
     const f = await captionRouteFixture({ videoState });
-    expect(await screen.findByText('Caption uk')).toBeTruthy();
-    expect(f.requests).toEqual([undefined]);
+    expect(screen.queryByText('Caption uk')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
+    expect(screen.queryByText(/no transcript|no subtitles/i)).toBeNull();
+    expect(f.requests).toEqual([]);
     expect(document.querySelector('track')).toBeNull();
   },
 );
+
+const emptyLessonDocument = {
+  schemaVersion: 1,
+  locale: 'en',
+  sections: [],
+} satisfies LessonDocument;
+const writtenLessonDocument = {
+  ...emptyLessonDocument,
+  sections: [
+    {
+      id: 'text',
+      type: 'text',
+      content: { blocks: [{ type: 'paragraph', spans: [{ text: 'Written material' }] }] },
+    },
+  ],
+} satisfies LessonDocument;
+
+test.each([
+  { state: 'ready video', videoState: 'ready', document: emptyLessonDocument },
+  { state: 'document lesson', videoState: null, document: writtenLessonDocument },
+  { state: 'empty lesson', videoState: null, document: emptyLessonDocument },
+  {
+    state: 'bought lesson without video',
+    videoState: null,
+    document: emptyLessonDocument,
+    paid: true,
+  },
+  {
+    state: 'locked lesson',
+    videoState: null,
+    document: emptyLessonDocument,
+    paid: true,
+    locked: true,
+  },
+  { state: 'email gate', videoState: 'ready', document: emptyLessonDocument, emailVerified: false },
+] as const)('LD-2/3 shows the course, lesson heading and page title for $state', async (row) => {
+  const f = await captionRouteFixture({
+    videoState: row.videoState,
+    ...('paid' in row ? { paid: row.paid } : {}),
+    ...('locked' in row ? { locked: row.locked } : {}),
+    ...('emailVerified' in row ? { emailVerified: row.emailVerified } : {}),
+    readDocument: async () => ({ ok: true, value: row.document }),
+  });
+  const heading = screen.getByRole('heading', { level: 1, name: 'Caption lesson' });
+  expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading]);
+  expect(heading.previousElementSibling?.textContent).toBe('Caption course');
+  expect(documentTitle(f.router)).toBe('Caption lesson · Caption course — CourseForge');
+  expect(screen.queryByText('This lesson has no video yet.')).toBeNull();
+
+  if (row.state === 'document lesson') {
+    expect(await screen.findByText('Written material')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
+  }
+  if (row.state === 'empty lesson' || row.state === 'bought lesson without video') {
+    expect(await screen.findByText('Lesson materials are being prepared')).toBeTruthy();
+  } else {
+    expect(screen.queryByText('Lesson materials are being prepared')).toBeNull();
+  }
+});
+
+test('LD-2 leaves materials blank while the document awaits a response and after a read failure', async () => {
+  let release: (() => void) | undefined;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const f = await captionRouteFixture({
+    videoState: null,
+    readDocument: async () => {
+      await delayed;
+      return { ok: false, error: { code: 'dependency_unavailable' } };
+    },
+  });
+  const { learn, queryClient } = f.router.options.context;
+  const lessonId = '30000000-0000-4000-8000-000000000001';
+  const key = learn.lessonDocument(lessonId).queryKey;
+  expect(queryClient.getQueryState(key)?.status).toBe('pending');
+  expect(screen.queryByRole('region', { name: 'Lesson content' })).toBeNull();
+  await act(async () => release?.());
+  await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe('error'));
+  expect(screen.queryByRole('region', { name: 'Lesson content' })).toBeNull();
+});
+
+test('LD-2 treats a document containing only a video slot as empty', async () => {
+  await captionRouteFixture({
+    videoState: null,
+    readDocument: async () => ({
+      ok: true,
+      value: { ...emptyLessonDocument, sections: [{ id: 'video', type: 'video' }] },
+    }),
+  });
+  expect(await screen.findByText('Lesson materials are being prepared')).toBeTruthy();
+});
+
+test.each(['ready', null] as const)(
+  'LD-7 lays out the visible %s lesson sections as peers with separate headings',
+  async (videoState) => {
+    await captionRouteFixture({
+      videoState,
+      readDocument: async () => ({
+        ok: true,
+        value: videoState === 'ready' ? emptyLessonDocument : writtenLessonDocument,
+      }),
+    });
+    const first = screen.getByRole('heading', { level: 1 }).parentElement;
+    const names =
+      videoState === 'ready'
+        ? ['Lesson video', 'Transcript', 'Discussion', 'Your review', 'Reviews']
+        : ['Lesson content', 'Discussion', 'Your review', 'Reviews'];
+    for (const name of names) await screen.findByRole('heading', { level: 2, name });
+    expect(
+      [...(first?.parentElement?.children ?? [])]
+        .slice(1, -1)
+        .map((section) => section.querySelector('h2')?.textContent),
+    ).toEqual(names);
+  },
+);
+
+test('LD-10 shows exactly the Ukrainian empty-track message for ready media', async () => {
+  await captionRouteFixture({
+    locale: 'uk',
+    read: async (lessonId) => ({
+      ok: true,
+      value: {
+        lessonId,
+        language: null,
+        updatedAt: null,
+        stale: false,
+        segments: [],
+        documents: [],
+      },
+    }),
+  });
+  const region = await screen.findByRole('region', { name: 'Транскрипт' });
+  await waitFor(() =>
+    expect(within(region).getByRole('status').textContent).toBe('Немає субтитрів для цієї доріжки'),
+  );
+});
+
+test('LD-1 navigates from the open preview to the locked neighbour and its purchase screen', async () => {
+  const student = user('student');
+  const course = paidCourse();
+  answerWith(student);
+  const router = createTestRouter(
+    `/learn/${course.slug}/30000000-0000-4000-8000-000000000092`,
+    student,
+    'uk',
+    [],
+    {},
+    [],
+    {},
+    { getCourse: async () => ({ ok: true, value: course }) },
+  );
+  await router.load();
+  renderRouter(router);
+  const neighbours = screen.getByRole('navigation', { name: 'Навігація уроками' });
+  expect(within(neighbours).getAllByRole('link')).toHaveLength(1);
+  await userEvent.click(
+    within(neighbours).getByRole('link', { name: /Попередній урок.*Locked first.*Після покупки/ }),
+  );
+  expect(await screen.findByRole('heading', { level: 1, name: 'Locked first' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Купити курс' })).toBeTruthy();
+  expect(documentTitle(router)).toBe('Locked first · Paid Go — CourseForge');
+  const lockedNeighbours = screen.getByRole('navigation', { name: 'Навігація уроками' });
+  expect(within(lockedNeighbours).getAllByRole('link')).toHaveLength(1);
+  expect(
+    within(lockedNeighbours).getByRole('link', {
+      name: /Наступний урок.*Open preview.*Відкритий урок/,
+    }),
+  ).toBeTruthy();
+});
 
 test('MS4 M4 locked lesson does not request or mount the transcript', async () => {
   const f = await captionRouteFixture({ locked: true });

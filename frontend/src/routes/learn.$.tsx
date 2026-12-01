@@ -23,7 +23,7 @@ import { PurchaseQueryError } from '../app/composition/purchase-queries';
 import { LockedLessonPanel } from '../modules/purchase';
 import { CourseLearningView } from '../presentation/learn/CourseLearningView';
 import { LessonPlayer } from '../modules/playback';
-import { LessonDocumentView } from '../modules/document';
+import { hasRenderableSections, LessonDocumentView } from '../modules/document';
 import { TranscriptPanel } from '../modules/transcript';
 import { DiscussionPanel } from '../modules/discussion';
 import { LearnRouteFailure, ResendResult } from '../modules/identity';
@@ -92,10 +92,11 @@ export const Route = createFileRoute('/learn/$')({
       abortController.signal,
       { fresh: !reuse },
     );
-    if (!lessonInCourse(course, lessonRoute.lessonId).ok) throw notFound();
-    return { lessonRoute };
+    const found = lessonInCourse(course, lessonRoute.lessonId);
+    if (!found.ok) throw notFound();
+    return { lessonRoute, lessonPageName: `${found.value.title} · ${course.title}` };
   },
-  head: ({ match }) => pageTitleHead(match.context.i18n, 'learning'),
+  head: ({ match }) => pageTitleHead(match.context.i18n, 'learning', match.context.lessonPageName),
   component: LessonRoute,
   errorComponent: LearnRouteFailure,
 });
@@ -138,20 +139,14 @@ function LessonRoutePlayer({
   // refused by the server anyway, and the viewer is shown the way to buy instead.
   if (found.value.locked)
     return (
-      <CourseLearningView course={course} currentLessonId={lessonId}>
-        <LockedLesson course={course} lesson={found.value} />
+      <CourseLearningView course={course} lesson={found.value}>
+        <LockedLesson course={course} />
       </CourseLearningView>
     );
   return <OpenLesson slug={slug} course={course} lesson={found.value} />;
 }
 
-function LockedLesson({
-  course,
-  lesson,
-}: {
-  readonly course: LearningCourse;
-  readonly lesson: LearningLesson;
-}) {
+function LockedLesson({ course }: { readonly course: LearningCourse }) {
   const { learn } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -184,8 +179,6 @@ function LockedLesson({
     );
   return (
     <LockedLessonPanel
-      courseTitle={course.title}
-      lessonTitle={lesson.title}
       price={course.price}
       isStarting={start.isPending}
       {...(error === undefined || error === 'course_already_owned' ? {} : { error })}
@@ -204,6 +197,7 @@ function OpenLesson({
   readonly lesson: LearningLesson;
 }) {
   const { learn, identity, identityDependencies } = Route.useRouteContext();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const startPurchase = useMutation(learn.purchase.start(queryClient));
@@ -284,7 +278,12 @@ function OpenLesson({
   const captionsLoaded = lesson.videoState === 'ready' && captionRecord?.mount === mount;
   // The document body is additive and not suspended on either: a reader failure must not stop the
   // lesson, and an absent publication returns an empty document that renders as nothing.
-  const { data: lessonDocument } = useQuery(learn.lessonDocument(lessonId));
+  const documentQuery = useQuery(learn.lessonDocument(lessonId));
+  const lessonDocument = documentQuery.data;
+  const showEmptyMaterials =
+    lesson.videoState !== 'ready' &&
+    documentQuery.isSuccess &&
+    !hasRenderableSections(documentQuery.data);
   const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId));
   const ownReview = useQuery(
     learn.ownReview(course.id, identity.status === 'signed-in' ? identity.user.id : 'anonymous'),
@@ -351,7 +350,7 @@ function OpenLesson({
   return (
     <CourseLearningView
       course={course}
-      currentLessonId={lessonId}
+      lesson={lesson}
       buying={startPurchase.isPending}
       buyError={
         startPurchase.error instanceof PurchaseQueryError
@@ -386,7 +385,6 @@ function OpenLesson({
           // than feeding a new lesson into state and refs seeded from the previous one.
           key={lessonId}
           mount={mount}
-          courseTitle={course.title}
           lesson={lesson}
           actions={actions}
           createMedia={learn.createMedia}
@@ -404,7 +402,15 @@ function OpenLesson({
               })}
         />
       )}
-      {lessonDocument === undefined ? null : <LessonDocumentView document={lessonDocument} />}
+      {lessonDocument === undefined ? null : (
+        <LessonDocumentView document={lessonDocument} showHeading />
+      )}
+      {showEmptyMaterials ? (
+        <section className="lesson-materials-empty" aria-labelledby="lesson-materials-heading">
+          <h2 id="lesson-materials-heading">{t('learn.document.region')}</h2>
+          <p>{t('learn.document.preparing')}</p>
+        </section>
+      ) : null}
       {panelState === null ? null : (
         <TranscriptPanel
           key={language ?? 'none'}

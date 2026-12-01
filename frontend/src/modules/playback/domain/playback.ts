@@ -100,8 +100,19 @@ export function lessonInCourse(
  * unpurchased or not-yet-ready lesson is not), because `locked`/`videoState` are read there already.
  */
 export function nextLesson(course: LearningCourse, lessonId: string): LearningLesson | null {
+  return adjacentLesson(course, lessonId, 1);
+}
+
+export function previousLesson(course: LearningCourse, lessonId: string): LearningLesson | null {
+  return adjacentLesson(course, lessonId, -1);
+}
+
+function adjacentLesson(
+  course: LearningCourse,
+  lessonId: string,
+  direction: -1 | 1,
+): LearningLesson | null {
   const ordered = course.modules.flatMap((module) => module.lessons);
   const index = ordered.findIndex((candidate) => candidate.id === lessonId);
-  if (index === -1 || index + 1 >= ordered.length) return null;
-  return ordered[index + 1] ?? null;
+  return index === -1 ? null : (ordered[index + direction] ?? null);
 }

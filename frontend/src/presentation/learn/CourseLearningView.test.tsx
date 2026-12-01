@@ -1,7 +1,38 @@
 import { expect, test } from '@rstest/core';
-import { render, screen, within } from '@testing-library/react';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router';
+import { render as renderView, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import type { LearningCourse } from '../../modules/playback';
 import { CourseLearningView } from './CourseLearningView';
+
+const root = createRootRoute();
+const lessonRoute = createRoute({ getParentRoute: () => root, path: '/learn/$' });
+
+function WithRouter({ children }: { readonly children: ReactNode }) {
+  const router = createRouter({
+    routeTree: root.addChildren([lessonRoute]),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  });
+  return <RouterContextProvider router={router}>{children}</RouterContextProvider>;
+}
+
+function render(view: ReactNode) {
+  return renderView(view, { wrapper: WithRouter });
+}
+
+function lessonIn(course: LearningCourse, id: string) {
+  const lesson = course.modules
+    .flatMap((module) => module.lessons)
+    .find((lesson) => lesson.id === id);
+  if (lesson === undefined) throw new Error(`Missing fixture lesson ${id}`);
+  return lesson;
+}
 
 const lessonIds = [
   '30000000-0000-4000-8000-000000000001',
@@ -81,7 +112,7 @@ const course: LearningCourse = {
 
 test('renders modules and lessons in curriculum order with completed and current states', () => {
   render(
-    <CourseLearningView course={course} currentLessonId={lessonIds[1]}>
+    <CourseLearningView course={course} lesson={lessonIn(course, lessonIds[1])}>
       <div>Плеєр уроку</div>
     </CourseLearningView>,
   );
@@ -124,7 +155,7 @@ test('B19 renders all 120 lesson rows from a renderer-owned boundary fixture', (
   };
 
   render(
-    <CourseLearningView course={maximumCourse} currentLessonId="lesson-0-0">
+    <CourseLearningView course={maximumCourse} lesson={lessonIn(maximumCourse, 'lesson-0-0')}>
       <div>Плеєр</div>
     </CourseLearningView>,
   );
@@ -132,7 +163,9 @@ test('B19 renders all 120 lesson rows from a renderer-owned boundary fixture', (
   expect(
     within(screen.getByRole('navigation', { name: 'Зміст курсу' })).getAllByRole('link'),
   ).toHaveLength(120);
-  expect(screen.getByText('Урок 40.3')).toBeTruthy();
+  expect(
+    within(screen.getByRole('navigation', { name: 'Зміст курсу' })).getByText('Урок 40.3'),
+  ).toBeTruthy();
 });
 
 test('marks locked lessons, and preview lessons only while something is still locked', () => {
@@ -154,18 +187,18 @@ test('marks locked lessons, and preview lessons only while something is still lo
   });
 
   const { unmount } = render(
-    <CourseLearningView course={withPreview(true)} currentLessonId={first.id}>
+    <CourseLearningView course={withPreview(true)} lesson={lessonIn(withPreview(true), first.id)}>
       <p>player</p>
     </CourseLearningView>,
   );
-  const outline = screen.getByRole('navigation');
+  const outline = screen.getByRole('navigation', { name: 'Зміст курсу' });
   expect(within(outline).getByText('Після покупки')).toBeTruthy();
   expect(within(outline).getByText('Відкритий урок')).toBeTruthy();
   unmount();
 
   // An owner, an admin or a buyer has nothing locked, so "open lesson" would be noise.
   render(
-    <CourseLearningView course={withPreview(false)} currentLessonId={first.id}>
+    <CourseLearningView course={withPreview(false)} lesson={lessonIn(withPreview(false), first.id)}>
       <p>player</p>
     </CourseLearningView>,
   );
@@ -179,7 +212,7 @@ test('shows the admin purchase entry only when the course can be purchased and s
   const { rerender } = render(
     <CourseLearningView
       course={{ ...course, canPurchase: true }}
-      currentLessonId={lessonIds[0]}
+      lesson={lessonIn(course, lessonIds[0])}
       onBuy={() => {
         started += 1;
       }}
@@ -190,7 +223,10 @@ test('shows the admin purchase entry only when the course can be purchased and s
   await user.click(screen.getByRole('button', { name: 'Купити курс' }));
   expect(started).toBe(1);
   rerender(
-    <CourseLearningView course={{ ...course, canPurchase: false }} currentLessonId={lessonIds[0]}>
+    <CourseLearningView
+      course={{ ...course, canPurchase: false }}
+      lesson={lessonIn(course, lessonIds[0])}
+    >
       <p>player</p>
     </CourseLearningView>,
   );
@@ -211,7 +247,11 @@ test('hides the outline purchase entry when a lesson is locked and shows progres
     })),
   };
   const { rerender } = render(
-    <CourseLearningView course={lockedCourse} currentLessonId={lessonIds[0]} onBuy={() => {}}>
+    <CourseLearningView
+      course={lockedCourse}
+      lesson={lessonIn(lockedCourse, lessonIds[0])}
+      onBuy={() => {}}
+    >
       <p>player</p>
     </CourseLearningView>,
   );
@@ -219,7 +259,7 @@ test('hides the outline purchase entry when a lesson is locked and shows progres
   rerender(
     <CourseLearningView
       course={{ ...course, canPurchase: true }}
-      currentLessonId={lessonIds[0]}
+      lesson={lessonIn(course, lessonIds[0])}
       onBuy={() => {}}
       buying
     >
@@ -227,4 +267,28 @@ test('hides the outline purchase entry when a lesson is locked and shows progres
     </CourseLearningView>,
   );
   expect(screen.getByRole('button', { name: 'Створюємо замовлення…' })).toBeTruthy();
+});
+
+test('LD-1 and LD-8 provide one outline heading, a jump target and the adjacent lesson links after the content', () => {
+  render(
+    <CourseLearningView course={course} lesson={lessonIn(course, lessonIds[1])}>
+      <p>Матеріали фікстури</p>
+    </CourseLearningView>,
+  );
+
+  const outline = screen.getByRole('navigation', { name: 'Зміст курсу' });
+  const jump = screen.getByRole('link', { name: 'Зміст курсу' });
+  expect(jump.getAttribute('href')).toBe(`#${outline.id}`);
+  expect(outline.tabIndex).toBe(-1);
+  expect(screen.getAllByRole('heading', { name: 'Зміст курсу' })).toHaveLength(1);
+  expect(screen.queryByText('Програма курсу')).toBeNull();
+
+  const neighbours = screen.getByRole('navigation', { name: 'Навігація уроками' });
+  const links = within(neighbours).getAllByRole('link');
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    `/learn/${course.slug}/${lessonIds[0]}`,
+    `/learn/${course.slug}/${lessonIds[2]}`,
+  ]);
+  expect(links[0]?.textContent).toContain('Переглянуто');
+  expect(screen.getByText('Матеріали фікстури').nextElementSibling).toBe(neighbours);
 });

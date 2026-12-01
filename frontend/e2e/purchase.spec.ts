@@ -71,9 +71,9 @@ test('Pay11 Pay13 Pay10 Pay09 a student without access sees the outline, opens t
 }) => {
   if (baseURL === undefined) throw new Error('Playwright baseURL is required');
   const slug = `${runNamespace}-paid`;
-  const lockedLesson = { id: randomUUID(), title: `Закритий урок ${runNamespace}` };
+  const lockedLesson = { id: randomUUID(), title: 'Практика' };
   // The preview is the SECOND lesson: the defect fixed in slice 1 read only the first.
-  const previewLesson = { id: randomUUID(), title: `Відкритий урок ${runNamespace}` };
+  const previewLesson = { id: randomUUID(), title: 'Вступ' };
   let courseId = '';
   const admin = await browser.newContext({ baseURL, storageState: authStatePath('admin') });
   try {
@@ -172,6 +172,31 @@ test('Pay11 Pay13 Pay10 Pay09 a student without access sees the outline, opens t
   await expect(
     outline.getByRole('link', { name: new RegExp(`${previewLesson.title}.*Відкритий урок`) }),
   ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Зміст курсу', exact: true })).toHaveCount(1);
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const jump = page.getByRole('link', { name: 'Зміст курсу', exact: true });
+    if (width > 1024) {
+      await expect(jump).toBeHidden();
+    } else {
+      await expect(jump).toBeVisible();
+      expect((await jump.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const rowWidthDifference = await outline.evaluate((panel) => {
+      const widths = [...panel.querySelectorAll('.course-outline-lesson')].map((row) =>
+        Math.abs(row.getBoundingClientRect().width - panel.clientWidth),
+      );
+      return widths.length === 0 ? Number.POSITIVE_INFINITY : Math.max(...widths);
+    });
+    expect(rowWidthDifference).toBeLessThanOrEqual(1);
+  }
+  const jump = page.getByRole('link', { name: 'Зміст курсу', exact: true });
+  await jump.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#course-outline$/);
+  await expect(outline).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   const buy = page.getByRole('button', { name: 'Купити курс' });
   await expect(buy).toBeVisible();
   const box = await buy.boundingBox();
@@ -190,9 +215,9 @@ test('Pay11 Pay13 Pay10 Pay09 a student without access sees the outline, opens t
   expect(contentRequests).toEqual([]);
 
   // Pay11 — the preview lesson opens: no purchase offer, and its discussion is served.
-  await outline.getByRole('link', { name: new RegExp(previewLesson.title) }).click();
-  // A lesson without a video names that state instead of its title, so the outline's
-  // current marker is what says which lesson is open.
+  const neighbours = page.getByRole('navigation', { name: 'Навігація уроками' });
+  await neighbours.getByRole('link', { name: /Наступний урок.*Відкритий урок/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: previewLesson.title })).toBeVisible();
   await expect(
     outline.getByRole('link', { name: new RegExp(`${previewLesson.title}.*Поточний урок`) }),
   ).toBeVisible();
@@ -202,7 +227,8 @@ test('Pay11 Pay13 Pay10 Pay09 a student without access sees the outline, opens t
   ).toBeVisible();
 
   // Pay13 — buying by keyboard leads to the order page, which names the pending state.
-  await outline.getByRole('link', { name: new RegExp(lockedLesson.title) }).click();
+  await neighbours.getByRole('link', { name: /Попередній урок.*Після покупки/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: lockedLesson.title })).toBeVisible();
   await page.getByRole('button', { name: 'Купити курс' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/orders/[0-9a-f-]{36}\\?course=${slug}$`));
