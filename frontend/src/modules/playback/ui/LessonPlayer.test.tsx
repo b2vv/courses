@@ -168,13 +168,23 @@ describe('lesson player states', () => {
     await user.tab();
     expect(screen.getByRole('slider', { name: 'Playback position' })).toBe(document.activeElement);
     await user.tab();
-    expect(screen.getByRole('button', { name: 'Play' })).toBe(document.activeElement);
+    const playButton = screen.getByRole('button', { name: 'Play' });
+    const playGlyph = playButton.querySelector('svg[aria-hidden="true"] path');
+    expect(playButton).toBe(document.activeElement);
+    expect(playButton.textContent).toBe('');
+    expect(playGlyph).not.toBeNull();
+    const playPath = playGlyph?.getAttribute('d');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(plays).toBe(1));
     expect(loads).toEqual([session.mediaPath]);
     expect(video.currentTime).toBe(12);
     fireEvent.playing(video);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy());
+    const pauseButton = await screen.findByRole('button', { name: 'Pause' });
+    const pauseGlyph = pauseButton.querySelector('svg[aria-hidden="true"] path');
+    expect(pauseButton).toBe(playButton);
+    expect(pauseButton.textContent).toBe('');
+    expect(pauseGlyph).not.toBeNull();
+    expect(pauseGlyph?.getAttribute('d')).not.toBe(playPath);
     await user.keyboard('{Enter}');
     expect(pauses).toBe(1);
 

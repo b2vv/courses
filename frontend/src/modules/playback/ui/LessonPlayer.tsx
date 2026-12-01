@@ -7,6 +7,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import {
   heartbeatFailureDirective,
@@ -1116,7 +1117,7 @@ export function LessonPlayer({
             </button>
           ) : !playing ? (
             <span className="lesson-player-bigplay" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor">
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor">
                 <path d="M8 5v14l11-7z" />
               </svg>
             </span>
@@ -1190,13 +1191,29 @@ export function LessonPlayer({
           </div>
           <div className="lesson-player-buttons">
             <div className="lesson-player-primary">
-              <Button type="button" isDisabled={starting} onPress={togglePlay}>
-                {starting
-                  ? t('learn.video.starting')
-                  : playing
-                    ? t('learn.video.pause')
-                    : t('learn.video.play')}
-              </Button>
+              <AriaButton
+                type="button"
+                className="lesson-player-iconbtn"
+                isDisabled={starting}
+                onPress={togglePlay}
+                aria-label={
+                  starting
+                    ? t('learn.video.starting')
+                    : playing
+                      ? t('learn.video.pause')
+                      : t('learn.video.play')
+                }
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  aria-hidden="true"
+                  fill="currentColor"
+                >
+                  {playing ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> : <path d="M8 5v14l11-7z" />}
+                </svg>
+              </AriaButton>
               <div className="lesson-player-volume">
                 <button
                   type="button"
