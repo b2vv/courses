@@ -115,6 +115,8 @@ export * from './learningForbiddenResponse.ts';
 export * from './learningLesson.ts';
 export * from './learningLessonVideoState.ts';
 export * from './learningModule.ts';
+export * from './learningReview.ts';
+export * from './learningReviewPage.ts';
 export * from './lessonBlock.ts';
 export * from './lessonBlockType.ts';
 export * from './lessonDocument.ts';

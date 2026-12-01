@@ -174,6 +174,15 @@ type publicReviewsDTO struct {
 	Items      []reviewDTO      `json:"items"`
 	NextCursor *string          `json:"nextCursor"`
 }
+type learningReviewDTO struct {
+	reviewDTO
+	IsOwn bool `json:"isOwn"`
+}
+type learningReviewsDTO struct {
+	Rating     *reviewRatingDTO    `json:"rating"`
+	Items      []learningReviewDTO `json:"items"`
+	NextCursor *string             `json:"nextCursor"`
+}
 type ownReviewDTO struct {
 	Review      *reviewDTO `json:"review"`
 	Eligibility string     `json:"eligibility"`
@@ -372,11 +381,11 @@ func (handler *Handler) learningReviews(w http.ResponseWriter, r *http.Request) 
 		writeReviewError(w, r, err, "course_not_found")
 		return
 	}
-	items := make([]reviewDTO, len(page.Items))
+	items := make([]learningReviewDTO, len(page.Items))
 	for i, review := range page.Items {
-		items[i] = mapReview(review)
+		items[i] = learningReviewDTO{reviewDTO: mapReview(review), IsOwn: review.IsOwn}
 	}
-	result := publicReviewsDTO{Items: items, NextCursor: nextCursorOrNull(page.NextCursor)}
+	result := learningReviewsDTO{Items: items, NextCursor: nextCursorOrNull(page.NextCursor)}
 	if page.Rating != nil {
 		result.Rating = &reviewRatingDTO{Average: page.Rating.Average, Count: page.Rating.Count}
 	}

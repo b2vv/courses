@@ -99,6 +99,17 @@ func TestOrdersRepositoryAgainstPostgreSQL(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if old.CourseTitle() != "Paid" || old.CourseSlug() != "paid" {
+			t.Fatalf("created order course title=%q slug=%q", old.CourseTitle(), old.CourseSlug())
+		}
+		replayed, err := svc.StartPurchase(ctx, application.Actor{UserID: userID, EmailVerified: true}, courseID, "b25-old")
+		if err != nil || replayed.ID() != old.ID() || replayed.CourseTitle() != "Paid" || replayed.CourseSlug() != "paid" {
+			t.Fatalf("replayed order=%+v err=%v", replayed, err)
+		}
+		read, err := repository.Get(ctx, userID, old.ID())
+		if err != nil || read.ID() != old.ID() || read.CourseTitle() != "Paid" || read.CourseSlug() != "paid" {
+			t.Fatalf("read order=%+v err=%v", read, err)
+		}
 		if _, err := svc.Checkout(ctx, application.Actor{UserID: userID, EmailVerified: true}, old.ID(), ports.Buyer{}, ports.CheckoutURLs{}); err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +118,7 @@ func TestOrdersRepositoryAgainstPostgreSQL(t *testing.T) {
 		}
 		// A new key must resume the one pending order, not open a second.
 		resumed, err := svc.StartPurchase(ctx, application.Actor{UserID: userID, EmailVerified: true}, courseID, "b25-new")
-		if err != nil || resumed.ID() != old.ID() {
+		if err != nil || resumed.ID() != old.ID() || resumed.CourseTitle() != "Paid" || resumed.CourseSlug() != "paid" {
 			t.Fatalf("resumed order=%q old=%q error=%v, want the same pending order", resumed.ID(), old.ID(), err)
 		}
 		var pending int
@@ -1592,10 +1603,10 @@ VALUES($1,$7,1,1,$9,$9)`, memberUser, otherUser, activeCourse, blockedCourse, re
 		if len(cards) != 2 {
 			t.Fatalf("cards=%#v", cards)
 		}
-		if cards[0].CourseID != blockedCourse || cards[0].Slug != "my-blocked" || cards[0].Title != "My blocked" || cards[0].State != domain.GrantBlocked || cards[0].ProgressPercent != 0 || !cards[0].EnrolledAt.Equal(now.Add(3*time.Minute)) {
+		if cards[0].CourseID != blockedCourse || cards[0].Slug != "my-blocked" || cards[0].Title != "My blocked" || cards[0].State != domain.GrantBlocked || cards[0].LessonCount != 0 || cards[0].ProgressPercent != 0 || !cards[0].EnrolledAt.Equal(now.Add(3*time.Minute)) {
 			t.Fatalf("first card=%#v", cards[0])
 		}
-		if cards[1].CourseID != activeCourse || cards[1].Slug != "my-active" || cards[1].Title != "My active" || cards[1].State != domain.GrantActive || cards[1].ProgressPercent != 50 || !cards[1].EnrolledAt.Equal(now.Add(2*time.Minute)) {
+		if cards[1].CourseID != activeCourse || cards[1].Slug != "my-active" || cards[1].Title != "My active" || cards[1].State != domain.GrantActive || cards[1].LessonCount != 2 || cards[1].ProgressPercent != 50 || !cards[1].EnrolledAt.Equal(now.Add(2*time.Minute)) {
 			t.Fatalf("second card=%#v", cards[1])
 		}
 	})

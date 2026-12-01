@@ -15,6 +15,8 @@ type Order struct {
 	id             string
 	userID         string
 	courseID       string
+	courseTitle    string
+	courseSlug     string
 	amount         Money
 	status         OrderStatus
 	createdAt      time.Time
@@ -68,6 +70,16 @@ func (order Order) ID() string { return order.id }
 func (order Order) UserID() string { return order.userID }
 
 func (order Order) CourseID() string { return order.courseID }
+
+func (order Order) CourseTitle() string { return order.courseTitle }
+
+func (order Order) CourseSlug() string { return order.courseSlug }
+
+func (order Order) WithCourseDetails(title, slug string) Order {
+	order.courseTitle = title
+	order.courseSlug = slug
+	return order
+}
 
 func (order Order) Amount() Money { return order.amount }
 

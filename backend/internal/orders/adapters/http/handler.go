@@ -76,12 +76,14 @@ type moneyDTO struct {
 }
 
 type orderDTO struct {
-	ID        string             `json:"id"`
-	CourseID  string             `json:"courseId"`
-	Amount    moneyDTO           `json:"amount"`
-	Status    domain.OrderStatus `json:"status"`
-	CreatedAt string             `json:"createdAt"`
-	PaidAt    *string            `json:"paidAt"`
+	CourseTitle string             `json:"courseTitle"`
+	CourseSlug  string             `json:"courseSlug"`
+	ID          string             `json:"id"`
+	CourseID    string             `json:"courseId"`
+	Amount      moneyDTO           `json:"amount"`
+	Status      domain.OrderStatus `json:"status"`
+	CreatedAt   string             `json:"createdAt"`
+	PaidAt      *string            `json:"paidAt"`
 }
 
 type grantRequest struct {
@@ -125,6 +127,7 @@ type membershipDTO struct {
 }
 
 type membershipCardDTO struct {
+	LessonCount     int                   `json:"lessonCount"`
 	CourseID        string                `json:"courseId"`
 	Slug            string                `json:"slug"`
 	Title           string                `json:"title"`
@@ -261,7 +264,7 @@ func (handler *Handler) myMemberships(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]membershipCardDTO, 0, len(cards))
 	for _, card := range cards {
-		items = append(items, membershipCardDTO{CourseID: card.CourseID, Slug: card.Slug, Title: card.Title, State: activeMembershipState(card.State), ProgressPercent: card.ProgressPercent, EnrolledAt: card.EnrolledAt.UTC().Format(dateTimeLayout)})
+		items = append(items, membershipCardDTO{CourseID: card.CourseID, Slug: card.Slug, Title: card.Title, LessonCount: card.LessonCount, State: activeMembershipState(card.State), ProgressPercent: card.ProgressPercent, EnrolledAt: card.EnrolledAt.UTC().Format(dateTimeLayout)})
 	}
 	httpserver.WriteJSON(w, http.StatusOK, myMembershipsPageDTO{Items: items})
 }
@@ -709,7 +712,7 @@ func mapOrder(order domain.Order) orderDTO {
 		formatted := value.UTC().Format(dateTimeLayout)
 		paidAt = &formatted
 	}
-	return orderDTO{ID: order.ID(), CourseID: order.CourseID(), Amount: moneyDTO{Minor: int64(order.Amount().MinorUnits()), Currency: string(order.Amount().Currency())}, Status: order.Status(), CreatedAt: order.CreatedAt().UTC().Format(dateTimeLayout), PaidAt: paidAt}
+	return orderDTO{ID: order.ID(), CourseID: order.CourseID(), CourseTitle: order.CourseTitle(), CourseSlug: order.CourseSlug(), Amount: moneyDTO{Minor: int64(order.Amount().MinorUnits()), Currency: string(order.Amount().Currency())}, Status: order.Status(), CreatedAt: order.CreatedAt().UTC().Format(dateTimeLayout), PaidAt: paidAt}
 }
 
 func decodeGrant(w http.ResponseWriter, r *http.Request) (grantRequest, error) {

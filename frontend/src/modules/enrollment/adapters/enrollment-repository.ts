@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   blockCourseParticipant,
   declineRefund,
@@ -22,7 +23,6 @@ import type {
   EnrollmentErrorCode,
   EnrollmentResult,
   Membership,
-  MembershipCard,
   MembershipState,
   ParticipantReportQueueItem,
   ParticipantReportQueuePage,
@@ -51,26 +51,19 @@ function membershipState(value: unknown): value is MembershipState {
 function membership(value: unknown): value is Membership {
   return record(value) && (value.state === null || membershipState(value.state));
 }
-function card(value: unknown): value is MembershipCard {
-  return (
-    record(value) &&
-    uuid(value.courseId) &&
-    typeof value.slug === 'string' &&
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.slug) &&
-    typeof value.title === 'string' &&
-    value.title.length > 0 &&
-    value.title.length <= 200 &&
-    (value.state === 'active' || value.state === 'blocked') &&
-    typeof value.progressPercent === 'number' &&
-    Number.isInteger(value.progressPercent) &&
-    value.progressPercent >= 0 &&
-    value.progressPercent <= 100 &&
-    date(value.enrolledAt)
-  );
-}
-function membershipsPage(value: unknown): value is { readonly items: readonly MembershipCard[] } {
-  return record(value) && Array.isArray(value.items) && value.items.every(card);
-}
+const membershipsPageSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      courseId: z.custom<string>(uuid),
+      slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      title: z.string().min(1).max(200),
+      state: z.enum(['active', 'blocked']),
+      progressPercent: z.number().int().min(0).max(100),
+      enrolledAt: z.custom<string>(date),
+      lessonCount: z.number().int().nonnegative().optional(),
+    }),
+  ),
+});
 function rosterEntry(value: unknown): value is RosterEntry {
   return (
     record(value) &&
@@ -306,9 +299,8 @@ export function createApiEnrollmentRepository(
       );
       if (!outcome.ok) return failure(outcome.code);
       if (outcome.status !== 200) return failure(namedError(outcome, readErrors));
-      return membershipsPage(outcome.data)
-        ? { ok: true, value: outcome.data.items }
-        : failure('invalid_response');
+      const parsed = membershipsPageSchema.safeParse(outcome.data);
+      return parsed.success ? { ok: true, value: parsed.data.items } : failure('invalid_response');
     },
     async roster(courseId, cursor, signal) {
       const outcome = await send(

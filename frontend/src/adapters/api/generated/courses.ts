@@ -64,6 +64,7 @@ import type {
   LearnerPage,
   LearningCourse,
   LearningForbiddenResponse,
+  LearningReviewPage,
   LessonDocument,
   LessonDocumentConflictResponse,
   LessonDocumentDraft,
@@ -5515,7 +5516,7 @@ const res = await fetch(getPutCourseReviewUrl(courseId),
 
 
 export type listLearningCourseReviewsResponse200 = {
-  data: PublicReviewPage
+  data: LearningReviewPage
   status: 200
 }
 

@@ -254,6 +254,26 @@ test('maps own-review deletion and named refusal outcomes', async () => {
     );
   }
 });
+test('preserves true and false ownership in learning list items', async () => {
+  const items = [
+    { ...reviewItem, isOwn: true },
+    { ...reviewItem, id: '80000000-0000-4000-8000-000000000002', isOwn: false },
+  ];
+  server.use(
+    http.get(`${apiOrigin()}/api/v1/learn/courses/${course.id}/reviews`, () =>
+      HttpResponse.json({ rating: null, items, nextCursor: null }),
+    ),
+  );
+  expect(await createApiCourseRepository().listLearningReviews(course.id)).toEqual({
+    ok: true,
+    value: {
+      rating: null,
+      items: items.map((item) => ({ ...item, percent: 13 })),
+      nextCursor: null,
+    },
+  });
+});
+
 test('maps a learning review page with cursor', async () => {
   server.use(
     http.get(`${apiOrigin()}/api/v1/learn/courses/${course.id}/reviews`, () =>

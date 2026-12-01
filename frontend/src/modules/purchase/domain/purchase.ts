@@ -6,6 +6,8 @@ export type PurchasePrice = { readonly minor: number; readonly currency: 'UAH' }
 export type PurchaseOrder = {
   readonly id: string;
   readonly courseId: string;
+  readonly courseTitle?: string | undefined;
+  readonly courseSlug?: string | undefined;
   readonly amount: PurchasePrice;
   readonly status: PurchaseStatus;
   readonly createdAt: string;

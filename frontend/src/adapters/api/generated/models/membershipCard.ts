@@ -10,6 +10,7 @@ import type { MembershipCardState } from './membershipCardState.ts';
 export interface MembershipCard {
   courseId: string;
   enrolledAt: string;
+  lessonCount: number;
   /**
      * @minimum 0
      * @maximum 100

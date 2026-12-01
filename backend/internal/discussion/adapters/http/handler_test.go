@@ -938,6 +938,41 @@ func TestT05ReviewRoutesContract(t *testing.T) {
 // Gaps closed by Courses 1 after the T05 contract test: anonymous writes, the public page cursor, and
 // the dismiss route. Cross-origin refusal is not testable here (sameOrigin is a pass-through in this
 // harness); the browser suite exercises the real middleware.
+func TestReviewOwnershipIsOnlyOnLearningList(t *testing.T) {
+	fake := newFake()
+	now := time.Date(2026, 9, 28, 11, 0, 0, 0, time.UTC)
+	fake.reviewPage = ports.ReviewPage{Items: []ports.ReviewRecord{
+		{ID: discussionReview, AuthorID: discussionAuthor, Stars: 4, CreatedAt: now},
+		{ID: "75000000-0000-4000-8000-000000000099", AuthorID: discussionViewer, Stars: 5, CreatedAt: now},
+	}}
+	learningPath := "/api/v1/learn/courses/" + discussionOwner + "/reviews"
+	for _, tt := range []struct {
+		name   string
+		path   string
+		viewer *httpserver.Actor
+		want   []string
+	}{
+		{"author views learning list", learningPath, actor(discussionAuthor, "student"), []string{"true", "false"}},
+		{"other author views learning list", learningPath, actor(discussionViewer, "student"), []string{"false", "true"}},
+		{"author views public list", "/api/v1/courses/course/reviews", actor(discussionAuthor, "student"), []string{"", ""}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			response := serve(t, fake, http.MethodGet, tt.path, "", tt.viewer, true)
+			var body struct {
+				Items []map[string]json.RawMessage `json:"items"`
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &body); response.Code != http.StatusOK || err != nil || len(body.Items) != len(tt.want) {
+				t.Fatalf("status=%d body=%s err=%v", response.Code, response.Body.String(), err)
+			}
+			for i, want := range tt.want {
+				if got := string(body.Items[i]["isOwn"]); got != want {
+					t.Errorf("item %d: isOwn=%q, want %q (empty means absent)", i, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestT05ReviewRoutesGaps(t *testing.T) {
 	valid := strings.Repeat("a", 20)
 	t.Run("Rt26 a grant holder edits their review on an archived course", func(t *testing.T) {

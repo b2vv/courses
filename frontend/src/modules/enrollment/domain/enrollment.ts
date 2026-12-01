@@ -11,6 +11,7 @@ export type MembershipCard = {
   readonly courseId: string;
   readonly slug: string;
   readonly title: string;
+  readonly lessonCount?: number | undefined;
   readonly state: Extract<MembershipState, 'active' | 'blocked'>;
   readonly progressPercent: number;
   readonly enrolledAt: string;

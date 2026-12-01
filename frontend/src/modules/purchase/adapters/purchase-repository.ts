@@ -19,6 +19,8 @@ const orderSchema = z
   .object({
     id: z.uuid(),
     courseId: z.uuid(),
+    courseTitle: z.string().optional(),
+    courseSlug: z.string().optional(),
     amount: priceSchema,
     status: z.enum(['pending', 'paid', 'failed']),
     createdAt: z.iso.datetime({ offset: true }),
