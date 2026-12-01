@@ -1085,7 +1085,10 @@ test.describe('MS4 captions follow decoded audio', () => {
     await page.evaluate(() => {
       window.ms4.forbiddenEnglish = false;
     });
-    await page.getByRole('link', { name: /MS4 B/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Зміст курсу' })
+      .getByRole('link', { name: /MS4 B/ })
+      .click();
     await expect(panel(page).getByText(german, { exact: true })).toBeVisible();
     await start(page, 'de');
     expect(languages.length).toBeGreaterThan(0);
@@ -1095,10 +1098,16 @@ test.describe('MS4 captions follow decoded audio', () => {
   test('E11 A to unplayed B to A discards the old confirmed mount', async ({ page }) => {
     await open(page);
     await start(page);
-    await page.getByRole('link', { name: /MS4 B/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Зміст курсу' })
+      .getByRole('link', { name: /MS4 B/ })
+      .click();
     await expect(panel(page).getByText(english, { exact: true })).toBeVisible();
     await expect(page.locator('video track')).toHaveCount(0);
-    await page.getByRole('link', { name: /MS4 A/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Зміст курсу' })
+      .getByRole('link', { name: /MS4 A/ })
+      .click();
     await expect(panel(page).getByText(english, { exact: true })).toBeVisible();
     await expect(page.locator('video track')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Відтворити', exact: true })).toBeVisible();
@@ -1214,7 +1223,10 @@ test.describe('MS4 captions follow decoded audio', () => {
     page.on('request', (request) => {
       if (new URL(request.url()).pathname.endsWith('/master.m3u8')) firstLoadMasters++;
     });
-    await page.getByRole('link', { name: /MS4 B/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Зміст курсу' })
+      .getByRole('link', { name: /MS4 B/ })
+      .click();
     await expect(panel(page).getByText(english, { exact: true })).toBeVisible();
     await expect(page.locator('video track')).toHaveCount(0);
     await start(page);
