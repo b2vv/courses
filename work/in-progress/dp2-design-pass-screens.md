@@ -20,8 +20,13 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - Checked on `804436e5`: frontend format, lint, typecheck, rstest 1724/1724; backend `go vet`, `go test ./...` (non-integration).
 - Not checked: Postgres integration tests added in LD-a (not run), e2e (specs updated, not run), browser pass at four viewports, ordered `make check` (needs the owner's consent).
 
+- Browser pass (2026-12-01, local stack built from the branch): `docs/design-pass/evidence/LD.md`. Found and fixed the /learn tab title on client-side navigation (`5fb72f67`). Seen a pre-existing defect outside LD: a non-member on a paid lesson gets «Could not load reviews» (403 on the learning review list; same on `main`).
+- Independent Codex code review: round 1 BLOCK (2 major: a stale pending GET hid a published comment; reply-edit focus lost the parent fallback; 4 minor test gaps) → fixed `e2d6cc23`; round 2 BLOCK (2 minor) → offline form tests `c4491125`; round 3 BLOCK (1 minor, evidence of locked and email-gate states) → `37854bac`; **round 4 PASS** at `37854bac` (no findings). Logs `docs/design-pass/_wip-review-ld-code*.md` (local).
+- Checked on `c4491125`: rstest 1736/1736, lint, typecheck, format; `go test ./...`.
+- Not checked: ordered `make check` (Postgres integration, e2e), 200 % text in the browser, contrast measurement.
+
 ## Next action
-Independent Codex code review of LD (running), then the browser pass, then the ordered `make check` with the owner's consent, then the PR.
+Owner: consent to the ordered `make check` on `design-pass-ld`. Then PR and squash-merge on the owner's word.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
