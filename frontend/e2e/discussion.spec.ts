@@ -1,11 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import axe from 'axe-core';
+import type { DiscussionComment } from '../src/modules/discussion';
 import type { AdminCourseTree } from '../src/adapters/api/generated/models';
 import { authStatePath } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
+
+function holdRequest() {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
 
 const runNamespace = `e2e-discussion-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
 // Module state is local to this Playwright worker, including when a failed test stops it.
@@ -131,17 +147,17 @@ async function openAs(browser: Browser, baseURL: string, role: 'student' | 'inst
 
 async function publishThroughUI(page: Page, body: string, withMoment = false) {
   const panel = page.getByRole('region', { name: /Discussion|Обговорення/ });
-  const composer = panel.getByRole('textbox', { name: /Comment|Коментар/ }).last();
+  const composer = panel.locator('.discussion-compose').getByRole('textbox');
   if (withMoment) {
+    await page.getByRole('button', { name: /^(Play|Відтворити)$/ }).click();
+    await expect(panel.getByRole('button', { name: /^(Add moment|Додати момент) / })).toBeVisible();
     await page.evaluate(() => {
       const video = document.querySelector('video');
       if (video === null) throw new Error('video is absent');
       video.currentTime = 1;
       video.dispatchEvent(new Event('timeupdate'));
     });
-    await panel
-      .getByRole('button', { name: /Attach current moment|Прив[’']язати до поточного моменту/ })
-      .click();
+    await panel.getByRole('button', { name: /^(Add moment|Додати момент) / }).click();
   }
   await composer.fill(body);
   await panel.getByRole('button', { name: /Publish|Опублікувати/ }).click();
@@ -153,9 +169,16 @@ async function publishThroughUI(page: Page, body: string, withMoment = false) {
   ).toBeVisible();
 }
 
-async function commentCard(page: Page, body: string) {
+function commentCard(page: Page, body: string) {
   const panel = page.getByRole('region', { name: /Discussion|Обговорення/ });
   return panel.locator('article').filter({ hasText: body }).first();
+}
+
+async function confirmCommentDeletion(card: Locator) {
+  const deleteButton = card.getByRole('button', { name: /^(Delete|Видалити)$/ });
+  await deleteButton.click();
+  await expect(card.getByRole('button', { name: /^(Cancel|Скасувати)$/ })).toBeFocused();
+  await deleteButton.click();
 }
 
 // A posted reply lives in the thread's nested list BESIDE the root article, never inside it
@@ -211,10 +234,12 @@ test.describe('discussion branches', () => {
       await instructorPage.goto(`/learn/${slug}/${lessonID}`);
       const rootCard = await commentCard(instructorPage, root);
       await expect(rootCard).toBeVisible();
-      await expect(rootCard.getByText('00:01')).toBeVisible();
-      await expect(rootCard.getByRole('button', { name: /00:01/ })).toHaveCount(0);
+      await expect(rootCard.getByText('0:01')).toBeVisible();
+      await expect(rootCard.getByRole('button', { name: /^(Go to|Перейти до) 0:01$/ })).toHaveCount(
+        0,
+      );
       await instructorPage.getByRole('button', { name: 'Відтворити' }).click();
-      const timestamp = rootCard.getByRole('button', { name: /00:01/ });
+      const timestamp = rootCard.getByRole('button', { name: /^(Go to|Перейти до) 0:01$/ });
       await timestamp.click();
       await expect
         .poll(() =>
@@ -229,7 +254,7 @@ test.describe('discussion branches', () => {
       await rootCard
         .getByRole('textbox', { name: /Reply|Відповідь/ })
         .fill(`K19 reply ${runNamespace}`);
-      await rootCard.getByRole('button', { name: /Send reply|Надіслати відповідь/ }).click();
+      await rootCard.getByRole('button', { name: /^(Send|Надіслати)$/ }).click();
       await expect(postedReply(instructorPage, root, `K19 reply ${runNamespace}`)).toBeVisible();
     } finally {
       await student.close();
@@ -268,8 +293,8 @@ test.describe('discussion branches', () => {
       await editForm.getByRole('button', { name: /Save|Зберегти/ }).click();
       const editedCard = await commentCard(studentPage, `K20 edited ${runNamespace}`);
       await expect(editedCard).toBeVisible();
-      await editedCard.getByRole('button', { name: /Remove|Прибрати/ }).click();
-      await expect(studentPage.getByText(own)).toHaveCount(0);
+      await confirmCommentDeletion(editedCard);
+      await expect(editedCard).toHaveCount(0);
 
       const root = `K20 owner target ${runNamespace}`;
       await publishThroughUI(studentPage, root);
@@ -280,11 +305,11 @@ test.describe('discussion branches', () => {
       await rootCard
         .getByRole('textbox', { name: /Reply|Відповідь/ })
         .fill(`K20 owner reply ${runNamespace}`);
-      await rootCard.getByRole('button', { name: /Send reply|Надіслати відповідь/ }).click();
+      await rootCard.getByRole('button', { name: /^(Send|Надіслати)$/ }).click();
       await expect(
         postedReply(instructorPage, root, `K20 owner reply ${runNamespace}`),
       ).toBeVisible();
-      await rootCard.getByRole('button', { name: /Remove|Прибрати/ }).click();
+      await confirmCommentDeletion(rootCard);
       await expect(instructorPage.getByText(/Comment removed|Коментар видалено/)).toBeVisible();
       await expect(rootCard.getByText(root)).toHaveCount(0);
 
@@ -293,7 +318,7 @@ test.describe('discussion branches', () => {
       const adminPage = await admin.newPage();
       await adminPage.goto(`/learn/${slug}/${lessonID}`);
       const adminCard = await commentCard(adminPage, adminRoot);
-      await adminCard.getByRole('button', { name: /Remove|Прибрати/ }).click();
+      await confirmCommentDeletion(adminCard);
       await expect(adminPage.getByText(adminRoot)).toHaveCount(0);
     } finally {
       await student.close();
@@ -355,16 +380,20 @@ test.describe('discussion branches', () => {
       const panel = page.getByRole('region', { name: /Discussion|Обговорення/ });
       await expect(panel.getByRole('status')).toBeVisible();
       await expect(panel).toBeVisible();
-      const textBox = panel.getByRole('textbox', { name: /Comment|Коментар/ }).last();
+      const textBox = panel.locator('.discussion-compose').getByRole('textbox');
+      const addMoment = panel.getByRole('button', { name: /^(Add moment|Додати момент) / });
+      await expect(addMoment).toHaveCount(0);
+      await page.getByRole('button', { name: /^(Play|Відтворити)$/ }).click();
+      await expect(addMoment).toBeVisible();
       await textBox.focus();
       await textBox.press('Tab');
       await expect(
         panel.getByRole('button', {
-          name: /Attach current moment|Прив[’']язати до поточного моменту/,
+          name: /^(Add moment|Додати момент) /,
         }),
       ).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(panel.getByText(/Attached at|Прив[’']язано до/)).toBeVisible();
+      await expect(panel.locator('.discussion-moment')).toBeVisible();
       for (const button of await panel.getByRole('button').all()) {
         const box = await button.boundingBox();
         if (box === null) throw new Error('Discussion button is not rendered');
@@ -388,11 +417,298 @@ test.describe('discussion branches', () => {
         });
         expect(result.violations, `${scheme} discussion axe`).toEqual([]);
       }
+      const form = panel.locator('.discussion-compose');
+      const measureField = () =>
+        form.evaluate((node) => {
+          const field = node.querySelector('textarea');
+          if (field === null) throw new Error('Comment field is missing');
+          const style = getComputedStyle(node);
+          const inner =
+            node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return Math.abs(field.getBoundingClientRect().width - inner);
+        });
+      for (const width of [768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await measureField()).toBeLessThanOrEqual(1);
+      }
+      const startingHeight = (await textBox.boundingBox())?.height ?? 0;
+      await textBox.fill(
+        Array.from({ length: 8 }, () => 'A line in the discussion draft').join('\n'),
+      );
+      await expect
+        .poll(async () => (await textBox.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(startingHeight);
+      await textBox.clear();
+      await expect(page.getByRole('heading', { name: /^(Your review|Ваш відгук)$/ })).toBeVisible();
+      const sectionGap = await panel.evaluate((section) => {
+        const parent = section.parentElement;
+        const nextHeading = parent?.querySelector('#your-review-heading');
+        if (parent == null || nextHeading == null) throw new Error('Review heading is missing');
+        return {
+          measured:
+            nextHeading.getBoundingClientRect().top - section.getBoundingClientRect().bottom,
+          token: parseFloat(getComputedStyle(parent).rowGap),
+        };
+      });
+      expect(Math.abs(sectionGap.measured - sectionGap.token)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 320, height: 900 });
       await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+      expect(await measureField()).toBeLessThanOrEqual(1);
+      for (const button of await form.getByRole('button').all()) {
+        await expect(button).toBeVisible();
+        const box = await button.boundingBox();
+        if (box === null) throw new Error('Composer action is missing');
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+      }
       expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       ).toBe(true);
+    } finally {
+      await student.close();
+      await admin.close();
+    }
+  });
+
+  test('LD-11/12 keeps cached threads and uses the correct retry after writes or a failed cursor', async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+    const lessonID = randomUUID();
+    const slug = `${runNamespace}-refresh`;
+    const admin = await openAs(browser, baseURL, 'admin');
+    const student = await openAs(browser, baseURL, 'student');
+    try {
+      const course = await createCourse(
+        admin.request,
+        baseURL,
+        slug,
+        lessonID,
+        'Discussion refresh',
+      );
+      const published = await admin.request.post(`/api/v1/admin/courses/${course.id}/status`, {
+        data: { expectedUpdatedAt: course.updatedAt, status: 'published' },
+        headers: origin(baseURL),
+      });
+      expect(published.status(), await published.text()).toBe(200);
+      const enrolled = await admin.request.post(`/api/v1/admin/courses/${course.id}/grants`, {
+        data: { userId: studentID, reason: 'e2e discussion refresh fixture' },
+        headers: origin(baseURL),
+      });
+      expect(enrolled.status(), await enrolled.text()).toBe(201);
+      const page = await student.newPage();
+      const makeComment = (body: string): DiscussionComment => ({
+        id: randomUUID(),
+        author: { displayName: 'Student' },
+        body,
+        positionMs: null,
+        createdAt: '2026-09-28T10:00:00Z',
+        editedAt: null,
+        removed: false,
+        canEdit: true,
+        canRemove: true,
+      });
+      const root = makeComment('Cached root');
+      const leaf = makeComment('Cached reply');
+      const older = makeComment('Older comment');
+      let activeRoot = root;
+      let activeLeaf: DiscussionComment | null = leaf;
+      let newRoot: DiscussionComment | null = null;
+      let omitCreated = false;
+      let failFirst = false;
+      let failCursor = false;
+      let writes = 0;
+      let deletes = 0;
+      let heldFirst: Promise<void> | undefined;
+      let heldWrite: Promise<void> | undefined;
+      const cursors: (string | null)[] = [];
+      const unavailable = { status: 503, json: { error: { code: 'dependency_unavailable' } } };
+      await page.route(
+        new RegExp(`/api/v1/learn/lessons/${lessonID}/comments(?:\\?.*)?$`),
+        async (route) => {
+          if (route.request().method() === 'POST') {
+            writes += 1;
+            await heldWrite;
+            const input = route.request().postDataJSON();
+            const created = makeComment(String(input.body));
+            if (!omitCreated) newRoot = created;
+            await route.fulfill({ status: 201, json: created });
+            return;
+          }
+          const cursor = new URL(route.request().url()).searchParams.get('cursor');
+          cursors.push(cursor);
+          if (cursor !== null) {
+            if (failCursor) await route.fulfill(unavailable);
+            else
+              await route.fulfill({
+                json: { threads: [{ root: older, replies: [] }], nextCursor: null },
+              });
+            return;
+          }
+          await heldFirst;
+          if (failFirst) {
+            await route.fulfill(unavailable);
+            return;
+          }
+          await route.fulfill({
+            json: {
+              threads: [
+                ...(newRoot === null ? [] : [{ root: newRoot, replies: [] }]),
+                { root: activeRoot, replies: activeLeaf === null ? [] : [activeLeaf] },
+              ],
+              nextCursor: newRoot === null ? 'original-cursor' : 'updated-cursor',
+            },
+          });
+        },
+      );
+      await page.route('**/api/v1/learn/comments/*', async (route) => {
+        if (route.request().method() === 'PATCH') {
+          const input = route.request().postDataJSON();
+          activeRoot = { ...root, body: String(input.body), editedAt: '2026-09-28T11:00:00Z' };
+          await route.fulfill({ json: activeRoot });
+          return;
+        }
+        deletes += 1;
+        if (route.request().url().endsWith(leaf.id)) activeLeaf = null;
+        else
+          activeRoot = {
+            ...activeRoot,
+            body: null,
+            removed: true,
+            canEdit: false,
+            canRemove: false,
+          };
+        await route.fulfill({ status: 204 });
+      });
+      await page.goto(`/learn/${slug}/${lessonID}`);
+      const panel = page.getByRole('region', { name: /Discussion|Обговорення/ });
+      const list = panel.getByRole('list', { name: /Discussion|Обговорення/ });
+      const composer = panel.locator('.discussion-compose').getByRole('textbox');
+      const publish = panel.getByRole('button', { name: /^(Publish|Опублікувати)$/ });
+      const retry = panel.getByRole('button', { name: /^(Try again|Спробувати ще раз)$/ });
+      const more = panel.getByRole('button', { name: /^(Show more|Показати ще)$/ });
+      const warning = panel.locator('.discussion-warning');
+      await expect(list.getByText('Cached root')).toBeVisible();
+
+      const post = holdRequest();
+      const refresh = holdRequest();
+      heldWrite = post.promise;
+      heldFirst = refresh.promise;
+      await composer.fill('A new thread');
+      await composer.press('Enter');
+      expect(writes).toBe(0);
+      await composer.fill('A new thread');
+      await publish.click();
+      await expect(composer).not.toBeEditable();
+      await expect(publish).toBeFocused();
+      await page.keyboard.press('Enter');
+      expect(writes).toBe(1);
+      post.release();
+      await expect.poll(() => cursors.length).toBe(2);
+      await expect(more).toBeDisabled();
+      await more.press('Enter');
+      expect(cursors).toEqual([null, null]);
+      refresh.release();
+      await expect(commentCard(page, 'A new thread')).toBeFocused();
+
+      failFirst = true;
+      await composer.fill('Published before a failed refresh');
+      await publish.click();
+      await expect(warning).toBeFocused();
+      await expect(list.getByText('Cached root')).toBeVisible();
+      await expect(more).toBeDisabled();
+      const beforeBlockedPage = cursors.length;
+      await more.press('Enter');
+      expect(cursors).toHaveLength(beforeBlockedPage);
+      failFirst = false;
+      await retry.click();
+      await expect(commentCard(page, 'Published before a failed refresh')).toBeFocused();
+
+      failCursor = true;
+      await more.click();
+      await expect(warning).toBeVisible();
+      await expect(list.getByText('Cached root')).toBeVisible();
+      failCursor = false;
+      await retry.click();
+      await expect(list.getByText('Older comment')).toBeVisible();
+      expect(cursors.slice(-2)).toEqual(['updated-cursor', 'updated-cursor']);
+
+      const target = commentCard(page, 'Cached root');
+      await target.getByRole('button', { name: /^(Reply|Відповісти)$/ }).click();
+      const reply = target.getByRole('textbox', { name: /^(Reply|Відповідь)$/ });
+      await reply.fill('Keep this reply');
+      await target.getByRole('button', { name: /^(Edit|Змінити)$/ }).click();
+      await target.locator('.discussion-edit-form').getByRole('textbox').fill('Edited root');
+      failFirst = true;
+      await target.getByRole('button', { name: /^(Save|Зберегти)$/ }).click();
+      await expect(warning).toBeFocused();
+      await expect(list.getByText('Edited root')).toBeVisible();
+      await expect(commentCard(page, 'Edited root').getByRole('textbox')).toHaveValue(
+        'Keep this reply',
+      );
+      failFirst = false;
+      await retry.click();
+      await expect(
+        commentCard(page, 'Edited root').getByRole('button', { name: /^(Edit|Змінити)$/ }),
+      ).toBeFocused();
+
+      // Delete the root while it still has a reply. A failed refresh leaves the cached list and
+      // the immediate overlay, then a GET-only retry shows the server tombstone.
+      failFirst = true;
+      await confirmCommentDeletion(commentCard(page, 'Edited root'));
+      const tombstone = panel
+        .locator('article')
+        .filter({ hasText: /Comment removed|Коментар видалено/ })
+        .first();
+      await expect(warning).toBeFocused();
+      await expect(tombstone).toBeVisible();
+      await expect(tombstone.getByRole('button')).toHaveCount(0);
+      await expect(list.getByText('Cached reply')).toBeVisible();
+      failFirst = false;
+      await retry.click();
+      await expect(tombstone).toBeFocused();
+      expect(deletes).toBe(1);
+
+      // A deleted leaf disappears when the refreshed result is committed.
+      failFirst = true;
+      const replyCard = commentCard(page, 'Cached reply');
+      await confirmCommentDeletion(replyCard);
+      await expect(warning).toBeFocused();
+      await expect(panel.getByText(/Comment removed|Коментар видалено/)).toHaveCount(2);
+      failFirst = false;
+      await retry.click();
+      await expect(panel.getByText(/Comment removed|Коментар видалено/)).toHaveCount(1);
+      await expect(commentCard(page, 'Older comment')).toBeFocused();
+      expect(deletes).toBe(2);
+
+      // A server-confirmed new root removed before the list read falls back to the heading.
+      omitCreated = true;
+      await composer.fill('Removed before refresh');
+      await publish.click();
+      await expect(panel.getByRole('heading', { name: /Discussion|Обговорення/ })).toBeFocused();
+
+      // Leaving the discussion during a write preserves the viewer's new focus.
+      omitCreated = false;
+      const lastPost = holdRequest();
+      heldWrite = lastPost.promise;
+      await composer.fill('Published without moving focus');
+      await publish.click();
+      await expect(composer).not.toBeEditable();
+      await page.keyboard.press('Shift+Tab');
+      // Move out by keyboard, through the composer field and any preceding lesson section.
+      for (let i = 0; i < 8 && (await panel.locator(':focus').count()); i += 1)
+        await page.keyboard.press('Shift+Tab');
+      const outsideFocus = page.locator(':focus');
+      await expect(outsideFocus).toHaveCount(1);
+      const outside = await outsideFocus.elementHandle();
+      lastPost.release();
+      await expect(list.getByText('Published without moving focus')).toBeVisible();
+      expect(await outside?.evaluate((node) => node === document.activeElement)).toBe(true);
     } finally {
       await student.close();
       await admin.close();
@@ -432,7 +748,7 @@ test.describe('discussion branches', () => {
       await studentPage.goto(`/learn/${slug}/${lessonID}`);
       await expect(studentPage.locator('video')).toBeVisible();
       const panel = studentPage.getByRole('region', { name: /Discussion|Обговорення/ });
-      const composer = panel.getByRole('textbox', { name: /Comment|Коментар/ }).last();
+      const composer = panel.locator('.discussion-compose').getByRole('textbox');
       await composer.fill(`K23 focus ${runNamespace}`);
       const publish = panel.getByRole('button', { name: /Publish|Опублікувати/ });
       await publish.focus();
@@ -443,7 +759,9 @@ test.describe('discussion branches', () => {
       await expect(publish).toBeFocused();
       await expect(studentPage.locator('body')).not.toBeFocused();
       // After the request settles the comment lands and focus was never lost to the body.
-      await expect(await commentCard(studentPage, `K23 focus ${runNamespace}`)).toBeVisible();
+      const card = commentCard(studentPage, `K23 focus ${runNamespace}`);
+      await expect(card).toBeVisible();
+      await expect(card).toBeFocused();
     } finally {
       await student.close();
       await admin.close();

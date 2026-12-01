@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   useSuspenseQuery,
@@ -30,7 +31,12 @@ import { LearnRouteFailure, ResendResult } from '../modules/identity';
 import { useResendVerification } from '../app/composition/resend-verification';
 import { toWebVTT, transcriptPanelState } from '../modules/transcript';
 import { LearnEmptyState } from './learn';
-import { DiscussionQueryError } from '../app/composition/discussion-queries';
+import {
+  DiscussionQueryError,
+  lessonDiscussionQueryKey,
+  removedCommentKey,
+  runDiscussionMutation,
+} from '../app/composition/discussion-queries';
 import type { DiscussionErrorCode, DiscussionPage } from '../modules/discussion';
 import { ReviewBlock } from '../presentation/learn/ReviewBlock';
 import {
@@ -133,7 +139,7 @@ function LessonRoutePlayer({
   readonly slug: string;
   readonly lessonId: string;
 }) {
-  const { learn } = Route.useRouteContext();
+  const { learn, identity } = Route.useRouteContext();
   const { data: course } = useSuspenseQuery(learn.course(slug));
   const found = lessonInCourse(course, lessonId);
   if (!found.ok) throw notFound();
@@ -145,7 +151,14 @@ function LessonRoutePlayer({
         <LockedLesson course={course} />
       </CourseLearningView>
     );
-  return <OpenLesson slug={slug} course={course} lesson={found.value} />;
+  return (
+    <OpenLesson
+      key={identity.status === 'signed-in' ? identity.user.id : 'anonymous'}
+      slug={slug}
+      course={course}
+      lesson={found.value}
+    />
+  );
 }
 
 function LockedLesson({ course }: { readonly course: LearningCourse }) {
@@ -198,7 +211,7 @@ function OpenLesson({
   readonly course: LearningCourse;
   readonly lesson: LearningLesson;
 }) {
-  const { learn, identity, identityDependencies } = Route.useRouteContext();
+  const { learn, identity, identityDependencies, acknowledgedDeletions } = Route.useRouteContext();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -286,36 +299,38 @@ function OpenLesson({
     lesson.videoState !== 'ready' &&
     documentQuery.isSuccess &&
     !hasRenderableSections(documentQuery.data);
-  const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId));
-  const ownReview = useQuery(
-    learn.ownReview(course.id, identity.status === 'signed-in' ? identity.user.id : 'anonymous'),
-  );
+  const viewerId = identity.status === 'signed-in' ? identity.user.id : 'anonymous';
+  const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
+  const ownReview = useQuery(learn.ownReview(course.id, viewerId));
   const reviewsQuery = useInfiniteQuery(learn.reviews(course.id));
   const putReview = useMutation(learn.putReview(queryClient));
   const deleteReview = useMutation(learn.deleteReview(queryClient));
-  const [discussionMutationError, setDiscussionMutationError] = useState<DiscussionErrorCode>();
   const publishDiscussion = useMutation(learn.discussion.publish(queryClient));
-  const updateDiscussion = useMutation(learn.discussion.update(queryClient));
-  const removeDiscussion = useMutation(learn.discussion.remove(queryClient));
   const reportDiscussion = useMutation(learn.discussion.report(queryClient));
-  const discussionPage = useMemo<DiscussionPage | undefined>(() => {
-    const pages = discussionQuery.data?.pages;
-    if (pages === undefined || pages.length === 0) return undefined;
-    return {
-      threads: pages.flatMap((page) => page.threads),
-      nextCursor: pages[pages.length - 1]?.nextCursor ?? null,
-    };
-  }, [discussionQuery.data]);
-  const runDiscussionMutation = useCallback(async (action: () => Promise<unknown>) => {
-    setDiscussionMutationError(undefined);
-    try {
-      await action();
-    } catch (error) {
-      setDiscussionMutationError(
-        error instanceof DiscussionQueryError ? error.code : 'dependency_unavailable',
-      );
-    }
-  }, []);
+  const pendingComments = useMutationState({
+    filters: { mutationKey: ['comment'], status: 'pending' },
+    select: (mutation) => mutation.options.mutationKey?.[1],
+  });
+  useSyncExternalStore(
+    acknowledgedDeletions.subscribe,
+    acknowledgedDeletions.getSnapshot,
+    acknowledgedDeletions.getSnapshot,
+  );
+  const { data: discussionData } = discussionQuery;
+  const discussionPage = useMemo<DiscussionPage | undefined>(
+    () =>
+      discussionData && {
+        threads: discussionData.pages.flatMap((page) => page.threads),
+        nextCursor: discussionData.pages.at(-1)?.nextCursor ?? null,
+      },
+    [discussionData],
+  );
+  const key = lessonDiscussionQueryKey(lessonId, viewerId);
+  const commentIsRemoved = (id: string) => acknowledgedDeletions.has(key, removedCommentKey(id));
+  const loadMoreDiscussion = () => {
+    if (discussionQuery.fetchStatus !== 'idle' || discussionQuery.isRefetchError) return;
+    return discussionQuery.fetchNextPage({ cancelRefetch: false });
+  };
   const captions = useMemo(
     () => (!captionsLoaded || transcript === undefined ? undefined : toWebVTT(transcript.segments)),
     [transcript, captionsLoaded],
@@ -351,13 +366,12 @@ function OpenLesson({
     },
     [mount],
   );
-  const discussionError =
-    discussionMutationError ??
-    (discussionQuery.error instanceof DiscussionQueryError
+  const discussionError: DiscussionErrorCode | undefined =
+    discussionQuery.error instanceof DiscussionQueryError
       ? discussionQuery.error.code
-      : discussionQuery.error === null || discussionQuery.error === undefined
+      : discussionQuery.error == null
         ? undefined
-        : 'dependency_unavailable');
+        : 'dependency_unavailable';
   return (
     <CourseLearningView
       course={course}
@@ -394,7 +408,7 @@ function OpenLesson({
         <LessonPlayer
           // Keyed by lesson so advancing (autoplay or the outline) remounts a clean player rather
           // than feeding a new lesson into state and refs seeded from the previous one.
-          key={lessonId}
+          key={`player:${lessonId}`}
           mount={mount}
           lesson={lesson}
           actions={actions}
@@ -431,28 +445,41 @@ function OpenLesson({
         />
       )}
       <DiscussionPanel
+        key={lessonId}
         page={discussionPage}
         {...(discussionError === undefined ? {} : { error: discussionError })}
-        isLoading={discussionQuery.isLoading}
-        isLoadingMore={discussionQuery.isFetchingNextPage}
-        onRetry={() => void discussionQuery.refetch()}
-        {...(discussionQuery.hasNextPage
-          ? { onLoadMore: () => void discussionQuery.fetchNextPage() }
-          : {})}
+        isLoading={discussionQuery.isPending}
+        isRefreshing={discussionQuery.fetchStatus !== 'idle' && !discussionQuery.isFetchingNextPage}
+        isRefreshError={discussionQuery.isRefetchError}
+        isNextPageError={discussionQuery.isFetchNextPageError}
+        paginationPending={discussionQuery.fetchStatus !== 'idle' || discussionQuery.isRefetchError}
+        onRetry={() => discussionQuery.refetch()}
+        {...(discussionQuery.hasNextPage ? { onLoadMore: loadMoreDiscussion } : {})}
         positionMs={channel.positionMs}
         {...(channel.seek === null ? {} : { onSeek: channel.seek })}
-        onPublish={(input) =>
-          runDiscussionMutation(() => publishDiscussion.mutateAsync({ lessonId, input }))
-        }
+        isCommentRemoved={commentIsRemoved}
+        isCommentPending={(id) => pendingComments.includes(id)}
+        onPublish={(input) => publishDiscussion.mutateAsync({ lessonId, viewerId, input })}
         onUpdate={(commentId, body) =>
-          runDiscussionMutation(() =>
-            updateDiscussion.mutateAsync({ lessonId, input: { commentId, body } }),
+          runDiscussionMutation(queryClient, commentId, () =>
+            queryClient
+              .getMutationCache()
+              .build(queryClient, learn.discussion.update(queryClient, commentId))
+              .execute({ lessonId, viewerId, input: { commentId, body } }),
           )
         }
         onRemove={(commentId) =>
-          runDiscussionMutation(() => removeDiscussion.mutateAsync({ lessonId, commentId }))
+          runDiscussionMutation(queryClient, commentId, () =>
+            queryClient
+              .getMutationCache()
+              .build(
+                queryClient,
+                learn.discussion.remove(queryClient, acknowledgedDeletions, commentId),
+              )
+              .execute({ lessonId, viewerId }),
+          )
         }
-        onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, commentId })}
+        onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, viewerId, commentId })}
       />
       <ReviewBlock
         own={ownReview.data}

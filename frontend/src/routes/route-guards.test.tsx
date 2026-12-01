@@ -47,6 +47,7 @@ import {
   lessonTranscriptQueryKey,
   createTranscriptQueries,
 } from '../app/composition/transcript-queries';
+import { createAcknowledgedDeletions } from '../app/composition/acknowledged-deletions';
 import {
   createDiscussionQueries,
   lessonDiscussionQueryKey,
@@ -334,6 +335,7 @@ function createTestRouter(
       },
       // Route guards never open the editor, so the in-memory store is the whole truth here.
       transcriptHistory: createMemoryTranscriptHistory(),
+      acknowledgedDeletions: createAcknowledgedDeletions(queryClient),
       identityDependencies,
       catalog: createCatalogQueries(createCatalog(catalogRepository)),
       learn: {
@@ -2121,6 +2123,7 @@ async function captionRouteFixture({
   read,
   readDocument,
   readDiscussion,
+  discussionWrites,
   onCommit,
   paid = false,
   locale = 'en',
@@ -2133,6 +2136,7 @@ async function captionRouteFixture({
   read?: TranscriptRepository['getLessonTranscript'];
   readDocument?: DocumentRepository['getLearnLessonDocument'];
   readDiscussion?: DiscussionRepository['list'];
+  discussionWrites?: Partial<Pick<DiscussionRepository, 'publish' | 'update' | 'remove'>>;
   onCommit?: () => void;
   paid?: boolean;
   locale?: Locale;
@@ -2219,6 +2223,7 @@ async function captionRouteFixture({
   const discussion: DiscussionRepository = {
     ...discussionStub,
     list: readDiscussion ?? (async () => ({ ok: true, value: { threads: [], nextCursor: null } })),
+    ...discussionWrites,
   };
   localStorage.setItem('courses.player.prefs.v1', JSON.stringify({ audioLanguage: remembered }));
   answerWith(student);
@@ -2288,7 +2293,7 @@ test('LD-4 resets the seek channel on the first commit of another lesson', async
     readDiscussion: async () => ({ ok: true, value: page }),
     onCommit: () => {
       if (screen.queryByRole('heading', { level: 1, name: 'Caption lesson B' }) !== null) {
-        seenInLessonB.push(screen.queryByRole('button', { name: '00:12' }) !== null);
+        seenInLessonB.push(screen.queryByRole('button', { name: 'Go to 0:12' }) !== null);
       }
     },
   });
@@ -2297,19 +2302,225 @@ test('LD-4 resets the seek channel on the first commit of another lesson', async
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
   Object.defineProperty(video, 'duration', { configurable: true, value: 60 });
   fireEvent.durationChange(video);
-  expect(await screen.findByRole('button', { name: '00:12' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Go to 0:12' })).toBeTruthy();
 
   // Keep the timestamp present in B's first render so a stale button cannot hide behind loading.
-  router.options.context.queryClient.setQueryData(lessonDiscussionQueryKey(lessonB), {
-    pages: [page],
-    pageParams: [null],
-  });
+  router.options.context.queryClient.setQueryData(
+    lessonDiscussionQueryKey(lessonB, user('student').id),
+    {
+      pages: [page],
+      pageParams: [null],
+    },
+  );
   await act(async () =>
     router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonB}` } }),
   );
   expect(seenInLessonB[0]).toBe(false);
   expect(seenInLessonB).not.toContain(true);
-  expect(screen.getByText('00:12').tagName).toBe('TIME');
+  expect(screen.getByText('0:12').tagName).toBe('TIME');
+});
+
+test('LD-P locks discussion pagination while the confirmed write refresh is paused', async () => {
+  const initial = {
+    id: '40000000-0000-4000-8000-000000000010',
+    author: { displayName: 'Ada' },
+    body: 'Cached comment',
+    positionMs: null,
+    createdAt: '2026-12-01T10:00:00Z',
+    editedAt: null,
+    removed: false,
+    canEdit: true,
+    canRemove: true,
+  };
+  const published = { ...initial, id: '40000000-0000-4000-8000-000000000011', body: 'New comment' };
+  const next = { ...initial, id: '40000000-0000-4000-8000-000000000012', body: 'Next comment' };
+  let wrote = false;
+  const cursors: (string | undefined)[] = [];
+  const { router } = await captionRouteFixture({
+    readDiscussion: async (_lesson, cursor) => {
+      cursors.push(cursor);
+      const root = cursor !== undefined ? next : wrote ? published : initial;
+      return {
+        ok: true,
+        value: {
+          threads: [{ root, replies: [] }],
+          nextCursor: cursor !== undefined ? null : wrote ? 'new-cursor' : 'old-cursor',
+        },
+      };
+    },
+    discussionWrites: {
+      publish: async () => {
+        wrote = true;
+        onlineManager.setOnline(false);
+        return { ok: true, value: published };
+      },
+    },
+  });
+  const client = router.options.context.queryClient;
+  const key = lessonDiscussionQueryKey('30000000-0000-4000-8000-000000000001', user('student').id);
+  try {
+    const panel = within(screen.getByRole('region', { name: 'Discussion' }));
+    await panel.findByText('Cached comment');
+    const user = userEvent.setup();
+    await user.type(panel.getByRole('textbox', { name: 'Comment' }), published.body);
+    await user.click(panel.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('paused'));
+    const more = panel.getByRole('button', { name: 'Show more' });
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    await user.click(more);
+    expect(cursors).toEqual([undefined]);
+    act(() => onlineManager.setOnline(true));
+    await within(panel.getByRole('list', { name: 'Discussion' })).findByText(published.body);
+    await user.click(more);
+    await panel.findByText(next.body);
+    expect(cursors).toEqual([undefined, undefined, 'new-cursor']);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () => {
+  const lessonA = '30000000-0000-4000-8000-000000000001';
+  const lessonB = '30000000-0000-4000-8000-000000000002';
+  const initial = {
+    id: '40000000-0000-4000-8000-000000000010',
+    author: { displayName: 'Ada' },
+    body: 'An editable comment',
+    positionMs: null,
+    createdAt: '2026-12-01T10:00:00Z',
+    editedAt: null,
+    removed: false,
+    canEdit: true,
+    canRemove: true,
+  };
+  let stored = initial;
+  let deletes = 0;
+  let release = () => {};
+  const patch = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { router } = await captionRouteFixture({
+    readDiscussion: async (lessonId) => ({
+      ok: true,
+      value: {
+        threads: lessonId === lessonA ? [{ root: stored, replies: [] }] : [],
+        nextCursor: null,
+      },
+    }),
+    discussionWrites: {
+      update: async ({ body }) => {
+        await patch;
+        stored = { ...initial, body };
+        return { ok: true, value: stored };
+      },
+      remove: async () => {
+        deletes += 1;
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const goTo = (lessonId: string) =>
+    act(async () =>
+      router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonId}` } }),
+    );
+  const user = userEvent.setup();
+  const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
+  try {
+    await user.click(await panel().findByRole('button', { name: 'Edit' }));
+    const editor = panel().getByDisplayValue(initial.body);
+    await user.clear(editor);
+    await user.type(editor, 'Held patch');
+    await user.click(panel().getByRole('button', { name: 'Save' }));
+    await goTo(lessonB);
+    await panel().findByText('No comments yet.');
+    await goTo(lessonA);
+    const deleteButton = await panel().findByRole('button', { name: 'Delete' });
+    expect(deleteButton.getAttribute('aria-disabled')).toBe('true');
+    await user.click(deleteButton);
+    expect(panel().queryByText('Delete this comment?')).toBeNull();
+    expect(deletes).toBe(0);
+    release();
+    await panel().findByText('Held patch');
+    await waitFor(() => expect(deleteButton.getAttribute('aria-disabled')).toBeNull());
+    await user.click(deleteButton);
+    expect(panel().getByText('Delete this comment?')).toBeTruthy();
+  } finally {
+    release();
+  }
+});
+
+test('LD-O keeps an acknowledged deletion after sign-out and return until the viewer refresh succeeds', async () => {
+  const lesson = '30000000-0000-4000-8000-000000000001';
+  const comment = {
+    id: '40000000-0000-4000-8000-000000000010',
+    author: { displayName: 'Ada' },
+    body: 'Deleted across sessions',
+    positionMs: 2000,
+    createdAt: '2026-12-01T10:00:00Z',
+    editedAt: null,
+    removed: false,
+    canEdit: true,
+    canRemove: true,
+  };
+  let removed = false;
+  let refreshFails = true;
+  let release = () => {};
+  const heldRefresh = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let hold = false;
+  const { router } = await captionRouteFixture({
+    readDiscussion: async () => {
+      if (hold) await heldRefresh;
+      if (removed && refreshFails) return { ok: false, error: { code: 'dependency_unavailable' } };
+      return {
+        ok: true,
+        value: { threads: removed ? [] : [{ root: comment, replies: [] }], nextCursor: null },
+      };
+    },
+    discussionWrites: {
+      remove: async () => {
+        removed = true;
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const client = router.options.context.queryClient;
+  const key = lessonDiscussionQueryKey(lesson, user('student').id);
+  const userAction = userEvent.setup();
+  const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
+  const deleteButton = () => panel().getByRole('button', { name: 'Delete' });
+  try {
+    await panel().findByText(comment.body);
+    await userAction.click(deleteButton());
+    await userAction.click(deleteButton());
+    const refreshError = await panel().findByText('Discussion did not refresh.');
+    expect(document.activeElement).toBe(refreshError.closest('[role="alert"]'));
+    expect(panel().getByText('Comment removed')).toBeTruthy();
+
+    await act(async () => {
+      await router.navigate({ to: '/courses' });
+      client.setQueryData(sessionQueryKey, null);
+    });
+    expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+    hold = true;
+    await act(async () => {
+      client.setQueryData(sessionQueryKey, user('student'));
+      await router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lesson}` } });
+    });
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('fetching'));
+    expect(await panel().findByText('Comment removed')).toBeTruthy();
+    expect(panel().queryByRole('button', { name: 'Delete' })).toBeNull();
+    release();
+    await panel().findByText('Discussion did not refresh.');
+    expect(panel().getByText('Comment removed')).toBeTruthy();
+    refreshFails = false;
+    await userAction.click(panel().getByRole('button', { name: 'Try again' }));
+    await panel().findByText('No comments yet.');
+    expect(panel().queryByText('Comment removed')).toBeNull();
+  } finally {
+    release();
+  }
 });
 
 test.each([null, 'processing', 'failed'] as const)(

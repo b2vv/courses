@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 type ButtonProps = Omit<Aria.ButtonProps, 'className'> & {
   variant?: 'primary' | 'secondary' | 'danger';
+  ref?: Ref<HTMLButtonElement>;
   /** Optional modifier class appended to the base `ui-button ui-button--<variant>`. */
   className?: string;
 };

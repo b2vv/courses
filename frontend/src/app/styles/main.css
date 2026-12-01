@@ -2837,6 +2837,10 @@ a.ui-button {
 .discussion-panel p {
   margin: 0;
 }
+.discussion-panel :is(h2, .discussion-comment, .discussion-warning):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
 .discussion-threads,
 .discussion-replies {
   display: grid;
@@ -2851,6 +2855,7 @@ a.ui-button {
 }
 .discussion-comment {
   display: grid;
+  overflow-wrap: anywhere;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--color-border);
@@ -2859,9 +2864,8 @@ a.ui-button {
 }
 .discussion-comment-header,
 .discussion-actions,
-.discussion-compose,
-.discussion-edit-form,
-.discussion-reply-form {
+.discussion-compose-actions,
+.discussion-moment {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2889,15 +2893,48 @@ a.ui-button {
   font: 0.8rem var(--font-utility);
   font-variant-numeric: tabular-nums;
 }
-.discussion-compose {
-  align-items: end;
-  padding-block-start: var(--space-4);
-  border-block-start: 1px solid var(--color-border);
+.discussion-compose,
+.discussion-edit-form,
+.discussion-reply-form,
+.discussion-warning {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
 }
-.discussion-compose .ui-field,
-.discussion-edit-form .ui-field,
-.discussion-reply-form .ui-field {
-  flex: 1 1 18rem;
+.discussion-compose {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.discussion-panel form > .ui-field,
+.discussion-compose-actions {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.discussion-panel textarea.ui-textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: calc(3lh + 2 * var(--space-2) + 2px);
+  field-sizing: content;
+}
+.discussion-compose-actions > *,
+.discussion-actions > *,
+.discussion-moment > * {
+  max-inline-size: 100%;
+}
+.discussion-moment {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  overflow-wrap: anywhere;
+}
+.discussion-publish {
+  margin-inline-start: auto;
+}
+.discussion-body {
+  white-space: pre-wrap;
 }
 .course-outline {
   position: sticky;
