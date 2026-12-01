@@ -113,7 +113,14 @@ export const Route = createFileRoute('/learn/$')({
     if (!found.ok) throw notFound();
     return { lessonRoute, lessonPageName: `${found.value.title} · ${course.title}` };
   },
-  head: ({ match }) => pageTitleHead(match.context.i18n, 'learning', match.context.lessonPageName),
+  // `/learn` itself also matches this splat route with an empty splat, and the deepest match names
+  // the tab, so the list keeps its own «Моє навчання» title here (LD-3).
+  head: ({ match }) =>
+    pageTitleHead(
+      match.context.i18n,
+      match.params._splat ? 'learning' : 'myLearning',
+      match.context.lessonPageName,
+    ),
   component: LessonRoute,
   errorComponent: LearnRouteFailure,
 });

@@ -483,6 +483,10 @@ test.each(['student', 'instructor', 'admin'] satisfies Role[])(
     expect(router.state.matches.find((match) => match.routeId === '/learn')?.meta).toEqual([
       { title: 'Моє навчання — CourseForge' },
     ]);
+    // The tab takes the deepest match's title, and `/learn` also matches the empty splat (LD-3).
+    expect(router.state.matches.filter((match) => match.meta !== undefined).at(-1)?.meta).toEqual([
+      { title: 'Моє навчання — CourseForge' },
+    ]);
     // The harness wires myMemberships → empty, so the list renders its empty state.
     expect(screen.getByText('Ви ще не записалися на жоден курс.')).toBeTruthy();
     expect(screen.queryByText('Сторінку не знайдено')).toBeNull();
