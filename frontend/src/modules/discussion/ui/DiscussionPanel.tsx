@@ -86,7 +86,7 @@ function CommentCard({
             <span>{t('learn.discussion.edited')}</span>
           )}
         </header>
-        {position === null ? null : onSeek === undefined ? (
+        {comment.removed || position === null ? null : onSeek === undefined ? (
           <time dateTime={`PT${position / 1000}S`} aria-label={formatTimestamp(position)}>
             {formatTimestamp(position)}
           </time>
@@ -273,9 +273,11 @@ export function DiscussionPanel({
       >
         <TextArea label={t('learn.discussion.form.body')} value={body} onChange={setBody} />
         {position === null ? (
-          <Button variant="secondary" onPress={() => setPosition(positionMs)}>
-            {t('learn.discussion.form.currentMoment')}
-          </Button>
+          onSeek === undefined ? null : (
+            <Button variant="secondary" onPress={() => setPosition(positionMs)}>
+              {t('learn.discussion.form.currentMoment')}
+            </Button>
+          )
         ) : (
           <p>{t('learn.discussion.form.attached', { time: formatTimestamp(position) })}</p>
         )}

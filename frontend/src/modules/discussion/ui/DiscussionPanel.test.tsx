@@ -62,6 +62,7 @@ test('timestamp stays readable text when seeking is unavailable', () => {
   expect(timestamp.tagName).toBe('TIME');
   expect(timestamp.getAttribute('datetime')).toBe('PT12.345S');
   expect(screen.queryByRole('button', { name: '00:12' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Attach current moment' })).toBeNull();
 });
 
 test('current moment button uses the player position', async () => {
@@ -143,6 +144,7 @@ test('K16 renders a removed comment without text or comment actions', () => {
   expect(within(comment as HTMLElement).queryByRole('button', { name: 'Edit' })).toBeNull();
   expect(within(comment as HTMLElement).queryByRole('button', { name: 'Remove' })).toBeNull();
   expect(within(comment as HTMLElement).queryByText('Watch this part')).toBeNull();
+  expect(within(comment as HTMLElement).queryByText('00:12')).toBeNull();
 });
 
 test('K16 uses the former participant label when the author was deleted', () => {

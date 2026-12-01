@@ -41,6 +41,8 @@ import { pageTitleHead } from '../app/composition/page-title';
 import { Link } from '../presentation/ui';
 import { useTranslation } from 'react-i18next';
 
+const emptyPlaybackChannel = { positionMs: 0, seek: null };
+
 export const Route = createFileRoute('/learn/$')({
   ssr: false,
   beforeLoad: async ({ context, params, location, abortController }) => {
@@ -328,17 +330,26 @@ function OpenLesson({
     if (playableNext === null) return;
     void navigate({ to: '/learn/$', params: { _splat: `${course.slug}/${playableNext.id}` } });
   }, [navigate, course.slug, playableNext]);
-  const [channel, setChannel] = useState<{
+  const [playbackChannel, setPlaybackChannel] = useState<{
+    mount: symbol;
     positionMs: number;
     seek: ((positionMs: number) => void) | null;
-  }>({ positionMs: 0, seek: null });
+  }>({ mount, ...emptyPlaybackChannel });
+  const channel =
+    playbackChannel.mount === mount && !emailGated && lesson.videoState === 'ready'
+      ? playbackChannel
+      : emptyPlaybackChannel;
+  if (playbackChannel.mount !== mount) setPlaybackChannel({ mount, ...emptyPlaybackChannel });
   const onPlaybackChannel = useCallback(
     (next: { positionMs: number; seek: ((positionMs: number) => void) | null }) => {
-      setChannel((current) =>
-        current.positionMs === next.positionMs && current.seek === next.seek ? current : next,
+      setPlaybackChannel((current) =>
+        current.mount !== mount ||
+        (current.positionMs === next.positionMs && current.seek === next.seek)
+          ? current
+          : { mount, ...next },
       );
     },
-    [],
+    [mount],
   );
   const discussionError =
     discussionMutationError ??

@@ -801,6 +801,135 @@ describe('A2 Up Next autoplay', () => {
   });
 });
 
+describe('LD-4/14 playback seek channel', () => {
+  function setup() {
+    let callbacks: PlaybackMediaCallbacks | undefined;
+    let loads = 0;
+    let duration = NaN;
+    let seek: ((positionMs: number) => void) | null | undefined;
+    const createMedia: CreatePlaybackMedia = (video, registered) => {
+      callbacks = registered;
+      Object.defineProperty(video, 'duration', { configurable: true, get: () => duration });
+      Object.defineProperty(video, 'play', { configurable: true, value: () => Promise.resolve() });
+      return {
+        kind: 'hls',
+        load() {
+          loads += 1;
+          duration = NaN;
+        },
+        stopLoad() {},
+        selectLevel() {},
+        selectAudioTrack: () => false,
+        destroy() {},
+      };
+    };
+    const { container } = render(
+      <I18nProvider instance={createI18n('en')}>
+        <LessonPlayer
+          mount={mount}
+          lesson={{ ...lesson('ready'), position: 35 }}
+          actions={actions()}
+          createMedia={createMedia}
+          onPlaybackChannel={(channel) => {
+            seek = channel.seek;
+          }}
+        />
+      </I18nProvider>,
+    );
+    function video() {
+      const element = container.querySelector('video');
+      if (element === null) throw new Error('Missing video');
+      return element;
+    }
+    return {
+      video,
+      loads: () => loads,
+      seek: () => seek,
+      start: async (name = 'Play') => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        await act(async () => {});
+      },
+      ready: (knownDuration?: number) => {
+        if (knownDuration !== undefined) duration = knownDuration;
+        act(() => callbacks?.onReady());
+      },
+      durationChange: (next: number) => {
+        duration = next;
+        fireEvent.durationChange(video());
+      },
+      error: (status: number) => {
+        act(() => callbacks?.onError({ status, retryable: status === 503, url: undefined }));
+      },
+    };
+  }
+
+  it('accepts a seek before onReady and keeps it ahead of the saved resume position', async () => {
+    const player = setup();
+    player.durationChange(60);
+    expect(player.seek()).toBeNull();
+    await player.start();
+    player.durationChange(Infinity);
+    expect(player.seek()).toBeNull();
+    player.durationChange(60);
+    expect(player.seek()).toBeTypeOf('function');
+    await act(async () => player.seek()?.(10_000));
+    expect(player.video().currentTime).toBe(10);
+    player.ready();
+    expect(player.video().currentTime).toBe(10);
+  });
+
+  it('clamps the resume and an external seek to the real sub-second duration', async () => {
+    const player = setup();
+    await player.start();
+    player.ready(0.6);
+    expect(player.video().currentTime).toBe(0.6);
+    expect(player.seek()).toBeTypeOf('function');
+    await act(async () => player.seek()?.(5_000));
+    expect(player.video().currentTime).toBe(0.6);
+  });
+
+  it('closes from automatic recovery start until the replacement load reports duration', async () => {
+    rstest.useFakeTimers();
+    const player = setup();
+    await player.start();
+    player.ready(60);
+    const oldSeek = player.seek();
+    expect(oldSeek).toBeTypeOf('function');
+    player.error(503);
+    expect(player.seek()).toBeNull();
+    await act(async () => oldSeek?.(10_000));
+    expect(player.video().currentTime).toBe(35);
+    player.durationChange(90);
+    player.ready();
+    await act(async () => rstest.advanceTimersByTimeAsync(499));
+    expect(player.loads()).toBe(1);
+    expect(player.seek()).toBeNull();
+    await act(async () => rstest.advanceTimersByTimeAsync(1));
+    expect(player.loads()).toBe(2);
+    expect(player.seek()).toBeNull();
+    player.durationChange(45);
+    expect(player.seek()).toBeTypeOf('function');
+    player.ready();
+    expect(player.video().currentTime).toBe(35);
+  });
+
+  it('keeps the channel closed through terminal failure and explicit retry without metadata', async () => {
+    const player = setup();
+    await player.start();
+    player.ready(60);
+    expect(player.seek()).toBeTypeOf('function');
+    player.error(500);
+    expect(player.seek()).toBeNull();
+    await player.start('Start playback again');
+    expect(player.loads()).toBe(2);
+    expect(player.seek()).toBeNull();
+    player.ready();
+    expect(player.seek()).toBeNull();
+    player.durationChange(45);
+    expect(player.seek()).toBeTypeOf('function');
+  });
+});
+
 describe('MS4 caption selection channel', () => {
   it('increments before every load, including media retries and session remints', async () => {
     rstest.useFakeTimers();

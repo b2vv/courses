@@ -7,7 +7,7 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { StrictMode } from 'react';
+import { Profiler, StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -47,7 +47,10 @@ import {
   lessonTranscriptQueryKey,
   createTranscriptQueries,
 } from '../app/composition/transcript-queries';
-import { createDiscussionQueries } from '../app/composition/discussion-queries';
+import {
+  createDiscussionQueries,
+  lessonDiscussionQueryKey,
+} from '../app/composition/discussion-queries';
 import { createTeachQueries } from '../app/composition/teach-queries';
 import { createPurchaseQueries } from '../app/composition/purchase-queries';
 import {
@@ -61,7 +64,7 @@ import { createAdminStatsQueries } from '../app/composition/admin-stats-queries'
 import type { PurchaseRepository } from '../modules/purchase';
 import type { TeachRepository } from '../modules/teach';
 import type { TranscriptRepository } from '../modules/transcript';
-import type { DiscussionRepository } from '../modules/discussion';
+import type { DiscussionPage, DiscussionRepository } from '../modules/discussion';
 import type { CreatePlaybackMedia } from '../modules/playback';
 import type { LessonTranscript } from '../modules/transcript';
 import type { LearningCourse } from '../modules/playback';
@@ -420,11 +423,20 @@ function adminTree(owner: AuthenticatedUser): CourseTree {
   };
 }
 
-function renderRouter(router: ReturnType<typeof createTestRouter>) {
-  return render(
+function renderRouter(router: ReturnType<typeof createTestRouter>, onCommit?: () => void) {
+  const app = (
     <QueryClientProvider client={router.options.context.queryClient}>
       <RouterProvider router={router} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
+  );
+  return render(
+    onCommit === undefined ? (
+      app
+    ) : (
+      <Profiler id="route" onRender={onCommit}>
+        {app}
+      </Profiler>
+    ),
   );
 }
 
@@ -2108,6 +2120,8 @@ async function captionRouteFixture({
   remembered = null,
   read,
   readDocument,
+  readDiscussion,
+  onCommit,
   paid = false,
   locale = 'en',
 }: {
@@ -2118,6 +2132,8 @@ async function captionRouteFixture({
   remembered?: string | null;
   read?: TranscriptRepository['getLessonTranscript'];
   readDocument?: DocumentRepository['getLearnLessonDocument'];
+  readDiscussion?: DiscussionRepository['list'];
+  onCommit?: () => void;
   paid?: boolean;
   locale?: Locale;
 } = {}) {
@@ -2202,7 +2218,7 @@ async function captionRouteFixture({
   };
   const discussion: DiscussionRepository = {
     ...discussionStub,
-    list: async () => ({ ok: true, value: { threads: [], nextCursor: null } }),
+    list: readDiscussion ?? (async () => ({ ok: true, value: { threads: [], nextCursor: null } })),
   };
   localStorage.setItem('courses.player.prefs.v1', JSON.stringify({ audioLanguage: remembered }));
   answerWith(student);
@@ -2235,7 +2251,7 @@ async function captionRouteFixture({
     readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
-  const view = renderRouter(router);
+  const view = renderRouter(router, onCommit);
   multilingualTeardown.push(() => {
     view.unmount();
     router.options.context.queryClient.clear();
@@ -2245,6 +2261,56 @@ async function captionRouteFixture({
   await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
+
+test('LD-4 resets the seek channel on the first commit of another lesson', async () => {
+  const lessonB = '30000000-0000-4000-8000-000000000002';
+  const page: DiscussionPage = {
+    threads: [
+      {
+        root: {
+          id: '40000000-0000-4000-8000-000000000001',
+          author: { displayName: 'Ada' },
+          body: 'Watch this part',
+          positionMs: 12_000,
+          createdAt: '2026-12-01T10:00:00Z',
+          editedAt: null,
+          removed: false,
+          canEdit: false,
+          canRemove: false,
+        },
+        replies: [],
+      },
+    ],
+    nextCursor: null,
+  };
+  const seenInLessonB: boolean[] = [];
+  const { router } = await captionRouteFixture({
+    readDiscussion: async () => ({ ok: true, value: page }),
+    onCommit: () => {
+      if (screen.queryByRole('heading', { level: 1, name: 'Caption lesson B' }) !== null) {
+        seenInLessonB.push(screen.queryByRole('button', { name: '00:12' }) !== null);
+      }
+    },
+  });
+  const video = document.querySelector('video');
+  if (video === null) throw new Error('Missing video');
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+  Object.defineProperty(video, 'duration', { configurable: true, value: 60 });
+  fireEvent.durationChange(video);
+  expect(await screen.findByRole('button', { name: '00:12' })).toBeTruthy();
+
+  // Keep the timestamp present in B's first render so a stale button cannot hide behind loading.
+  router.options.context.queryClient.setQueryData(lessonDiscussionQueryKey(lessonB), {
+    pages: [page],
+    pageParams: [null],
+  });
+  await act(async () =>
+    router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonB}` } }),
+  );
+  expect(seenInLessonB[0]).toBe(false);
+  expect(seenInLessonB).not.toContain(true);
+  expect(screen.getByText('00:12').tagName).toBe('TIME');
+});
 
 test.each([null, 'processing', 'failed'] as const)(
   'LD-10 non-ready %s hides the transcript and skips its request',
