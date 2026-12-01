@@ -5,6 +5,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import axe from 'axe-core';
 import { authStatePath } from './auth';
 import { deleteE2ECourse } from './course-cleanup';
+import { expectLessonSectionGaps, reviewSectionGaps } from './learn-layout';
 
 const execute = promisify(execFile);
 const runNamespace = `e2e-lb-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
@@ -298,6 +299,12 @@ test('a bullet list survives save, reload and publish, and renders for the membe
   // The bullet list is an unordered list (ul), the numbered one an ordered list (ol).
   await expect(region.locator('ul')).toContainText('Перший пункт');
   await expect(region.locator('ol')).toContainText('Крок перший');
+  await expect(student.getByRole('region', { name: 'Транскрипт' })).toHaveCount(0);
+  await student.setViewportSize({ width: 1440, height: 900 });
+  await expectLessonSectionGaps(student, [
+    ['.lesson-document', '.discussion-panel > h2'],
+    ...reviewSectionGaps,
+  ]);
 
   await adminContext.close();
   await studentContext.close();

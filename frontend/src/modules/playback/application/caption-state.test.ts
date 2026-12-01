@@ -20,7 +20,7 @@ const event = (
 test.each([
   ['locked', { locked: true }, { mode: 'off', panel: 'hidden' }],
   ['email gate', { emailGated: true }, { mode: 'off', panel: 'hidden' }],
-  ['non-ready', { ready: false }, { mode: 'primary' }],
+  ['non-ready', { ready: false }, { mode: 'off', panel: 'hidden' }],
   ['before Play', {}, { mode: 'exact', language: 'en' }],
   [
     'old mount is prediction',

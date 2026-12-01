@@ -66,7 +66,7 @@ func (service *Service) StartPurchase(ctx context.Context, actor Actor, courseID
 		if existing.CourseID() != courseID {
 			return domain.Order{}, domain.ErrOrderInvalid
 		}
-		return existing, nil
+		return existing.WithCourseDetails(facts.Title, facts.Slug), nil
 	} else if !errors.Is(err, domain.ErrOrderNotFound) {
 		return domain.Order{}, err
 	}
@@ -75,7 +75,7 @@ func (service *Service) StartPurchase(ctx context.Context, actor Actor, courseID
 	// that could also be paid and charge the buyer twice. A failed or paid order leaves no pending
 	// row, so a genuine retry after a failed payment still opens a new order here.
 	if pending, err := service.orders.PendingForCourse(ctx, actor.UserID, courseID); err == nil {
-		return pending, nil
+		return pending.WithCourseDetails(facts.Title, facts.Slug), nil
 	} else if !errors.Is(err, domain.ErrOrderNotFound) {
 		return domain.Order{}, err
 	}
@@ -90,7 +90,7 @@ func (service *Service) StartPurchase(ctx context.Context, actor Actor, courseID
 	if created.CourseID() != courseID {
 		return domain.Order{}, domain.ErrOrderInvalid
 	}
-	return created, nil
+	return created.WithCourseDetails(facts.Title, facts.Slug), nil
 }
 
 func (service *Service) PurchaseStatus(ctx context.Context, actor Actor, orderID string) (domain.Order, error) {

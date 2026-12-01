@@ -3,6 +3,7 @@ package http_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -71,7 +72,7 @@ func (store *fakeStore) CourseForPurchase(context.Context, string) (ports.Course
 		return ports.CourseFacts{}, store.courseErr
 	}
 	money, _ := domain.NewMoney("50000", "UAH")
-	return ports.CourseFacts{Published: true, Price: &money}, nil
+	return ports.CourseFacts{Published: true, Price: &money, Title: "Go basics", Slug: "go-basics"}, nil
 }
 func (store *fakeStore) CourseForEnrollment(context.Context, string) (ports.EnrollmentFacts, error) {
 	if store.enrollment.Status != "" {
@@ -99,7 +100,7 @@ func (store *fakeStore) Get(context.Context, string, string) (domain.Order, erro
 	if store.order.ID() == "" {
 		return domain.Order{}, domain.ErrOrderNotFound
 	}
-	return store.order, nil
+	return store.order.WithCourseDetails("Go basics", "go-basics"), nil
 }
 func (store *fakeStore) OrderByID(context.Context, string) (domain.Order, error) {
 	if store.orderByIDErr != nil {
@@ -175,6 +176,21 @@ func (store *fakeStore) Apply(context.Context, domain.PaymentEvent, func() strin
 	store.applyCalls++
 	return store.applyErr
 }
+func assertOrderCourseDetails(t *testing.T, response *httptest.ResponseRecorder) {
+	t.Helper()
+	var body struct {
+		ID          string `json:"id"`
+		CourseTitle string `json:"courseTitle"`
+		CourseSlug  string `json:"courseSlug"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.ID != testOrder || body.CourseTitle != "Go basics" || body.CourseSlug != "go-basics" {
+		t.Fatalf("unexpected order course details: %+v", body)
+	}
+}
+
 func TestPurchaseAndGrantHTTPMatchOpenAPI(t *testing.T) {
 	now := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	store := &fakeStore{}
@@ -220,6 +236,7 @@ func TestPurchaseAndGrantHTTPMatchOpenAPI(t *testing.T) {
 		t.Fatalf("start status=%d body=%s order=%s", response.Code, response.Body.String(), store.order.ID())
 	}
 	assertContract(t, start, response)
+	assertOrderCourseDetails(t, response)
 
 	replay := httptest.NewRequest(http.MethodPost, "/api/v1/learn/courses/"+testCourse+"/purchase", nil)
 	replay.Header.Set("Idempotency-Key", "purchase-1")
@@ -230,6 +247,7 @@ func TestPurchaseAndGrantHTTPMatchOpenAPI(t *testing.T) {
 		t.Fatalf("replay status=%d body=%s order=%s", response.Code, response.Body.String(), store.order.ID())
 	}
 	assertContract(t, replay, response)
+	assertOrderCourseDetails(t, response)
 
 	adminID := testAdmin
 	owned, err := domain.NewGrant(testGrant, testUser, testCourse, domain.GrantAdmin, nil, domain.GrantActive, now, &adminID)
@@ -256,6 +274,7 @@ func TestPurchaseAndGrantHTTPMatchOpenAPI(t *testing.T) {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 	assertContract(t, status, response)
+	assertOrderCourseDetails(t, response)
 
 	grantBody := []byte(`{"userId":"` + testUser + `","reason":"support resolution"}`)
 	for _, test := range []struct {
@@ -633,12 +652,22 @@ func TestEnrollmentHTTPMatchesOpenAPI(t *testing.T) {
 	}
 	assertContract(t, r, response)
 	store.membership = &store.grant
-	store.memberships = []ports.MembershipCard{{CourseID: testCourse, Slug: "course", Title: "Course", State: domain.GrantActive, EnrolledAt: now, ProgressPercent: 35}}
-	r, response = request(http.MethodGet, "/api/v1/learn/memberships", "student")
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"items":[{"courseId":"`+testCourse+`"`) || !strings.Contains(response.Body.String(), `"progressPercent":35`) {
-		t.Fatalf("memberships status=%d body=%s", response.Code, response.Body.String())
+	for _, lessonCount := range []int{0, 3} {
+		store.memberships = []ports.MembershipCard{{CourseID: testCourse, Slug: "course", Title: "Course", State: domain.GrantActive, EnrolledAt: now, ProgressPercent: 35, LessonCount: lessonCount}}
+		r, response = request(http.MethodGet, "/api/v1/learn/memberships", "student")
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"courseId":"`+testCourse+`"`) || !strings.Contains(response.Body.String(), `"progressPercent":35`) {
+			t.Fatalf("memberships status=%d body=%s", response.Code, response.Body.String())
+		}
+		var body struct {
+			Items []struct {
+				LessonCount *int `json:"lessonCount"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || len(body.Items) != 1 || body.Items[0].LessonCount == nil || *body.Items[0].LessonCount != lessonCount {
+			t.Fatalf("lessonCount=%d body=%s err=%v", lessonCount, response.Body.String(), err)
+		}
+		assertContract(t, r, response)
 	}
-	assertContract(t, r, response)
 
 	store.memberships = nil
 	r, response = request(http.MethodGet, "/api/v1/learn/memberships", "student")

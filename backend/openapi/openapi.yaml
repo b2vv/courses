@@ -1913,6 +1913,61 @@ components:
                 - lessons
                 - title
             type: object
+        LearningReview:
+            additionalProperties: false
+            properties:
+                authorDisplayName:
+                    nullable: true
+                    type: string
+                body:
+                    type: string
+                completedLessons:
+                    type: integer
+                createdAt:
+                    format: date-time
+                    type: string
+                editedAt:
+                    format: date-time
+                    nullable: true
+                    type: string
+                id:
+                    type: string
+                isOwn:
+                    type: boolean
+                stars:
+                    type: integer
+                totalLessons:
+                    type: integer
+            required:
+                - authorDisplayName
+                - body
+                - completedLessons
+                - createdAt
+                - editedAt
+                - id
+                - isOwn
+                - stars
+                - totalLessons
+            type: object
+        LearningReviewPage:
+            additionalProperties: false
+            properties:
+                items:
+                    items:
+                        $ref: '#/components/schemas/LearningReview'
+                    type: array
+                nextCursor:
+                    nullable: true
+                    type: string
+                rating:
+                    allOf:
+                        - $ref: '#/components/schemas/Rating'
+                    nullable: true
+            required:
+                - items
+                - nextCursor
+                - rating
+            type: object
         LessonBlock:
             additionalProperties: false
             properties:
@@ -2444,6 +2499,8 @@ components:
                 enrolledAt:
                     format: date-time
                     type: string
+                lessonCount:
+                    type: integer
                 progressPercent:
                     maximum: 100
                     minimum: 0
@@ -2465,6 +2522,7 @@ components:
             required:
                 - courseId
                 - enrolledAt
+                - lessonCount
                 - progressPercent
                 - slug
                 - state
@@ -2934,6 +2992,10 @@ components:
                 courseId:
                     format: uuid
                     type: string
+                courseSlug:
+                    type: string
+                courseTitle:
+                    type: string
                 createdAt:
                     format: date-time
                     type: string
@@ -2953,6 +3015,8 @@ components:
             required:
                 - amount
                 - courseId
+                - courseSlug
+                - courseTitle
                 - createdAt
                 - id
                 - paidAt
@@ -5933,7 +5997,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/PublicReviewPage'
+                                $ref: '#/components/schemas/LearningReviewPage'
                     description: Reviews visible to the learner
                 "400":
                     $ref: '#/components/responses/BadRequest'

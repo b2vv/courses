@@ -298,7 +298,15 @@ test('En01 free enrollment shows CTA, creates membership, and appears in My lear
     await expect(start).toHaveAttribute('href', `/learn/${course.slug}`);
     await page.goto('/learn');
     await expect(page.getByRole('heading', { name: 'Моє навчання' })).toBeVisible();
-    await expect(page.getByText(course.title)).toBeVisible();
+    await expect(page).toHaveTitle('Моє навчання — CourseForge');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const titleLink = page.getByRole('link', { name: course.title, exact: true });
+    const card = page.getByRole('listitem').filter({ has: titleLink });
+    await expect(titleLink).toHaveAttribute('href', `/learn/${course.slug}`);
+    await expect(card.getByText('Ви учасник')).toHaveCount(0);
+    const startFromCard = card.getByRole('link', { name: 'Почати', exact: true });
+    await expect(startFromCard).toHaveAttribute('href', `/learn/${course.slug}`);
+    expect((await startFromCard.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(await overflowAtDoubleText(page)).toBe(false);
   } finally {
     await student.close();

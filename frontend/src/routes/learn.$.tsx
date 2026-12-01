@@ -1,14 +1,24 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
-import { learningCourseQueryKey, refreshAfterHeartbeat } from '../app/composition/learn-queries';
+import {
+  learningCourseQueryKey,
+  ownReviewQueryKey,
+  refreshAfterHeartbeat,
+  removedOwnReviewKey,
+  reviewMutationKey,
+  runReviewMutation,
+  savedOwnReviewKey,
+  visibleLearningReviews,
+} from '../app/composition/learn-queries';
 import { parseCourseRoute, parseLessonRoute } from '../app/router/learn-route';
 import {
   captionQuery,
@@ -23,14 +33,19 @@ import { PurchaseQueryError } from '../app/composition/purchase-queries';
 import { LockedLessonPanel } from '../modules/purchase';
 import { CourseLearningView } from '../presentation/learn/CourseLearningView';
 import { LessonPlayer } from '../modules/playback';
-import { LessonDocumentView } from '../modules/document';
+import { hasRenderableSections, LessonDocumentView } from '../modules/document';
 import { TranscriptPanel } from '../modules/transcript';
 import { DiscussionPanel } from '../modules/discussion';
 import { LearnRouteFailure, ResendResult } from '../modules/identity';
 import { useResendVerification } from '../app/composition/resend-verification';
 import { toWebVTT, transcriptPanelState } from '../modules/transcript';
 import { LearnEmptyState } from './learn';
-import { DiscussionQueryError } from '../app/composition/discussion-queries';
+import {
+  DiscussionQueryError,
+  lessonDiscussionQueryKey,
+  removedCommentKey,
+  runDiscussionMutation,
+} from '../app/composition/discussion-queries';
 import type { DiscussionErrorCode, DiscussionPage } from '../modules/discussion';
 import { ReviewBlock } from '../presentation/learn/ReviewBlock';
 import {
@@ -38,6 +53,10 @@ import {
   shouldGateLessonPlayback,
 } from '../presentation/learn/EmailVerificationGate';
 import { pageTitleHead } from '../app/composition/page-title';
+import { Link } from '../presentation/ui';
+import { useTranslation } from 'react-i18next';
+
+const emptyPlaybackChannel = { positionMs: 0, seek: null };
 
 export const Route = createFileRoute('/learn/$')({
   ssr: false,
@@ -52,7 +71,11 @@ export const Route = createFileRoute('/learn/$')({
         abortController.signal,
         { fresh: true },
       );
-      if (course.continueLessonId === null) return { lessonRoute: null };
+      if (
+        !course.modules.some((module) => module.lessons.length > 0) ||
+        course.continueLessonId === null
+      )
+        return { lessonRoute: null, course };
       throw redirect({
         to: '/learn/$',
         params: { _splat: `${course.slug}/${course.continueLessonId}` },
@@ -86,18 +109,43 @@ export const Route = createFileRoute('/learn/$')({
       abortController.signal,
       { fresh: !reuse },
     );
-    if (!lessonInCourse(course, lessonRoute.lessonId).ok) throw notFound();
-    return { lessonRoute };
+    const found = lessonInCourse(course, lessonRoute.lessonId);
+    if (!found.ok) throw notFound();
+    return { lessonRoute, lessonPageName: `${found.value.title} · ${course.title}` };
   },
-  head: ({ match }) => pageTitleHead(match.context.i18n, 'learning'),
+  // `/learn` itself also matches this splat route with an empty splat, and the deepest match names
+  // the tab, so the list keeps its own «Моє навчання» title here (LD-3).
+  head: ({ match }) =>
+    pageTitleHead(
+      match.context.i18n,
+      match.params._splat ? 'learning' : 'myLearning',
+      match.context.lessonPageName,
+    ),
   component: LessonRoute,
   errorComponent: LearnRouteFailure,
 });
 
 function LessonRoute() {
-  const { lessonRoute } = Route.useRouteContext();
-  if (lessonRoute === null) return <LearnEmptyState />;
+  const { lessonRoute, course } = Route.useRouteContext();
+  if (lessonRoute === null) {
+    return course?.modules.every((module) => module.lessons.length === 0) ? (
+      <LearnComingSoon title={course.title} />
+    ) : (
+      <LearnEmptyState />
+    );
+  }
   return <LessonRoutePlayer slug={lessonRoute.slug} lessonId={lessonRoute.lessonId} />;
+}
+
+function LearnComingSoon({ title }: { readonly title: string }) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h1>{title}</h1>
+      <p>{t('learn.lessonsComingSoon')}</p>
+      <Link href="/courses">{t('catalog.goToCatalog')}</Link>
+    </section>
+  );
 }
 
 function LessonRoutePlayer({
@@ -107,7 +155,7 @@ function LessonRoutePlayer({
   readonly slug: string;
   readonly lessonId: string;
 }) {
-  const { learn } = Route.useRouteContext();
+  const { learn, identity } = Route.useRouteContext();
   const { data: course } = useSuspenseQuery(learn.course(slug));
   const found = lessonInCourse(course, lessonId);
   if (!found.ok) throw notFound();
@@ -115,20 +163,21 @@ function LessonRoutePlayer({
   // refused by the server anyway, and the viewer is shown the way to buy instead.
   if (found.value.locked)
     return (
-      <CourseLearningView course={course} currentLessonId={lessonId}>
-        <LockedLesson course={course} lesson={found.value} />
+      <CourseLearningView course={course} lesson={found.value}>
+        <LockedLesson course={course} />
       </CourseLearningView>
     );
-  return <OpenLesson slug={slug} course={course} lesson={found.value} />;
+  return (
+    <OpenLesson
+      key={identity.status === 'signed-in' ? identity.user.id : 'anonymous'}
+      slug={slug}
+      course={course}
+      lesson={found.value}
+    />
+  );
 }
 
-function LockedLesson({
-  course,
-  lesson,
-}: {
-  readonly course: LearningCourse;
-  readonly lesson: LearningLesson;
-}) {
+function LockedLesson({ course }: { readonly course: LearningCourse }) {
   const { learn } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -161,8 +210,6 @@ function LockedLesson({
     );
   return (
     <LockedLessonPanel
-      courseTitle={course.title}
-      lessonTitle={lesson.title}
       price={course.price}
       isStarting={start.isPending}
       {...(error === undefined || error === 'course_already_owned' ? {} : { error })}
@@ -180,7 +227,8 @@ function OpenLesson({
   readonly course: LearningCourse;
   readonly lesson: LearningLesson;
 }) {
-  const { learn, identity, identityDependencies } = Route.useRouteContext();
+  const { learn, identity, identityDependencies, acknowledgedDeletions } = Route.useRouteContext();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const startPurchase = useMutation(learn.purchase.start(queryClient));
@@ -261,37 +309,65 @@ function OpenLesson({
   const captionsLoaded = lesson.videoState === 'ready' && captionRecord?.mount === mount;
   // The document body is additive and not suspended on either: a reader failure must not stop the
   // lesson, and an absent publication returns an empty document that renders as nothing.
-  const { data: lessonDocument } = useQuery(learn.lessonDocument(lessonId));
-  const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId));
-  const ownReview = useQuery(
-    learn.ownReview(course.id, identity.status === 'signed-in' ? identity.user.id : 'anonymous'),
+  const documentQuery = useQuery(learn.lessonDocument(lessonId));
+  const lessonDocument = documentQuery.data;
+  const showEmptyMaterials =
+    lesson.videoState !== 'ready' &&
+    documentQuery.isSuccess &&
+    !hasRenderableSections(documentQuery.data);
+  const viewerId = identity.status === 'signed-in' ? identity.user.id : 'anonymous';
+  const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
+  const ownReview = useQuery(learn.ownReview(course.id, viewerId));
+  const reviewsQuery = useInfiniteQuery(learn.reviews(course.id, viewerId));
+  const putReview = useMutation(
+    learn.putReview(queryClient, acknowledgedDeletions, viewerId, course.id),
   );
-  const reviewsQuery = useInfiniteQuery(learn.reviews(course.id));
-  const putReview = useMutation(learn.putReview(queryClient));
-  const deleteReview = useMutation(learn.deleteReview(queryClient));
-  const [discussionMutationError, setDiscussionMutationError] = useState<DiscussionErrorCode>();
+  const deleteReview = useMutation(
+    learn.deleteReview(queryClient, acknowledgedDeletions, viewerId, course.id),
+  );
+  const pendingReviews = useMutationState({
+    filters: {
+      mutationKey: reviewMutationKey(viewerId, course.id),
+      exact: true,
+      status: 'pending',
+    },
+  });
+  const ownKey = ownReviewQueryKey(course.id, viewerId);
+  const reviewAcknowledgement = acknowledgedDeletions.has(ownKey, removedOwnReviewKey(course.id))
+    ? 'deleted'
+    : acknowledgedDeletions.has(ownKey, savedOwnReviewKey(course.id))
+      ? 'saved'
+      : undefined;
+  const loadMoreReviews = () => {
+    if (reviewsQuery.fetchStatus !== 'idle' || reviewsQuery.isRefetchError) return;
+    void reviewsQuery.fetchNextPage({ cancelRefetch: false });
+  };
   const publishDiscussion = useMutation(learn.discussion.publish(queryClient));
-  const updateDiscussion = useMutation(learn.discussion.update(queryClient));
-  const removeDiscussion = useMutation(learn.discussion.remove(queryClient));
   const reportDiscussion = useMutation(learn.discussion.report(queryClient));
-  const discussionPage = useMemo<DiscussionPage | undefined>(() => {
-    const pages = discussionQuery.data?.pages;
-    if (pages === undefined || pages.length === 0) return undefined;
-    return {
-      threads: pages.flatMap((page) => page.threads),
-      nextCursor: pages[pages.length - 1]?.nextCursor ?? null,
-    };
-  }, [discussionQuery.data]);
-  const runDiscussionMutation = useCallback(async (action: () => Promise<unknown>) => {
-    setDiscussionMutationError(undefined);
-    try {
-      await action();
-    } catch (error) {
-      setDiscussionMutationError(
-        error instanceof DiscussionQueryError ? error.code : 'dependency_unavailable',
-      );
-    }
-  }, []);
+  const pendingComments = useMutationState({
+    filters: { mutationKey: ['comment'], status: 'pending' },
+    select: (mutation) => mutation.options.mutationKey?.[1],
+  });
+  useSyncExternalStore(
+    acknowledgedDeletions.subscribe,
+    acknowledgedDeletions.getSnapshot,
+    acknowledgedDeletions.getSnapshot,
+  );
+  const { data: discussionData } = discussionQuery;
+  const discussionPage = useMemo<DiscussionPage | undefined>(
+    () =>
+      discussionData && {
+        threads: discussionData.pages.flatMap((page) => page.threads),
+        nextCursor: discussionData.pages.at(-1)?.nextCursor ?? null,
+      },
+    [discussionData],
+  );
+  const key = lessonDiscussionQueryKey(lessonId, viewerId);
+  const commentIsRemoved = (id: string) => acknowledgedDeletions.has(key, removedCommentKey(id));
+  const loadMoreDiscussion = () => {
+    if (discussionQuery.fetchStatus !== 'idle' || discussionQuery.isRefetchError) return;
+    return discussionQuery.fetchNextPage({ cancelRefetch: false });
+  };
   const captions = useMemo(
     () => (!captionsLoaded || transcript === undefined ? undefined : toWebVTT(transcript.segments)),
     [transcript, captionsLoaded],
@@ -306,29 +382,37 @@ function OpenLesson({
     if (playableNext === null) return;
     void navigate({ to: '/learn/$', params: { _splat: `${course.slug}/${playableNext.id}` } });
   }, [navigate, course.slug, playableNext]);
-  const [channel, setChannel] = useState<{
+  const [playbackChannel, setPlaybackChannel] = useState<{
+    mount: symbol;
     positionMs: number;
     seek: ((positionMs: number) => void) | null;
-  }>({ positionMs: 0, seek: null });
+  }>({ mount, ...emptyPlaybackChannel });
+  const channel =
+    playbackChannel.mount === mount && !emailGated && lesson.videoState === 'ready'
+      ? playbackChannel
+      : emptyPlaybackChannel;
+  if (playbackChannel.mount !== mount) setPlaybackChannel({ mount, ...emptyPlaybackChannel });
   const onPlaybackChannel = useCallback(
     (next: { positionMs: number; seek: ((positionMs: number) => void) | null }) => {
-      setChannel((current) =>
-        current.positionMs === next.positionMs && current.seek === next.seek ? current : next,
+      setPlaybackChannel((current) =>
+        current.mount !== mount ||
+        (current.positionMs === next.positionMs && current.seek === next.seek)
+          ? current
+          : { mount, ...next },
       );
     },
-    [],
+    [mount],
   );
-  const discussionError =
-    discussionMutationError ??
-    (discussionQuery.error instanceof DiscussionQueryError
+  const discussionError: DiscussionErrorCode | undefined =
+    discussionQuery.error instanceof DiscussionQueryError
       ? discussionQuery.error.code
-      : discussionQuery.error === null || discussionQuery.error === undefined
+      : discussionQuery.error == null
         ? undefined
-        : 'dependency_unavailable');
+        : 'dependency_unavailable';
   return (
     <CourseLearningView
       course={course}
-      currentLessonId={lessonId}
+      lesson={lesson}
       buying={startPurchase.isPending}
       buyError={
         startPurchase.error instanceof PurchaseQueryError
@@ -361,9 +445,8 @@ function OpenLesson({
         <LessonPlayer
           // Keyed by lesson so advancing (autoplay or the outline) remounts a clean player rather
           // than feeding a new lesson into state and refs seeded from the previous one.
-          key={lessonId}
+          key={`player:${lessonId}`}
           mount={mount}
-          courseTitle={course.title}
           lesson={lesson}
           actions={actions}
           createMedia={learn.createMedia}
@@ -381,7 +464,15 @@ function OpenLesson({
               })}
         />
       )}
-      {lessonDocument === undefined ? null : <LessonDocumentView document={lessonDocument} />}
+      {lessonDocument === undefined ? null : (
+        <LessonDocumentView document={lessonDocument} showHeading />
+      )}
+      {showEmptyMaterials ? (
+        <section className="lesson-materials-empty" aria-labelledby="lesson-materials-heading">
+          <h2 id="lesson-materials-heading">{t('learn.document.region')}</h2>
+          <p>{t('learn.document.preparing')}</p>
+        </section>
+      ) : null}
       {panelState === null ? null : (
         <TranscriptPanel
           key={language ?? 'none'}
@@ -391,55 +482,67 @@ function OpenLesson({
         />
       )}
       <DiscussionPanel
+        key={lessonId}
         page={discussionPage}
         {...(discussionError === undefined ? {} : { error: discussionError })}
-        isLoading={discussionQuery.isLoading}
-        isLoadingMore={discussionQuery.isFetchingNextPage}
-        onRetry={() => void discussionQuery.refetch()}
-        {...(discussionQuery.hasNextPage
-          ? { onLoadMore: () => void discussionQuery.fetchNextPage() }
-          : {})}
+        isLoading={discussionQuery.isPending}
+        isRefreshing={discussionQuery.fetchStatus !== 'idle' && !discussionQuery.isFetchingNextPage}
+        isRefreshError={discussionQuery.isRefetchError}
+        isNextPageError={discussionQuery.isFetchNextPageError}
+        paginationPending={discussionQuery.fetchStatus !== 'idle' || discussionQuery.isRefetchError}
+        onRetry={() => discussionQuery.refetch()}
+        {...(discussionQuery.hasNextPage ? { onLoadMore: loadMoreDiscussion } : {})}
         positionMs={channel.positionMs}
         {...(channel.seek === null ? {} : { onSeek: channel.seek })}
-        onPublish={(input) =>
-          runDiscussionMutation(() => publishDiscussion.mutateAsync({ lessonId, input }))
-        }
+        isCommentRemoved={commentIsRemoved}
+        isCommentPending={(id) => pendingComments.includes(id)}
+        onPublish={(input) => publishDiscussion.mutateAsync({ lessonId, viewerId, input })}
         onUpdate={(commentId, body) =>
-          runDiscussionMutation(() =>
-            updateDiscussion.mutateAsync({ lessonId, input: { commentId, body } }),
+          runDiscussionMutation(queryClient, commentId, () =>
+            queryClient
+              .getMutationCache()
+              .build(queryClient, learn.discussion.update(queryClient, commentId))
+              .execute({ lessonId, viewerId, input: { commentId, body } }),
           )
         }
         onRemove={(commentId) =>
-          runDiscussionMutation(() => removeDiscussion.mutateAsync({ lessonId, commentId }))
+          runDiscussionMutation(queryClient, commentId, () =>
+            queryClient
+              .getMutationCache()
+              .build(
+                queryClient,
+                learn.discussion.remove(queryClient, acknowledgedDeletions, commentId),
+              )
+              .execute({ lessonId, viewerId }),
+          )
         }
-        onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, commentId })}
+        onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, viewerId, commentId })}
       />
       <ReviewBlock
+        key={JSON.stringify(['reviews', lessonId, viewerId])}
         own={ownReview.data}
         ownError={ownReview.isError}
+        acknowledgement={reviewAcknowledgement}
+        writePending={pendingReviews.length > 0}
         onRetryOwn={() => void ownReview.refetch()}
-        reviews={
-          reviewsQuery.data
-            ? {
-                rating: reviewsQuery.data.pages[0]?.rating ?? null,
-                items: reviewsQuery.data.pages.flatMap((page) => page.items),
-                nextCursor: reviewsQuery.data.pages.at(-1)?.nextCursor ?? null,
-              }
-            : undefined
-        }
-        // Section error only without data: TanStack v5 also sets an error for a failed next page, and that
-        // must keep the reviews already shown (nextPageError carries the inline retry).
+        reviews={visibleLearningReviews(reviewsQuery.data, ownReview.data?.review?.id)}
         reviewsError={reviewsQuery.isError && reviewsQuery.data === undefined}
+        reviewsRefreshError={reviewsQuery.isRefetchError}
         hasMore={reviewsQuery.hasNextPage}
         loadingMore={reviewsQuery.isFetchingNextPage}
+        paginationPending={reviewsQuery.fetchStatus !== 'idle' || reviewsQuery.isRefetchError}
         nextPageError={reviewsQuery.isFetchNextPageError}
-        onMore={() => void reviewsQuery.fetchNextPage()}
+        onMore={loadMoreReviews}
         onRetry={() => void reviewsQuery.refetch()}
-        onRetryMore={() => void reviewsQuery.fetchNextPage()}
+        onRetryMore={loadMoreReviews}
         onSave={(stars, body) =>
-          putReview.mutateAsync({ courseId: course.id, stars, body }).then(() => undefined)
+          runReviewMutation(queryClient, viewerId, course.id, () =>
+            putReview.mutateAsync({ stars, body }),
+          )
         }
-        onDelete={() => deleteReview.mutateAsync(course.id)}
+        onDelete={() =>
+          runReviewMutation(queryClient, viewerId, course.id, () => deleteReview.mutateAsync())
+        }
       />
     </CourseLearningView>
   );

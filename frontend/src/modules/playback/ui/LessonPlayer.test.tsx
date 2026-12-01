@@ -70,7 +70,6 @@ function renderPlayer(
     <I18nProvider instance={createI18n('en')}>
       <LessonPlayer
         mount={mount}
-        courseTitle="Reliable Go"
         lesson={lesson(state)}
         actions={playerActions}
         createMedia={mediaFactory}
@@ -86,8 +85,12 @@ afterEach(() => {
 });
 
 describe('lesson player states', () => {
+  it('renders no player or video placeholder when no video exists', () => {
+    const { container } = renderPlayer(null);
+    expect(container.firstChild).toBeNull();
+  });
+
   it.each([
-    [null, 'This lesson has no video yet.'],
     ['processing', 'The video is being prepared.'],
     ['failed', 'The video could not be prepared.'],
   ] as const)('B02 B03 B04 renders %s as a state, not a broken video', (state, copy) => {
@@ -739,7 +742,6 @@ describe('A2 Up Next autoplay', () => {
       <I18nProvider instance={createI18n('en')}>
         <LessonPlayer
           mount={mount}
-          courseTitle="Reliable Go"
           lesson={lesson('ready')}
           actions={actions()}
           createMedia={createMedia}
@@ -796,6 +798,135 @@ describe('A2 Up Next autoplay', () => {
     // The ticker gone, the secondary action is now Replay; the lesson can still be rewatched.
     expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Play now' })).toBeTruthy();
+  });
+});
+
+describe('LD-4/14 playback seek channel', () => {
+  function setup() {
+    let callbacks: PlaybackMediaCallbacks | undefined;
+    let loads = 0;
+    let duration = NaN;
+    let seek: ((positionMs: number) => void) | null | undefined;
+    const createMedia: CreatePlaybackMedia = (video, registered) => {
+      callbacks = registered;
+      Object.defineProperty(video, 'duration', { configurable: true, get: () => duration });
+      Object.defineProperty(video, 'play', { configurable: true, value: () => Promise.resolve() });
+      return {
+        kind: 'hls',
+        load() {
+          loads += 1;
+          duration = NaN;
+        },
+        stopLoad() {},
+        selectLevel() {},
+        selectAudioTrack: () => false,
+        destroy() {},
+      };
+    };
+    const { container } = render(
+      <I18nProvider instance={createI18n('en')}>
+        <LessonPlayer
+          mount={mount}
+          lesson={{ ...lesson('ready'), position: 35 }}
+          actions={actions()}
+          createMedia={createMedia}
+          onPlaybackChannel={(channel) => {
+            seek = channel.seek;
+          }}
+        />
+      </I18nProvider>,
+    );
+    function video() {
+      const element = container.querySelector('video');
+      if (element === null) throw new Error('Missing video');
+      return element;
+    }
+    return {
+      video,
+      loads: () => loads,
+      seek: () => seek,
+      start: async (name = 'Play') => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        await act(async () => {});
+      },
+      ready: (knownDuration?: number) => {
+        if (knownDuration !== undefined) duration = knownDuration;
+        act(() => callbacks?.onReady());
+      },
+      durationChange: (next: number) => {
+        duration = next;
+        fireEvent.durationChange(video());
+      },
+      error: (status: number) => {
+        act(() => callbacks?.onError({ status, retryable: status === 503, url: undefined }));
+      },
+    };
+  }
+
+  it('accepts a seek before onReady and keeps it ahead of the saved resume position', async () => {
+    const player = setup();
+    player.durationChange(60);
+    expect(player.seek()).toBeNull();
+    await player.start();
+    player.durationChange(Infinity);
+    expect(player.seek()).toBeNull();
+    player.durationChange(60);
+    expect(player.seek()).toBeTypeOf('function');
+    await act(async () => player.seek()?.(10_000));
+    expect(player.video().currentTime).toBe(10);
+    player.ready();
+    expect(player.video().currentTime).toBe(10);
+  });
+
+  it('clamps the resume and an external seek to the real sub-second duration', async () => {
+    const player = setup();
+    await player.start();
+    player.ready(0.6);
+    expect(player.video().currentTime).toBe(0.6);
+    expect(player.seek()).toBeTypeOf('function');
+    await act(async () => player.seek()?.(5_000));
+    expect(player.video().currentTime).toBe(0.6);
+  });
+
+  it('closes from automatic recovery start until the replacement load reports duration', async () => {
+    rstest.useFakeTimers();
+    const player = setup();
+    await player.start();
+    player.ready(60);
+    const oldSeek = player.seek();
+    expect(oldSeek).toBeTypeOf('function');
+    player.error(503);
+    expect(player.seek()).toBeNull();
+    await act(async () => oldSeek?.(10_000));
+    expect(player.video().currentTime).toBe(35);
+    player.durationChange(90);
+    player.ready();
+    await act(async () => rstest.advanceTimersByTimeAsync(499));
+    expect(player.loads()).toBe(1);
+    expect(player.seek()).toBeNull();
+    await act(async () => rstest.advanceTimersByTimeAsync(1));
+    expect(player.loads()).toBe(2);
+    expect(player.seek()).toBeNull();
+    player.durationChange(45);
+    expect(player.seek()).toBeTypeOf('function');
+    player.ready();
+    expect(player.video().currentTime).toBe(35);
+  });
+
+  it('keeps the channel closed through terminal failure and explicit retry without metadata', async () => {
+    const player = setup();
+    await player.start();
+    player.ready(60);
+    expect(player.seek()).toBeTypeOf('function');
+    player.error(500);
+    expect(player.seek()).toBeNull();
+    await player.start('Start playback again');
+    expect(player.loads()).toBe(2);
+    expect(player.seek()).toBeNull();
+    player.ready();
+    expect(player.seek()).toBeNull();
+    player.durationChange(45);
+    expect(player.seek()).toBeTypeOf('function');
   });
 });
 
@@ -1040,7 +1171,6 @@ describe('MS4 caption track lifecycle', () => {
       <I18nProvider instance={createI18n('en')}>
         <LessonPlayer
           mount={mount}
-          courseTitle="Go"
           lesson={lesson('ready')}
           actions={playerActions}
           createMedia={createMedia}

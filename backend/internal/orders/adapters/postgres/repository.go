@@ -25,15 +25,15 @@ func (repository *Repository) CourseForPurchase(ctx context.Context, courseID st
 	var status string
 	var minor pgtype.Int8
 	var currency pgtype.Text
-	var title string
-	err := repository.pool.QueryRow(ctx, `SELECT status, title, price_minor, currency FROM courses WHERE id=$1::text::uuid`, courseID).Scan(&status, &title, &minor, &currency)
+	var title, slug string
+	err := repository.pool.QueryRow(ctx, `SELECT status, title, slug, price_minor, currency FROM courses WHERE id=$1::text::uuid`, courseID).Scan(&status, &title, &slug, &minor, &currency)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ports.CourseFacts{}, domain.ErrCourseNotPurchasable
 	}
 	if err != nil {
 		return ports.CourseFacts{}, persistenceError(err)
 	}
-	facts := ports.CourseFacts{Published: status == "published", Title: title}
+	facts := ports.CourseFacts{Published: status == "published", Title: title, Slug: slug}
 	if minor.Valid && currency.Valid {
 		money, moneyErr := domain.NewMoney(strconv.FormatInt(minor.Int64, 10), currency.String)
 		if moneyErr != nil {
@@ -85,7 +85,14 @@ func (repository *Repository) Create(ctx context.Context, order domain.Order) (d
 }
 
 func (repository *Repository) Get(ctx context.Context, userID, orderID string) (domain.Order, error) {
-	return scanOrder(repository.pool.QueryRow(ctx, `SELECT id::text,user_id::text,course_id::text,amount_minor,currency,status,idempotency_key,created_at,paid_at FROM orders WHERE id=$1::text::uuid AND user_id=$2::text::uuid`, orderID, userID))
+	var title, slug string
+	order, err := scanOrder(repository.pool.QueryRow(ctx, `SELECT o.id::text,o.user_id::text,o.course_id::text,o.amount_minor,o.currency,o.status,o.idempotency_key,o.created_at,o.paid_at,c.title,c.slug
+FROM orders AS o JOIN courses AS c ON c.id = o.course_id
+WHERE o.id=$1::text::uuid AND o.user_id=$2::text::uuid`, orderID, userID), &title, &slug)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	return order.WithCourseDetails(title, slug), nil
 }
 
 func (repository *Repository) MarkCheckoutOpened(ctx context.Context, userID, orderID string) (domain.Order, error) {
@@ -236,7 +243,7 @@ func (repository *Repository) AuthorOf(ctx context.Context, kind, id string) (st
 }
 
 func (repository *Repository) MyMemberships(ctx context.Context, userID string) ([]ports.MembershipCard, error) {
-	rows, err := repository.pool.Query(ctx, `SELECT g.course_id::text, c.slug, c.title, g.state, g.granted_at,
+	rows, err := repository.pool.Query(ctx, `SELECT g.course_id::text, c.slug, c.title, g.state, g.granted_at, totals.total,
   `+progressExpr+` AS progress_percent
 FROM course_grants AS g
 JOIN courses AS c ON c.id = g.course_id`+progressJoins+`
@@ -508,7 +515,7 @@ func scanRosterEntry(row rosterRow) (ports.RosterEntry, error) {
 func scanMembershipCard(row rosterRow) (ports.MembershipCard, error) {
 	var card ports.MembershipCard
 	var state string
-	if err := row.Scan(&card.CourseID, &card.Slug, &card.Title, &state, &card.EnrolledAt, &card.ProgressPercent); err != nil {
+	if err := row.Scan(&card.CourseID, &card.Slug, &card.Title, &state, &card.EnrolledAt, &card.LessonCount, &card.ProgressPercent); err != nil {
 		return ports.MembershipCard{}, persistenceError(err)
 	}
 	switch domain.GrantState(state) {
@@ -754,12 +761,13 @@ RETURNING id::text, (xmax = 0) AS inserted`, grantID, decision.GrantUserID, deci
 	return persistenceError(tx.Commit(ctx))
 }
 
-func scanOrder(row interface{ Scan(...any) error }) (domain.Order, error) {
+func scanOrder(row pgx.Row, extraColumns ...any) (domain.Order, error) {
 	var id, userID, courseID, currency, status, key string
 	var minor int64
 	var createdAt time.Time
 	var paidAt pgtype.Timestamptz
-	if err := row.Scan(&id, &userID, &courseID, &minor, &currency, &status, &key, &createdAt, &paidAt); errors.Is(err, pgx.ErrNoRows) {
+	columns := []any{&id, &userID, &courseID, &minor, &currency, &status, &key, &createdAt, &paidAt}
+	if err := row.Scan(append(columns, extraColumns...)...); errors.Is(err, pgx.ErrNoRows) {
 		return domain.Order{}, domain.ErrOrderNotFound
 	} else if err != nil {
 		return domain.Order{}, persistenceError(err)

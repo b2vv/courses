@@ -8,6 +8,7 @@ import (
 )
 
 type CourseFacts struct {
+	Slug      string
 	Published bool
 	Price     *domain.Money
 	Title     string
@@ -120,6 +121,7 @@ type LearnerPage struct {
 }
 
 type MembershipCard struct {
+	LessonCount     int
 	CourseID        string
 	Slug            string
 	Title           string

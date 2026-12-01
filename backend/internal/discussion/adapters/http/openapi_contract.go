@@ -39,7 +39,7 @@ func OpenAPIContribution() openapigen.ModuleContribution {
 					{Name: "courseId", In: "path", Type: "string", Required: true},
 					{Name: "cursor", In: "query", Type: "string", Required: false},
 				}, Responses: map[int]openapigen.Response{
-					200: {Body: publicReviewsDTO{}},
+					200: {Body: learningReviewsDTO{}},
 					400: {Body: httpserver.ErrorResponse{}, Component: "BadRequest"},
 					401: {Body: httpserver.ErrorResponse{}, Component: "Unauthenticated"},
 					403: {Body: httpserver.ErrorResponse{}, Component: "Forbidden"},
@@ -264,6 +264,8 @@ func OpenAPIContribution() openapigen.ModuleContribution {
 				}},
 		},
 		NameMap: map[reflect.Type]string{
+			reflect.TypeFor[learningReviewDTO]():             "LearningReview",
+			reflect.TypeFor[learningReviewsDTO]():            "LearningReviewPage",
 			reflect.TypeFor[publicReviewsDTO]():              "PublicReviewPage",
 			reflect.TypeFor[reviewDTO]():                     "Review",
 			reflect.TypeFor[reviewRatingDTO]():               "Rating",
@@ -291,6 +293,7 @@ func OpenAPIContribution() openapigen.ModuleContribution {
 			reflect.TypeFor[moderationKind]():     queueKinds,
 		},
 		NullableFields: map[openapigen.Field]bool{
+			{Type: reflect.TypeFor[learningReviewsDTO](), Name: "Items"}:        false,
 			{Type: reflect.TypeFor[publicReviewsDTO](), Name: "Items"}:          false,
 			{Type: reflect.TypeFor[threadDTO](), Name: "Replies"}:               false,
 			{Type: reflect.TypeFor[pageDTO](), Name: "Threads"}:                 false,

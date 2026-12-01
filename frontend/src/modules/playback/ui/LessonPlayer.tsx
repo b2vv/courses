@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -48,7 +49,6 @@ export type LessonPlayerActions = {
 
 type LessonPlayerProps = {
   readonly mount: symbol;
-  readonly courseTitle: string;
   readonly lesson: LearningLesson;
   readonly actions: LessonPlayerActions;
   readonly createMedia: CreatePlaybackMedia;
@@ -58,14 +58,7 @@ type LessonPlayerProps = {
   readonly captions?: string;
   readonly captionsLanguage?: string;
   readonly captionsNoneForTrack?: boolean;
-  /**
-   * The channel the transcript needs, handed out rather than read from the outside.
-   *
-   * `seek` is null until the duration is known, because before the first play `duration` is 0 and
-   * `seekTo` clamps every request into the first second — a jump that silently lands somewhere
-   * else is worse than one that is unavailable. Position travels through a ref-style callback so
-   * that a transcript re-rendering on every frame cannot re-render the player with it.
-   */
+  /** `seek` is available once the active media load has reported a positive finite duration. */
   readonly onPlaybackChannel?: (channel: {
     readonly positionMs: number;
     readonly seek: ((positionMs: number) => void) | null;
@@ -131,7 +124,6 @@ function audioTrackOptions(tracks: readonly PlaybackAudioTrack[]) {
 
 export function LessonPlayer({
   mount,
-  courseTitle,
   lesson,
   actions,
   createMedia,
@@ -154,6 +146,20 @@ export function LessonPlayer({
   }, []);
   const mediaRef = useRef<PlaybackMedia | undefined>(undefined);
   const generationRef = useRef(0);
+  // Null between loads (including recovery delays), zero while waiting for duration.
+  const loadDurationRef = useRef<number | null>(null);
+  const [duration, setDuration] = useState(0);
+  const closeSeekChannel = useCallback(() => {
+    loadDurationRef.current = null;
+    setDuration(0);
+  }, []);
+  const reportDuration = useCallback((video: HTMLVideoElement) => {
+    if (loadDurationRef.current === null || videoRef.current !== video) return;
+    const knownDuration = finiteTime(video.duration);
+    if (knownDuration === 0) return;
+    loadDurationRef.current = knownDuration;
+    setDuration(knownDuration);
+  }, []);
   const captionSelectionRef = useRef(onCaptionSelection);
   useEffect(() => {
     captionSelectionRef.current = onCaptionSelection;
@@ -162,6 +168,8 @@ export function LessonPlayer({
     const media = mediaRef.current;
     if (media === undefined) return;
     generationRef.current += 1;
+    loadDurationRef.current = 0;
+    setDuration(0);
     media.load(source);
   }, []);
   const sessionRef = useRef<PlaybackSession | undefined>(undefined);
@@ -204,7 +212,6 @@ export function LessonPlayer({
     selfPausedRef.current = true;
     video.pause();
   }, []);
-  const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(resumeFrom);
   const [restartAt, setRestartAt] = useState<number | null>(null);
   // Chrome state that mirrors the element, so the controls render the element's truth even when it
@@ -268,17 +275,19 @@ export function LessonPlayer({
 
   const terminalFailure = useCallback(
     (next: Exclude<PlayerFailure, null>, refresh: boolean) => {
+      closeSeekChannel();
       heartbeatStoppedRef.current = true;
       stop();
       setFailure(next);
       if (refresh) void actions.refresh();
     },
-    [actions, stop],
+    [actions, closeSeekChannel, stop],
   );
 
   const loadSession = useCallback(
     (resumeAt: number, mode: PlaybackReloadMode): Promise<void> => {
       if (mintRef.current !== undefined) return mintRef.current;
+      closeSeekChannel();
       reloadModeRef.current = mode;
       pendingTimeRef.current = finiteTime(resumeAt);
       setStarting(true);
@@ -320,7 +329,7 @@ export function LessonPlayer({
       mintRef.current = mint;
       return mint;
     },
-    [actions, loadMedia, terminalFailure],
+    [actions, closeSeekChannel, loadMedia, terminalFailure],
   );
 
   const queueHeartbeatRef = useRef<
@@ -339,6 +348,7 @@ export function LessonPlayer({
         sessionRef.current?.mediaPath,
       );
       if (directive.kind === 'ignore') return;
+      closeSeekChannel();
       if (directive.kind === 'await-verdict') {
         // A refused segment says only "not now" - the edge gives the same 403 to an expired
         // session, an evicted one and a revoked course (A7). Stop loading and let the heartbeat
@@ -380,7 +390,7 @@ export function LessonPlayer({
       }
       terminalFailure('unavailable', directive.refresh);
     },
-    [actions, loadMedia, loadSession, terminalFailure],
+    [actions, closeSeekChannel, loadMedia, loadSession, terminalFailure],
   );
 
   useEffect(() => {
@@ -390,8 +400,9 @@ export function LessonPlayer({
       video,
       {
         onReady() {
-          const knownDuration = finiteTime(video.duration);
-          setDuration(knownDuration);
+          if (loadDurationRef.current === null || videoRef.current !== video) return;
+          reportDuration(video);
+          const knownDuration = loadDurationRef.current;
           const resumeAt =
             knownDuration > 0
               ? Math.min(pendingTimeRef.current, knownDuration)
@@ -416,6 +427,7 @@ export function LessonPlayer({
     mediaRef.current = media;
     setMediaKind(media.kind);
     return () => {
+      closeSeekChannel();
       if (heartbeatTimerRef.current !== undefined) clearTimeout(heartbeatTimerRef.current);
       if (mediaRetryTimerRef.current !== undefined) clearTimeout(mediaRetryTimerRef.current);
       if (mintRetryTimerRef.current !== undefined) clearTimeout(mintRetryTimerRef.current);
@@ -427,7 +439,15 @@ export function LessonPlayer({
       setAudioTracks([]);
       setSelectedAudio(null);
     };
-  }, [createMedia, handleMediaError, lesson.videoState, videoElement, mount]);
+  }, [
+    closeSeekChannel,
+    createMedia,
+    handleMediaError,
+    lesson.videoState,
+    videoElement,
+    mount,
+    reportDuration,
+  ]);
 
   const heartbeatNow = useCallback(
     async (reason: PlaybackHeartbeatReason): Promise<'continue' | 'stop'> => {
@@ -542,20 +562,19 @@ export function LessonPlayer({
     void loadSession(restartAt, 'initial');
   }, [loadSession, restartAt, videoElement]);
 
-  // Published after every render so the transcript sees the current position and learns the
-  // moment seeking becomes possible. This sits ABOVE the early returns below: a lesson with no
-  // video still renders, and hooks may not be skipped for it.
-  // One definition, above the early returns, so the control and the transcript seek identically
-  // and hooks are never skipped for a lesson that renders an empty state instead of a player.
   const seekTo = useCallback(
     (next: number) => {
-      const bounded = Math.max(0, Math.min(Math.max(1, duration), next));
-      if (videoRef.current !== null) videoRef.current.currentTime = bounded;
+      const video = videoRef.current;
+      const knownDuration = loadDurationRef.current;
+      if (video === null || knownDuration === null || knownDuration === 0) return;
+      const bounded = Math.min(knownDuration, finiteTime(next));
+      pendingTimeRef.current = bounded;
+      video.currentTime = bounded;
       positionRef.current = bounded;
       setPosition(bounded);
       void queueHeartbeat('seek');
     },
-    [duration, queueHeartbeat],
+    [queueHeartbeat],
   );
   const seekMs = useCallback((positionMs: number) => seekTo(positionMs / 1000), [seekTo]);
 
@@ -863,14 +882,14 @@ export function LessonPlayer({
     return () => URL.revokeObjectURL(captionsUrl);
   }, [captionsUrl]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onPlaybackChannel?.({
       positionMs: position * 1000,
-      seek: duration > 0 ? seekMs : null,
+      seek: failure === null && lesson.videoState === 'ready' && duration > 0 ? seekMs : null,
     });
-  });
+  }, [duration, failure, lesson.videoState, onPlaybackChannel, position, seekMs]);
 
-  if (lesson.videoState === null) return <EmptyState title={t('learn.video.noVideo')} />;
+  if (lesson.videoState === null) return null;
   if (lesson.videoState === 'processing') return <EmptyState title={t('learn.video.processing')} />;
   if (lesson.videoState === 'failed') return <ErrorState title={t('learn.video.failed')} />;
 
@@ -885,6 +904,7 @@ export function LessonPlayer({
       <ErrorState
         title={title}
         onRetry={() => {
+          closeSeekChannel();
           mintRetriesRef.current = 0;
           mediaRetriesRef.current = 0;
           setFailure(null);
@@ -925,10 +945,7 @@ export function LessonPlayer({
           : captionSelection.state
       }
     >
-      <header className="lesson-player-head">
-        <p className="lesson-player-course">{courseTitle}</p>
-        <h1 id="lesson-player-title">{lesson.title}</h1>
-      </header>
+      <h2 id="lesson-player-title">{t('learn.video.heading')}</h2>
       {/* The whole player is one surface: the frame and its controls read as a single media object
           rather than a video followed by a form. The stage is focusable only programmatically
           (tabIndex -1) — a click on the video focuses it — so Space/arrows/F/M drive playback
@@ -963,7 +980,7 @@ export function LessonPlayer({
               setVolume(event.currentTarget.volume);
             }}
             onRateChange={(event) => setRate(event.currentTarget.playbackRate)}
-            onDurationChange={(event) => setDuration(finiteTime(event.currentTarget.duration))}
+            onDurationChange={(event) => reportDuration(event.currentTarget)}
             onProgress={refreshBuffered}
             onWaiting={() => setWaiting(true)}
             onCanPlay={() => setWaiting(false)}

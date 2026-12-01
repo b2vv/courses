@@ -2,6 +2,7 @@ import type {
   CatalogQuery,
   CourseDetail,
   CoursePage,
+  LearningReviewPage,
   OwnReview,
   PublicReviewPage,
   Review,
@@ -25,5 +26,5 @@ export interface CourseRepository {
     courseId: string,
     cursor?: string,
     signal?: AbortSignal,
-  ): Promise<Result<PublicReviewPage>>;
+  ): Promise<Result<LearningReviewPage>>;
 }

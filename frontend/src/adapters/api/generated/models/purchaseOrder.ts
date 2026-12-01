@@ -11,6 +11,8 @@ import type { PurchaseOrderStatus } from './purchaseOrderStatus.ts';
 export interface PurchaseOrder {
   amount: Price;
   courseId: string;
+  courseSlug: string;
+  courseTitle: string;
   createdAt: string;
   id: string;
   /** @nullable */

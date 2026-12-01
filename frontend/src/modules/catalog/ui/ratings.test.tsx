@@ -80,6 +80,7 @@ describe('course page reviews', () => {
         course={course}
         reviews={page(20, 'next')}
         hasMore
+        reviewsError
         isNextPageError
         onRetryMore={retry}
       />,
@@ -87,8 +88,7 @@ describe('course page reviews', () => {
     // Scope to the reviews list: the course program on the same page is also a list.
     const list = screen.getByRole('list', { name: 'Відгуки про курс' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(20);
-    const [inlineRetry] = screen.getAllByRole('button', { name: 'Спробувати ще раз' });
-    if (inlineRetry === undefined) throw new Error('inline retry button missing');
+    const inlineRetry = screen.getByRole('button', { name: 'Спробувати ще раз' });
     await userEvent.click(inlineRetry);
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -98,6 +98,7 @@ describe('course page reviews', () => {
   });
   it('announces added and completed pages and focuses the first final addition', async () => {
     const { rerender } = render(<CourseView course={course} reviews={page(1, 'next')} hasMore />);
+    await userEvent.click(screen.getByRole('button', { name: 'Показати ще' }));
     rerender(<CourseView course={course} reviews={page(2)} />);
     expect(await screen.findByText('Усі відгуки показано')).toBeTruthy();
     expect(document.activeElement).not.toBe(document.body);
@@ -139,7 +140,7 @@ describe('course page reviews', () => {
     const list = screen.getByRole('list', { name: 'Відгуки про курс' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(20);
     expect(within(list).getAllByText('4 з 5')).toHaveLength(20);
-    expect(within(list).getAllByText('пройдено 33% на момент відгуку')).toHaveLength(20);
+    expect(within(list).getAllByText('пройдено 33 %')).toHaveLength(20);
     expect(within(list).getByText(/^змінено /)).toBeTruthy();
     expect(document.querySelector('output[aria-live="polite"]')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Показати ще' }));
@@ -160,6 +161,10 @@ describe('course page reviews', () => {
     expect(screen.queryByRole('button', { name: 'Поскаржитись' })).toBeNull();
     rerender(<CourseView course={course} reviews={page(2)} signedIn ownReviewId={review(1).id} />);
     expect(screen.getAllByRole('button', { name: 'Поскаржитись' })).toHaveLength(1);
+    expect(screen.getByText('Ваш відгук').closest('li')).toBe(
+      screen.getByText('Автор 1').closest('li'),
+    );
+    expect(screen.getAllByText('★★★★☆')).toHaveLength(2);
   });
 
   it('confirms a report and disables the button', async () => {

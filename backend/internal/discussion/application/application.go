@@ -96,6 +96,7 @@ type Rating struct {
 	Count   int
 }
 type Review struct {
+	IsOwn             bool
 	ID                string
 	AuthorDisplayName *string
 	Stars             int
@@ -401,7 +402,7 @@ func (service *Service) PublicReviews(ctx context.Context, slug, cursor string) 
 	if err != nil {
 		return PublicReviewPage{}, err
 	}
-	return service.listReviews(ctx, courseID, cursor)
+	return service.listReviews(ctx, courseID, cursor, "")
 }
 
 func (service *Service) LearningReviews(ctx context.Context, actor Actor, courseID, cursor string) (PublicReviewPage, error) {
@@ -415,10 +416,10 @@ func (service *Service) LearningReviews(ctx context.Context, actor Actor, course
 	if !course.CanConsumeBy(actor) {
 		return PublicReviewPage{}, domain.ErrForbidden
 	}
-	return service.listReviews(ctx, courseID, cursor)
+	return service.listReviews(ctx, courseID, cursor, actor.UserID)
 }
 
-func (service *Service) listReviews(ctx context.Context, courseID, cursor string) (PublicReviewPage, error) {
+func (service *Service) listReviews(ctx context.Context, courseID, cursor, viewerID string) (PublicReviewPage, error) {
 	count, sum, err := service.repository.ReviewSummary(ctx, courseID)
 	if err != nil {
 		return PublicReviewPage{}, err
@@ -433,6 +434,7 @@ func (service *Service) listReviews(ctx context.Context, courseID, cursor string
 	}
 	for i, item := range page.Items {
 		result.Items[i] = service.presentReview(item)
+		result.Items[i].IsOwn = viewerID != "" && item.AuthorID == viewerID
 	}
 	return result, nil
 }

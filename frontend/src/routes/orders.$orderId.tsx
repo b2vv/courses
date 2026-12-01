@@ -4,10 +4,10 @@ import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router';
 import { learningCourseQueryKey } from '../app/composition/learn-queries';
 import { PurchaseQueryError } from '../app/composition/purchase-queries';
 import { requireIdentity, useRedirectWhenSessionEnds } from '../app/composition/require-identity';
-import { parseOrderId, parseOrderSearch } from '../app/router/learn-route';
+import { parseCourseRoute, parseOrderId, parseOrderSearch } from '../app/router/learn-route';
 import type { PurchaseErrorCode } from '../modules/purchase';
 import { ProtectedRouteFailure, ProtectedRoutePending } from '../modules/identity';
-import { OrderStatusView, submitCheckoutForm } from '../modules/purchase';
+import { OrderNotFound, OrderStatusView, submitCheckoutForm } from '../modules/purchase';
 import { pageTitleHead } from '../app/composition/page-title';
 
 export const Route = createFileRoute('/orders/$orderId')({
@@ -15,10 +15,11 @@ export const Route = createFileRoute('/orders/$orderId')({
   validateSearch: parseOrderSearch,
   beforeLoad: async ({ context, location, params }) => {
     await requireIdentity(context, location);
-    if (parseOrderId(params.orderId) === null) throw notFound();
+    if (parseOrderId(params.orderId) === null) throw notFound({ routeId: '/orders/$orderId' });
   },
   head: ({ match }) => pageTitleHead(match.context.i18n, 'order'),
   component: OrderRoute,
+  notFoundComponent: OrderNotFound,
   pendingComponent: ProtectedRoutePending,
   errorComponent: ProtectedRouteFailure,
 });
@@ -32,13 +33,14 @@ function OrderRoute() {
   const { learn, identityDependencies } = Route.useRouteContext();
   useRedirectWhenSessionEnds(identityDependencies);
   const { orderId } = Route.useParams();
-  const { course: slug } = Route.useSearch();
+  const { course: fallbackSlug } = Route.useSearch();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const order = useQuery(learn.purchase.status(orderId));
   const retry = useMutation(learn.purchase.start(queryClient));
   const checkout = useMutation(learn.purchase.checkout());
   const paid = order.data?.status === 'paid';
+  const slug = parseCourseRoute(order.data?.courseSlug) ?? fallbackSlug;
 
   // A paid order changes the course outline: its lessons must unlock without a reload.
   useEffect(() => {
@@ -46,7 +48,6 @@ function OrderRoute() {
     void queryClient.invalidateQueries({ queryKey: learningCourseQueryKey(slug), exact: true });
   }, [paid, queryClient, slug]);
 
-  const courseHref = slug === undefined ? '/courses' : `/learn/${slug}`;
   const loadError = errorCode(order.error);
   const retryError = errorCode(retry.error);
   const checkoutError = errorCode(checkout.error);
@@ -54,7 +55,7 @@ function OrderRoute() {
     <OrderStatusView
       order={order.data}
       {...(loadError === undefined ? {} : { error: loadError })}
-      courseHref={courseHref}
+      courseSlug={slug}
       isRetrying={retry.isPending}
       {...(retryError === undefined ? {} : { retryError })}
       onRetry={() => {

@@ -7,6 +7,7 @@ import type { AdminCourseTree } from '../src/adapters/api/generated/models';
 import { authStatePath } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
+import { expectLessonSectionGaps, reviewSectionGaps } from './learn-layout';
 
 // Scoped by a per-run token so the catalog window this test reads cannot contain another run's
 // publications: offset pagination is documented as unstable during publishing, so asserting a
@@ -61,15 +62,7 @@ async function origin(baseURL: string) {
   return { Origin: new URL(baseURL).origin };
 }
 
-/**
- * Everything this journey needs is created through the product's own API — course, module, lesson
- * and transcript. Writing rows behind the API's back would prove reading of data the product
- * cannot produce.
- *
- * Deliberately no video: the transcript surface does not depend on one, and a lesson without a
- * video keeps this spec out of the media chain, where a single fixture costs a five-minute
- * transcode. The player renders its empty state beside a fully working transcript.
- */
+// Seed a transcript through the authoring API on a lesson that has no video.
 async function seed(request: APIRequestContext, baseURL: string) {
   const headers = await origin(baseURL);
   const created = await request.post('/api/v1/admin/courses', {
@@ -176,7 +169,7 @@ test.afterAll(async () => {
 test.describe('with a stored admin session', () => {
   test.use({ storageState: authStatePath('admin') });
 
-  test('an author writes a transcript and a student reads it on the lesson', async ({
+  test('a stored transcript stays hidden on a lesson without ready video', async ({
     page,
     browser,
     baseURL,
@@ -191,45 +184,17 @@ test.describe('with a stored admin session', () => {
       const studentPage = await context.newPage();
       await studentPage.goto(`/learn/${draft.slug}/${lessonID}`);
 
-      const transcript = studentPage.getByRole('region', { name: 'Транскрипт' });
-      await expect(transcript.getByRole('listitem').first()).toContainText('Перша репліка');
-      // Timestamps are rendered for every line, whether or not seeking is possible.
-      await expect(transcript.getByText('01:05')).toBeVisible();
-
-      // Search runs over the whole lesson because the read is never paginated.
-      await transcript.getByRole('searchbox').fill('горутини');
-      await expect(transcript.getByRole('listitem')).toHaveCount(1);
-      await expect(transcript.getByRole('listitem').first()).toContainText('Друга репліка');
-
-      await transcript.getByRole('searchbox').fill('слова-якого-немає');
-      await expect(transcript.getByText('Нічого не знайдено.')).toBeVisible();
-      await transcript.getByRole('searchbox').fill('');
-
-      // A25-A27 measured on the real surface rather than on a component in isolation: the panel
-      // shares a page with the player, and contrast and focus are properties of that page.
-      expect(await transcriptAxe(studentPage)).toEqual({ violations: [], incomplete: [] });
-
-      // Without a video there is no seek, so a line is TEXT rather than a disabled button: a
-      // disabled control drops out of keyboard traversal and would make the text itself
-      // unreachable for exactly the readers a transcript exists for. Asserting the absence of a
-      // dead control is the honest measurement here; the keyboard journey over real lines belongs
-      // where a video makes seeking possible.
-      await expect(transcript.getByRole('button', { name: /Перейти до/ })).toHaveCount(0);
-      await expect(transcript.getByText('Перша репліка')).toBeVisible();
-
-      // Dark theme and 200% text zoom must not cut the lines off or overlap them.
-      await studentPage.emulateMedia({ colorScheme: 'dark' });
-      await studentPage.setViewportSize({ width: 640, height: 720 });
-      await studentPage.addStyleTag({ content: 'html { font-size: 200%; }' });
-      await expect(transcript.getByRole('listitem').first()).toBeVisible();
-      expect(await transcriptAxe(studentPage)).toEqual({ violations: [], incomplete: [] });
-
-      // The WebVTT anchor is NOT here, and that is a finding rather than an omission: this
-      // journey deliberately has no video so it stays out of the media chain, and a caption track
-      // lives on the <video> element, which the player does not render for a lesson without one.
-      // Measuring cues therefore requires a real transcode, so the anchor belongs to a lesson that
-      // already pays for one. Asserting it here would mean asserting against an element that does
-      // not exist — the serialiser would stay unjudged by anything but our own parser.
+      await expect(
+        studentPage.getByRole('heading', { level: 1, name: `Урок ${runNamespace}` }),
+      ).toBeVisible();
+      await expect(studentPage).toHaveTitle(`Урок ${runNamespace} · ${draft.title} — CourseForge`);
+      for (const width of [1440, 640, 390]) {
+        await studentPage.setViewportSize({ width, height: 900 });
+        await expect(studentPage.getByRole('region', { name: 'Транскрипт' })).toHaveCount(0);
+        await expect(
+          studentPage.getByText(/Перша репліка|немає транскрипту|немає субтитрів/i),
+        ).toHaveCount(0);
+      }
     } finally {
       await context.close();
     }
@@ -420,6 +385,34 @@ test.describe('with a real two-second video', () => {
       await studentPage.goto(`/learn/${slug}/${videoLessonID}`);
       const transcript = studentPage.getByRole('region', { name: 'Транскрипт' });
       await expect(transcript.getByText('Перша секунда')).toBeVisible();
+      await expect(transcript.getByText('00:01')).toBeVisible();
+      await expect(transcript.getByRole('button', { name: /Перейти до/ })).toHaveCount(0);
+
+      const search = transcript.getByRole('searchbox');
+      await search.fill('Друга');
+      await expect(transcript.getByRole('listitem')).toHaveCount(1);
+      await expect(transcript.getByRole('listitem').first()).toContainText('Друга секунда');
+      await search.fill('слова-якого-немає');
+      await expect(transcript.getByText('Нічого не знайдено.')).toBeVisible();
+      await search.fill('');
+
+      await studentPage.setViewportSize({ width: 1440, height: 900 });
+      await expectLessonSectionGaps(studentPage, [
+        ['.lesson-player', '#transcript-heading'],
+        ...reviewSectionGaps,
+      ]);
+      expect(await transcriptAxe(studentPage)).toEqual({ violations: [], incomplete: [] });
+
+      await studentPage.emulateMedia({ colorScheme: 'dark' });
+      await studentPage.setViewportSize({ width: 640, height: 720 });
+      const zoom = await studentPage.addStyleTag({ content: 'html { font-size: 200%; }' });
+      await expect(transcript.getByRole('listitem').first()).toBeVisible();
+      expect(await transcriptAxe(studentPage)).toEqual({ violations: [], incomplete: [] });
+      await zoom.evaluate((style) => {
+        style.parentNode?.removeChild(style);
+      });
+      await studentPage.emulateMedia({ colorScheme: 'light' });
+      await studentPage.setViewportSize({ width: 1440, height: 900 });
 
       // THE EXTERNAL ANCHOR. A round trip through our own parser proves only that we agree with
       // ourselves; here the browser parses the file, so the judge is not our code. This is the one

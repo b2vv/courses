@@ -7,7 +7,8 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { StrictMode } from 'react';
+import { Profiler, StrictMode } from 'react';
+import { UNSAFE_PortalProvider } from 'react-aria';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -18,7 +19,7 @@ import { createAuthoring } from '../modules/admin';
 import { createAudioTracks, createLessonVideos } from '../modules/media';
 import type { AudioTrack, LessonVideo, AudioTrackRepository } from '../modules/media';
 import { createUserAdministration } from '../modules/admin';
-import { createCatalog } from '../modules/catalog';
+import { createApiCourseRepository, createCatalog } from '../modules/catalog';
 import { createSession } from '../modules/identity';
 import { createAdminQueries } from '../app/composition/admin-queries';
 import { createAdminUserQueries } from '../app/composition/admin-user-queries';
@@ -28,6 +29,7 @@ import { createCatalogQueries } from '../app/composition/catalog-queries';
 import { createSessionQueries, sessionQueryKey } from '../app/composition/identity-queries';
 import {
   createLearnQueries,
+  learningReviewsQueryKey,
   learningCourseQueryKey,
   refreshAfterHeartbeat,
 } from '../app/composition/learn-queries';
@@ -41,12 +43,17 @@ import {
   createTeachDocumentQueries,
   createDocumentQueries,
   type DocumentRepository,
+  type LessonDocument,
 } from '../modules/document';
 import {
   lessonTranscriptQueryKey,
   createTranscriptQueries,
 } from '../app/composition/transcript-queries';
-import { createDiscussionQueries } from '../app/composition/discussion-queries';
+import { createAcknowledgedDeletions } from '../app/composition/acknowledged-deletions';
+import {
+  createDiscussionQueries,
+  lessonDiscussionQueryKey,
+} from '../app/composition/discussion-queries';
 import { createTeachQueries } from '../app/composition/teach-queries';
 import { createPurchaseQueries } from '../app/composition/purchase-queries';
 import {
@@ -60,7 +67,11 @@ import { createAdminStatsQueries } from '../app/composition/admin-stats-queries'
 import type { PurchaseRepository } from '../modules/purchase';
 import type { TeachRepository } from '../modules/teach';
 import type { TranscriptRepository } from '../modules/transcript';
-import type { DiscussionRepository } from '../modules/discussion';
+import {
+  createApiDiscussionRepository,
+  type DiscussionPage,
+  type DiscussionRepository,
+} from '../modules/discussion';
 import type { CreatePlaybackMedia } from '../modules/playback';
 import type { LessonTranscript } from '../modules/transcript';
 import type { LearningCourse } from '../modules/playback';
@@ -166,6 +177,9 @@ type CourseAccessOverrides = {
   readonly course?: CourseDetail;
   /** Replaces the course read entirely: failures, slow answers (C3b). */
   readonly getPublished?: CourseRepository['getPublished'];
+  readonly reviews?: Partial<
+    Pick<CourseRepository, 'ownReview' | 'listLearningReviews' | 'putReview' | 'deleteReview'>
+  >;
   readonly membership?: EnrollmentRepository['membership'];
   readonly enroll?: EnrollmentRepository['enroll'];
   readonly readDetail?: (id: CourseId, signal: AbortSignal) => Promise<CourseTree>;
@@ -185,6 +199,7 @@ function createTestRouter(
   createMediaOverride?: CreatePlaybackMedia,
   purchaseRepository: PurchaseRepository = purchaseStub,
   courseAccess: CourseAccessOverrides = {},
+  documentRepository: DocumentRepository = documentStub,
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const i18n = createI18n(locale);
@@ -218,6 +233,7 @@ function createTestRouter(
       ok: true,
       value: { eligibility: 'review_not_started', review: null },
     }),
+    ...courseAccess.reviews,
   };
   const adminRepository: AdminCourseRepository = {
     list: async (query) => {
@@ -329,12 +345,13 @@ function createTestRouter(
       },
       // Route guards never open the editor, so the in-memory store is the whole truth here.
       transcriptHistory: createMemoryTranscriptHistory(),
+      acknowledgedDeletions: createAcknowledgedDeletions(queryClient),
       identityDependencies,
       catalog: createCatalogQueries(createCatalog(catalogRepository)),
       learn: {
         ...createLearnQueries(playbackRepository, catalogRepository),
         ...createTranscriptQueries(transcriptRepository),
-        ...createDocumentQueries(documentStub),
+        ...createDocumentQueries(documentRepository),
         discussion: createDiscussionQueries(discussionRepository),
         purchase: createPurchaseQueries(purchaseRepository),
         primeAv1Probe: () => undefined,
@@ -418,11 +435,33 @@ function adminTree(owner: AuthenticatedUser): CourseTree {
   };
 }
 
-function renderRouter(router: ReturnType<typeof createTestRouter>) {
-  return render(
+function renderRouter(
+  router: ReturnType<typeof createTestRouter>,
+  onCommit?: () => void,
+  portalHost?: HTMLElement,
+) {
+  const app = (
     <QueryClientProvider client={router.options.context.queryClient}>
       <RouterProvider router={router} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
+  );
+  return render(
+    onCommit === undefined ? (
+      app
+    ) : (
+      <Profiler id="route" onRender={onCommit}>
+        {app}
+      </Profiler>
+    ),
+    portalHost === undefined
+      ? undefined
+      : {
+          wrapper: ({ children }) => (
+            <UNSAFE_PortalProvider getContainer={() => portalHost}>
+              {children}
+            </UNSAFE_PortalProvider>
+          ),
+        },
   );
 }
 
@@ -459,6 +498,13 @@ test.each(['student', 'instructor', 'admin'] satisfies Role[])(
     renderRouter(router);
 
     expect(router.state.location.href).toBe('/learn');
+    expect(router.state.matches.find((match) => match.routeId === '/learn')?.meta).toEqual([
+      { title: 'Моє навчання — CourseForge' },
+    ]);
+    // The tab takes the deepest match's title, and `/learn` also matches the empty splat (LD-3).
+    expect(router.state.matches.filter((match) => match.meta !== undefined).at(-1)?.meta).toEqual([
+      { title: 'Моє навчання — CourseForge' },
+    ]);
     // The harness wires myMemberships → empty, so the list renders its empty state.
     expect(screen.getByText('Ви ще не записалися на жоден курс.')).toBeTruthy();
     expect(screen.queryByText('Сторінку не знайдено')).toBeNull();
@@ -1232,6 +1278,59 @@ function paidCourse(): LearningCourse {
   };
 }
 
+test.each(['no modules', 'empty module', 'lessons without a continue target'] as const)(
+  'renders the course entry for %s without loading membership',
+  async (outline) => {
+    const student = user('student');
+    const course = paidCourse();
+    const modules =
+      outline === 'no modules'
+        ? []
+        : outline === 'empty module'
+          ? course.modules.map((module) => ({ ...module, lessons: [] }))
+          : course.modules;
+    let membershipReads = 0;
+    const membership: EnrollmentRepository['membership'] = async () => {
+      membershipReads += 1;
+      return { ok: true, value: { member: false, state: null } };
+    };
+    answerWith(student);
+    const router = createTestRouter(
+      `/learn/${course.slug}`,
+      student,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      { getCourse: async () => ({ ok: true, value: { ...course, modules } }) },
+      transcriptStub,
+      discussionStub,
+      undefined,
+      purchaseStub,
+      { membership },
+    );
+
+    await router.load();
+    renderRouter(router);
+
+    expect(router.state.location.pathname).toBe(`/learn/${course.slug}`);
+    if (outline === 'lessons without a continue target') {
+      expect(screen.getByRole('heading', { name: 'Ваше навчання' })).toBeTruthy();
+      expect(screen.queryByText('Уроки цього курсу ще готуються')).toBeNull();
+    } else {
+      expect(screen.getByRole('heading', { level: 1, name: course.title })).toBeTruthy();
+      expect(screen.getByText('Уроки цього курсу ще готуються')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Перейти до каталогу' }).getAttribute('href')).toBe(
+        '/courses',
+      );
+    }
+    expect(membershipReads).toBe(0);
+    const { enrollment, queryClient } = router.options.context;
+    expect(queryClient.getQueryState(enrollment.myMemberships().queryKey)).toBeUndefined();
+  },
+);
+
 const pendingOrder: PurchaseOrder = {
   id: '60000000-0000-4000-8000-000000000009',
   courseId: '10000000-0000-4000-8000-000000000009',
@@ -1312,7 +1411,9 @@ test('Pay11 a locked lesson offers the purchase and requests no lesson content',
   await waitFor(() => expect(router.state.location.pathname).toBe(`/orders/${pendingOrder.id}`));
   expect(router.state.location.search).toEqual({ course: course.slug });
   expect(
-    await screen.findByText('Чекаємо підтвердження оплати. Сторінка оновиться сама.'),
+    await screen.findByText(
+      'Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.',
+    ),
   ).toBeTruthy();
   expect(keys).toHaveLength(1);
   expect(contentRequests).toEqual([]);
@@ -1398,41 +1499,55 @@ test('a paid order survives the checkout-409 then already-owned retry race', asy
   expect(keys).toHaveLength(1);
 });
 
-test('Pay13 a paid order re-reads the course outline so its lessons unlock', async () => {
-  const student = user('student');
-  const paid: PurchaseOrder = { ...pendingOrder, status: 'paid', paidAt: '2026-10-01T10:01:00Z' };
-  answerWith(student);
-  const router = createTestRouter(
-    `/orders/${paid.id}?course=paid-go`,
-    student,
-    'uk',
-    [],
-    {},
-    [],
-    {},
-    {
-      getCourse: async () => ({ ok: true, value: paidCourse() }),
-    },
-    transcriptStub,
-    discussionStub,
-    undefined,
-    recordingPurchase([], [], () => paid),
-  );
-  await router.load();
-  // The outline was cached before the purchase, as it is after visiting a locked lesson.
-  const { queryClient, learn } = router.options.context;
-  await queryClient.prefetchQuery(learn.course('paid-go'));
-  renderRouter(router);
+test.each([
+  { search: '', metadata: { courseTitle: 'Paid Go', courseSlug: 'paid-go' } },
+  { search: '?course=legacy-slug', metadata: { courseTitle: 'Paid Go', courseSlug: 'paid-go' } },
+  { search: '?course=paid-go', metadata: {} },
+])(
+  'Pay13 a paid order re-reads the course outline with search "$search"',
+  async ({ search, metadata }) => {
+    const student = user('student');
+    const paid: PurchaseOrder = {
+      ...pendingOrder,
+      ...metadata,
+      status: 'paid',
+      paidAt: '2026-10-01T10:01:00Z',
+    };
+    answerWith(student);
+    const router = createTestRouter(
+      `/orders/${paid.id}${search}`,
+      student,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      {
+        getCourse: async () => ({ ok: true, value: paidCourse() }),
+      },
+      transcriptStub,
+      discussionStub,
+      undefined,
+      recordingPurchase([], [], () => paid),
+    );
+    await router.load();
+    // The outline was cached before the purchase, as it is after visiting a locked lesson.
+    const { queryClient, learn } = router.options.context;
+    await queryClient.prefetchQuery(learn.course('paid-go'));
+    renderRouter(router);
 
-  expect(await screen.findByText('Оплату зараховано — курс відкрито.')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Перейти до курсу' }).getAttribute('href')).toBe(
-    '/learn/paid-go',
-  );
-  // Not mounted here, so it is marked stale and re-read when the course opens again.
-  await waitFor(() =>
-    expect(queryClient.getQueryState(learningCourseQueryKey('paid-go'))?.isInvalidated).toBe(true),
-  );
-});
+    expect(await screen.findByText('Оплату зараховано — курс відкрито.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Перейти до курсу' }).getAttribute('href')).toBe(
+      '/learn/paid-go',
+    );
+    // Not mounted here, so it is marked stale and re-read when the course opens again.
+    await waitFor(() =>
+      expect(queryClient.getQueryState(learningCourseQueryKey('paid-go'))?.isInvalidated).toBe(
+        true,
+      ),
+    );
+  },
+);
 
 test('an unsafe course slug on the order page is dropped from the way back', async () => {
   const student = user('student');
@@ -1453,11 +1568,43 @@ test('an unsafe course slug on the order page is dropped from the way back', asy
   );
   await router.load();
   renderRouter(router);
-  expect(await screen.findByRole('link', { name: 'Повернутися до курсу' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Повернутися до курсу' }).getAttribute('href')).toBe(
-    '/courses',
-  );
+  const catalog = await screen.findByRole('link', { name: 'До каталогу' });
+  expect(catalog.getAttribute('href')).toBe('/courses');
+  expect(screen.queryByRole('link', { name: 'Повернутися до курсу' })).toBeNull();
 });
+
+test.each([pendingOrder.id, 'invalid-id'])(
+  'shows the missing-order heading at %s',
+  async (orderId) => {
+    const student = user('student');
+    answerWith(student);
+    const purchase: PurchaseRepository = {
+      ...purchaseStub,
+      status: async () => ({ ok: false, error: { code: 'order_not_found' } }),
+    };
+    const router = createTestRouter(
+      `/orders/${orderId}?course=paid-go`,
+      student,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      {},
+      transcriptStub,
+      discussionStub,
+      undefined,
+      purchase,
+    );
+    await router.load();
+    renderRouter(router);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Замовлення не знайдено' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'До каталогу' }).getAttribute('href')).toBe('/courses');
+  },
+);
 
 // Mount the actual guarded editor with real query adapters and controlled ports.
 async function multilingualEditor(ready = true) {
@@ -2001,6 +2148,14 @@ async function captionRouteFixture({
   ],
   remembered = null,
   read,
+  readDocument,
+  readDiscussion,
+  discussionWrites,
+  reviewRepository,
+  onCommit,
+  portalHost,
+  paid = false,
+  locale = 'en',
 }: {
   videoState?: LearningCourse['modules'][number]['lessons'][number]['videoState'];
   locked?: boolean;
@@ -2008,6 +2163,16 @@ async function captionRouteFixture({
   tracks?: readonly { language: string; isDefault: boolean }[];
   remembered?: string | null;
   read?: TranscriptRepository['getLessonTranscript'];
+  readDocument?: DocumentRepository['getLearnLessonDocument'];
+  readDiscussion?: DiscussionRepository['list'];
+  discussionWrites?: Partial<
+    Pick<DiscussionRepository, 'publish' | 'update' | 'remove' | 'report'>
+  >;
+  reviewRepository?: NonNullable<CourseAccessOverrides['reviews']>;
+  onCommit?: () => void;
+  portalHost?: HTMLElement;
+  paid?: boolean;
+  locale?: Locale;
 } = {}) {
   const lessonId = '30000000-0000-4000-8000-000000000001';
   const student = { ...user('student'), emailVerified };
@@ -2018,7 +2183,7 @@ async function captionRouteFixture({
     summary: '',
     description: '',
     status: 'published',
-    price: null,
+    price: paid ? { minor: 189000, currency: 'UAH' } : null,
     continueLessonId: lessonId,
     modules: [
       {
@@ -2090,14 +2255,15 @@ async function captionRouteFixture({
   };
   const discussion: DiscussionRepository = {
     ...discussionStub,
-    list: async () => ({ ok: true, value: { threads: [], nextCursor: null } }),
+    list: readDiscussion ?? (async () => ({ ok: true, value: { threads: [], nextCursor: null } })),
+    ...discussionWrites,
   };
   localStorage.setItem('courses.player.prefs.v1', JSON.stringify({ audioLanguage: remembered }));
   answerWith(student);
   const router = createTestRouter(
     `/learn/${course.slug}/${lessonId}`,
     student,
-    'en',
+    locale,
     [],
     {},
     [],
@@ -2118,30 +2284,627 @@ async function captionRouteFixture({
     repository,
     discussion,
     createMedia,
+    purchaseStub,
+    reviewRepository === undefined ? {} : { reviews: reviewRepository },
+    readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
-  const view = renderRouter(router);
+  const view = renderRouter(router, onCommit, portalHost);
   multilingualTeardown.push(() => {
     view.unmount();
     router.options.context.queryClient.clear();
     localStorage.clear();
   });
   if (!emailVerified) await screen.findByRole('heading', { name: 'Confirm your email to watch' });
-  else if (locked || videoState === 'ready')
-    await screen.findByRole('heading', { name: 'Caption lesson' });
-  else await screen.findByRole('region', { name: 'Transcript' });
+  await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
 
+test('LD-4 resets the seek channel on the first commit of another lesson', async () => {
+  const lessonB = '30000000-0000-4000-8000-000000000002';
+  const page: DiscussionPage = {
+    threads: [
+      {
+        root: {
+          id: '40000000-0000-4000-8000-000000000001',
+          author: { displayName: 'Ada' },
+          body: 'Watch this part',
+          positionMs: 12_000,
+          createdAt: '2026-12-01T10:00:00Z',
+          editedAt: null,
+          removed: false,
+          canEdit: false,
+          canRemove: false,
+        },
+        replies: [],
+      },
+    ],
+    nextCursor: null,
+  };
+  const seenInLessonB: boolean[] = [];
+  const { router } = await captionRouteFixture({
+    readDiscussion: async () => ({ ok: true, value: page }),
+    onCommit: () => {
+      if (screen.queryByRole('heading', { level: 1, name: 'Caption lesson B' }) !== null) {
+        seenInLessonB.push(screen.queryByRole('button', { name: 'Go to 0:12' }) !== null);
+      }
+    },
+  });
+  const video = document.querySelector('video');
+  if (video === null) throw new Error('Missing video');
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+  Object.defineProperty(video, 'duration', { configurable: true, value: 60 });
+  fireEvent.durationChange(video);
+  expect(await screen.findByRole('button', { name: 'Go to 0:12' })).toBeTruthy();
+
+  // Keep the timestamp present in B's first render so a stale button cannot hide behind loading.
+  router.options.context.queryClient.setQueryData(
+    lessonDiscussionQueryKey(lessonB, user('student').id),
+    {
+      pages: [page],
+      pageParams: [null],
+    },
+  );
+  await act(async () =>
+    router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonB}` } }),
+  );
+  expect(seenInLessonB[0]).toBe(false);
+  expect(seenInLessonB).not.toContain(true);
+  expect(screen.getByText('0:12').tagName).toBe('TIME');
+});
+
+test('LD-P locks discussion pagination while the confirmed write refresh is paused', async () => {
+  const initial = {
+    id: '40000000-0000-4000-8000-000000000010',
+    author: { displayName: 'Ada' },
+    body: 'Cached comment',
+    positionMs: null,
+    createdAt: '2026-12-01T10:00:00Z',
+    editedAt: null,
+    removed: false,
+    canEdit: true,
+    canRemove: true,
+  };
+  const published = { ...initial, id: '40000000-0000-4000-8000-000000000011', body: 'New comment' };
+  const next = { ...initial, id: '40000000-0000-4000-8000-000000000012', body: 'Next comment' };
+  let wrote = false;
+  const cursors: (string | undefined)[] = [];
+  const { router } = await captionRouteFixture({
+    readDiscussion: async (_lesson, cursor) => {
+      cursors.push(cursor);
+      const root = cursor !== undefined ? next : wrote ? published : initial;
+      return {
+        ok: true,
+        value: {
+          threads: [{ root, replies: [] }],
+          nextCursor: cursor !== undefined ? null : wrote ? 'new-cursor' : 'old-cursor',
+        },
+      };
+    },
+    discussionWrites: {
+      publish: async () => {
+        wrote = true;
+        onlineManager.setOnline(false);
+        return { ok: true, value: published };
+      },
+    },
+  });
+  const client = router.options.context.queryClient;
+  const key = lessonDiscussionQueryKey('30000000-0000-4000-8000-000000000001', user('student').id);
+  try {
+    const panel = within(screen.getByRole('region', { name: 'Discussion' }));
+    await panel.findByText('Cached comment');
+    const user = userEvent.setup();
+    await user.type(panel.getByRole('textbox', { name: 'Comment' }), published.body);
+    await user.click(panel.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('paused'));
+    const more = panel.getByRole('button', { name: 'Show more' });
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    await user.click(more);
+    expect(cursors).toEqual([undefined]);
+    act(() => onlineManager.setOnline(true));
+    await within(panel.getByRole('list', { name: 'Discussion' })).findByText(published.body);
+    await user.click(more);
+    await panel.findByText(next.body);
+    expect(cursors).toEqual([undefined, undefined, 'new-cursor']);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+function holdRequest() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const ldComment = {
+  id: '40000000-0000-4000-8000-000000000010',
+  author: { displayName: 'Ada' },
+  body: 'An editable comment',
+  positionMs: null,
+  createdAt: '2026-12-01T10:00:00Z',
+  editedAt: null,
+  removed: false,
+  canEdit: true,
+  canRemove: true,
+};
+
+test('LD-11 publishes during a cold GET and waits for a fresh list before clearing the draft', async () => {
+  const lessonId = '30000000-0000-4000-8000-000000000001';
+  const url = `${apiOrigin()}/api/v1/learn/lessons/${lessonId}/comments`;
+  const api = createApiDiscussionRepository();
+  const initial = holdRequest();
+  const refreshed = holdRequest();
+  const oldResponse = holdRequest();
+  const newComment = {
+    ...ldComment,
+    id: '40000000-0000-4000-8000-000000000011',
+    body: 'Published during the initial read',
+  };
+  const requests: string[] = [];
+  server.use(
+    http.get(url, async () => {
+      const first = requests.length === 0;
+      requests.push('GET');
+      if (first) {
+        await initial.promise;
+        oldResponse.resolve();
+      } else {
+        await refreshed.promise;
+      }
+      return HttpResponse.json({
+        threads: [ldComment, ...(first ? [] : [newComment])].map((root) => ({ root, replies: [] })),
+        nextCursor: null,
+      });
+    }),
+    http.post(url, async ({ request }) => {
+      requests.push('POST');
+      expect(await request.json()).toMatchObject({ body: newComment.body });
+      return HttpResponse.json(newComment, { status: 201 });
+    }),
+  );
+  try {
+    await captionRouteFixture({
+      readDiscussion: api.list,
+      discussionWrites: { publish: api.publish },
+    });
+    await waitFor(() => expect(requests).toEqual(['GET']));
+    const panel = within(screen.getByRole('region', { name: 'Discussion' }));
+    const draft = panel.getByRole('textbox');
+    const human = userEvent.setup();
+    await human.type(draft, newComment.body);
+    await human.click(panel.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(requests).toEqual(['GET', 'POST', 'GET']));
+    initial.resolve();
+    await oldResponse.promise;
+    expect(panel.getByDisplayValue(newComment.body)).toBe(draft);
+    expect(draft.hasAttribute('readonly')).toBe(true);
+    expect(panel.queryByText(newComment.body, { selector: 'article p' })).toBeNull();
+    refreshed.resolve();
+    const publishedCard = (
+      await panel.findByText(newComment.body, { selector: 'article p' })
+    ).closest('article');
+    expect(publishedCard).not.toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(publishedCard);
+      expect(panel.getByDisplayValue('')).toBe(draft);
+    });
+  } finally {
+    initial.resolve();
+    refreshed.resolve();
+  }
+});
+
+test('LD-12 a rejected PATCH retains the edit draft, card error and discussion list', async () => {
+  const api = createApiDiscussionRepository();
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch(`${apiOrigin()}/api/v1/learn/comments/${ldComment.id}`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(dependencyUnavailable, { status: 503 });
+    }),
+  );
+  const another = { ...ldComment, id: 'other', body: 'Another visible thread' };
+  await captionRouteFixture({
+    readDiscussion: async () => ({
+      ok: true,
+      value: {
+        threads: [ldComment, another].map((root) => ({ root, replies: [] })),
+        nextCursor: null,
+      },
+    }),
+    discussionWrites: { update: api.update },
+  });
+  const panel = within(screen.getByRole('region', { name: 'Discussion' }));
+  const article = (await panel.findByText(ldComment.body)).closest('article');
+  if (article === null) throw new Error('Missing comment card');
+  const card = within(article);
+  const human = userEvent.setup();
+  await human.click(card.getByRole('button', { name: 'Edit' }));
+  const editor = card.getByDisplayValue(ldComment.body);
+  await human.clear(editor);
+  await human.type(editor, 'Keep this edit');
+  await human.click(card.getByRole('button', { name: 'Save' }));
+  expect((await card.findByRole('alert')).textContent).toContain('The service is unavailable');
+  expect(card.getByDisplayValue('Keep this edit')).toBe(editor);
+  expect(panel.getByText(another.body)).toBeTruthy();
+  expect(bodies).toEqual([{ body: 'Keep this edit' }]);
+  await human.click(card.getByRole('button', { name: 'Close' }));
+  expect(card.getByText(ldComment.body)).toBeTruthy();
+});
+
+test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () => {
+  const lessonA = '30000000-0000-4000-8000-000000000001';
+  const lessonB = '30000000-0000-4000-8000-000000000002';
+  const initial = ldComment;
+  let stored = initial;
+  let deletes = 0;
+  let release = () => {};
+  const patch = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { router } = await captionRouteFixture({
+    readDiscussion: async (lessonId) => ({
+      ok: true,
+      value: {
+        threads: lessonId === lessonA ? [{ root: stored, replies: [] }] : [],
+        nextCursor: null,
+      },
+    }),
+    discussionWrites: {
+      update: async ({ body }) => {
+        await patch;
+        stored = { ...initial, body };
+        return { ok: true, value: stored };
+      },
+      remove: async () => {
+        deletes += 1;
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const goTo = (lessonId: string) =>
+    act(async () =>
+      router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonId}` } }),
+    );
+  const user = userEvent.setup();
+  const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
+  try {
+    await user.click(await panel().findByRole('button', { name: 'Edit' }));
+    const editor = panel().getByDisplayValue(initial.body);
+    await user.clear(editor);
+    await user.type(editor, 'Held patch');
+    await user.click(panel().getByRole('button', { name: 'Save' }));
+    await goTo(lessonB);
+    await panel().findByText('No comments yet.');
+    await goTo(lessonA);
+    const deleteButton = await panel().findByRole('button', { name: 'Delete' });
+    expect(deleteButton.getAttribute('aria-disabled')).toBe('true');
+    await user.click(deleteButton);
+    expect(panel().queryByText('Delete this comment?')).toBeNull();
+    expect(deletes).toBe(0);
+    release();
+    await panel().findByText('Held patch');
+    await waitFor(() => expect(deleteButton.getAttribute('aria-disabled')).toBeNull());
+    await user.click(deleteButton);
+    expect(panel().getByText('Delete this comment?')).toBeTruthy();
+  } finally {
+    release();
+  }
+});
+
+test('LD-12 a held DELETE keeps Edit pending across lesson remounts', async () => {
+  const lessonA = '30000000-0000-4000-8000-000000000001';
+  const lessonB = '30000000-0000-4000-8000-000000000002';
+  const deletion = holdRequest();
+  let deleted = false;
+  let deletes = 0;
+  let patches = 0;
+  const { router } = await captionRouteFixture({
+    readDiscussion: async (lessonId) => ({
+      ok: true,
+      value: {
+        threads: lessonId === lessonA && !deleted ? [{ root: ldComment, replies: [] }] : [],
+        nextCursor: null,
+      },
+    }),
+    discussionWrites: {
+      remove: async () => {
+        deletes += 1;
+        await deletion.promise;
+        deleted = true;
+        return { ok: true, value: undefined };
+      },
+      update: async () => {
+        patches += 1;
+        return { ok: true, value: ldComment };
+      },
+    },
+  });
+  const goTo = (lessonId: string) =>
+    act(async () =>
+      router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lessonId}` } }),
+    );
+  const human = userEvent.setup();
+  const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
+  try {
+    await human.click(await panel().findByRole('button', { name: 'Delete' }));
+    await human.click(panel().getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(deletes).toBe(1));
+    await goTo(lessonB);
+    await panel().findByText('No comments yet.');
+    await goTo(lessonA);
+    const edit = await panel().findByRole('button', { name: 'Edit' });
+    expect(edit.getAttribute('aria-disabled')).toBe('true');
+    await human.click(edit);
+    expect(panel().queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(patches).toBe(0);
+    deletion.resolve();
+    await panel().findByText('No comments yet.');
+    expect(patches).toBe(0);
+  } finally {
+    deletion.resolve();
+  }
+});
+
+test('LD-O keeps an acknowledged deletion after sign-out and return until the viewer refresh succeeds', async () => {
+  const lesson = '30000000-0000-4000-8000-000000000001';
+  const comment = {
+    id: '40000000-0000-4000-8000-000000000010',
+    author: { displayName: 'Ada' },
+    body: 'Deleted across sessions',
+    positionMs: 2000,
+    createdAt: '2026-12-01T10:00:00Z',
+    editedAt: null,
+    removed: false,
+    canEdit: true,
+    canRemove: true,
+  };
+  let removed = false;
+  let refreshFails = true;
+  let release = () => {};
+  const heldRefresh = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let hold = false;
+  const { router } = await captionRouteFixture({
+    readDiscussion: async () => {
+      if (hold) await heldRefresh;
+      if (removed && refreshFails) return { ok: false, error: { code: 'dependency_unavailable' } };
+      return {
+        ok: true,
+        value: { threads: removed ? [] : [{ root: comment, replies: [] }], nextCursor: null },
+      };
+    },
+    discussionWrites: {
+      remove: async () => {
+        removed = true;
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const client = router.options.context.queryClient;
+  const key = lessonDiscussionQueryKey(lesson, user('student').id);
+  const userAction = userEvent.setup();
+  const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
+  const deleteButton = () => panel().getByRole('button', { name: 'Delete' });
+  try {
+    await panel().findByText(comment.body);
+    await userAction.click(deleteButton());
+    await userAction.click(deleteButton());
+    const refreshError = await panel().findByText('Discussion did not refresh.');
+    expect(document.activeElement).toBe(refreshError.closest('[role="alert"]'));
+    expect(panel().getByText('Comment removed')).toBeTruthy();
+
+    await act(async () => {
+      await router.navigate({ to: '/courses' });
+      client.setQueryData(sessionQueryKey, null);
+    });
+    expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+    hold = true;
+    await act(async () => {
+      client.setQueryData(sessionQueryKey, user('student'));
+      await router.navigate({ to: '/learn/$', params: { _splat: `caption-course/${lesson}` } });
+    });
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('fetching'));
+    expect(await panel().findByText('Comment removed')).toBeTruthy();
+    expect(panel().queryByRole('button', { name: 'Delete' })).toBeNull();
+    release();
+    await panel().findByText('Discussion did not refresh.');
+    expect(panel().getByText('Comment removed')).toBeTruthy();
+    refreshFails = false;
+    await userAction.click(panel().getByRole('button', { name: 'Try again' }));
+    await panel().findByText('No comments yet.');
+    expect(panel().queryByText('Comment removed')).toBeNull();
+  } finally {
+    release();
+  }
+});
+
 test.each([null, 'processing', 'failed'] as const)(
-  'MS4 M4 non-ready %s actually requests primary and renders it',
+  'LD-10 non-ready %s hides the transcript and skips its request',
   async (videoState) => {
     const f = await captionRouteFixture({ videoState });
-    expect(await screen.findByText('Caption uk')).toBeTruthy();
-    expect(f.requests).toEqual([undefined]);
+    expect(screen.queryByText('Caption uk')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
+    expect(screen.queryByText(/no transcript|no subtitles/i)).toBeNull();
+    expect(f.requests).toEqual([]);
     expect(document.querySelector('track')).toBeNull();
   },
 );
+
+const emptyLessonDocument = {
+  schemaVersion: 1,
+  locale: 'en',
+  sections: [],
+} satisfies LessonDocument;
+const writtenLessonDocument = {
+  ...emptyLessonDocument,
+  sections: [
+    {
+      id: 'text',
+      type: 'text',
+      content: { blocks: [{ type: 'paragraph', spans: [{ text: 'Written material' }] }] },
+    },
+  ],
+} satisfies LessonDocument;
+
+test.each([
+  { state: 'ready video', videoState: 'ready', document: emptyLessonDocument },
+  { state: 'document lesson', videoState: null, document: writtenLessonDocument },
+  { state: 'empty lesson', videoState: null, document: emptyLessonDocument },
+  {
+    state: 'bought lesson without video',
+    videoState: null,
+    document: emptyLessonDocument,
+    paid: true,
+  },
+  {
+    state: 'locked lesson',
+    videoState: null,
+    document: emptyLessonDocument,
+    paid: true,
+    locked: true,
+  },
+  { state: 'email gate', videoState: 'ready', document: emptyLessonDocument, emailVerified: false },
+] as const)('LD-2/3 shows the course, lesson heading and page title for $state', async (row) => {
+  const f = await captionRouteFixture({
+    videoState: row.videoState,
+    ...('paid' in row ? { paid: row.paid } : {}),
+    ...('locked' in row ? { locked: row.locked } : {}),
+    ...('emailVerified' in row ? { emailVerified: row.emailVerified } : {}),
+    readDocument: async () => ({ ok: true, value: row.document }),
+  });
+  const heading = screen.getByRole('heading', { level: 1, name: 'Caption lesson' });
+  expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading]);
+  expect(heading.previousElementSibling?.textContent).toBe('Caption course');
+  expect(documentTitle(f.router)).toBe('Caption lesson · Caption course — CourseForge');
+  expect(screen.queryByText('This lesson has no video yet.')).toBeNull();
+
+  if (row.state === 'document lesson') {
+    expect(await screen.findByText('Written material')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
+  }
+  if (row.state === 'empty lesson' || row.state === 'bought lesson without video') {
+    expect(await screen.findByText('Lesson materials are being prepared')).toBeTruthy();
+  } else {
+    expect(screen.queryByText('Lesson materials are being prepared')).toBeNull();
+  }
+});
+
+test('LD-2 leaves materials blank while the document awaits a response and after a read failure', async () => {
+  let release: (() => void) | undefined;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const f = await captionRouteFixture({
+    videoState: null,
+    readDocument: async () => {
+      await delayed;
+      return { ok: false, error: { code: 'dependency_unavailable' } };
+    },
+  });
+  const { learn, queryClient } = f.router.options.context;
+  const lessonId = '30000000-0000-4000-8000-000000000001';
+  const key = learn.lessonDocument(lessonId).queryKey;
+  expect(queryClient.getQueryState(key)?.status).toBe('pending');
+  expect(screen.queryByRole('region', { name: 'Lesson content' })).toBeNull();
+  await act(async () => release?.());
+  await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe('error'));
+  expect(screen.queryByRole('region', { name: 'Lesson content' })).toBeNull();
+});
+
+test('LD-2 treats a document containing only a video slot as empty', async () => {
+  await captionRouteFixture({
+    videoState: null,
+    readDocument: async () => ({
+      ok: true,
+      value: { ...emptyLessonDocument, sections: [{ id: 'video', type: 'video' }] },
+    }),
+  });
+  expect(await screen.findByText('Lesson materials are being prepared')).toBeTruthy();
+});
+
+test.each(['ready', null] as const)(
+  'LD-7 lays out the visible %s lesson sections as peers with separate headings',
+  async (videoState) => {
+    await captionRouteFixture({
+      videoState,
+      readDocument: async () => ({
+        ok: true,
+        value: videoState === 'ready' ? emptyLessonDocument : writtenLessonDocument,
+      }),
+    });
+    const first = screen.getByRole('heading', { level: 1 }).parentElement;
+    const names =
+      videoState === 'ready'
+        ? ['Lesson video', 'Transcript', 'Discussion', 'Your review', 'Reviews']
+        : ['Lesson content', 'Discussion', 'Your review', 'Reviews'];
+    for (const name of names) await screen.findByRole('heading', { level: 2, name });
+    expect(
+      [...(first?.parentElement?.children ?? [])]
+        .slice(1, -1)
+        .map((section) => section.querySelector('h2')?.textContent),
+    ).toEqual(names);
+  },
+);
+
+test('LD-10 shows exactly the Ukrainian empty-track message for ready media', async () => {
+  await captionRouteFixture({
+    locale: 'uk',
+    read: async (lessonId) => ({
+      ok: true,
+      value: {
+        lessonId,
+        language: null,
+        updatedAt: null,
+        stale: false,
+        segments: [],
+        documents: [],
+      },
+    }),
+  });
+  const region = await screen.findByRole('region', { name: 'Транскрипт' });
+  await waitFor(() =>
+    expect(within(region).getByRole('status').textContent).toBe('Немає субтитрів для цієї доріжки'),
+  );
+});
+
+test('LD-1 navigates from the open preview to the locked neighbour and its purchase screen', async () => {
+  const student = user('student');
+  const course = paidCourse();
+  answerWith(student);
+  const router = createTestRouter(
+    `/learn/${course.slug}/30000000-0000-4000-8000-000000000092`,
+    student,
+    'uk',
+    [],
+    {},
+    [],
+    {},
+    { getCourse: async () => ({ ok: true, value: course }) },
+  );
+  await router.load();
+  renderRouter(router);
+  const neighbours = screen.getByRole('navigation', { name: 'Навігація уроками' });
+  expect(within(neighbours).getAllByRole('link')).toHaveLength(1);
+  await userEvent.click(
+    within(neighbours).getByRole('link', { name: /Попередній урок.*Locked first.*Після покупки/ }),
+  );
+  expect(await screen.findByRole('heading', { level: 1, name: 'Locked first' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Купити курс' })).toBeTruthy();
+  expect(documentTitle(router)).toBe('Locked first · Paid Go — CourseForge');
+  const lockedNeighbours = screen.getByRole('navigation', { name: 'Навігація уроками' });
+  expect(within(lockedNeighbours).getAllByRole('link')).toHaveLength(1);
+  expect(
+    within(lockedNeighbours).getByRole('link', {
+      name: /Наступний урок.*Open preview.*Відкритий урок/,
+    }),
+  ).toBeTruthy();
+});
 
 test('MS4 M4 locked lesson does not request or mount the transcript', async () => {
   const f = await captionRouteFixture({ locked: true });
@@ -4171,3 +4934,448 @@ describe('design-pass ACCT account routes', () => {
     expect(page().queryByRole('button', { name: 'Скасувати' })).toBeNull();
   });
 });
+
+const ldReview = {
+  id: '75000000-0000-4000-8000-000000000001',
+  authorDisplayName: 'Ada',
+  stars: 4,
+  body: 'Review shown in the own panel',
+  completedLessons: 1,
+  totalLessons: 2,
+  percent: 50,
+  createdAt: '2026-10-01T09:00:00Z',
+  editedAt: null,
+};
+const ldOtherReview = {
+  ...ldReview,
+  id: '75000000-0000-4000-8000-000000000002',
+  body: 'Another learner review',
+};
+
+test('LD-W offline transport failures keep the submitted comment and review drafts in their forms', async () => {
+  const lessonId = '30000000-0000-4000-8000-000000000001';
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  const commentDraft = 'My offline comment';
+  const reviewDraft = 'Keep this review while offline';
+  const sent: unknown[] = [];
+  const offline = async ({ request }: { request: Request }) => {
+    sent.push(await request.json());
+    return HttpResponse.error();
+  };
+  server.use(
+    http.post(`${apiOrigin()}/api/v1/learn/lessons/${lessonId}/comments`, offline),
+    http.put(`${apiOrigin()}/api/v1/learn/courses/${courseId}/review`, offline),
+  );
+  const { router } = await captionRouteFixture({
+    discussionWrites: { publish: createApiDiscussionRepository().publish },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+      putReview: createApiCourseRepository().putReview,
+    },
+  });
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  const review = within(screen.getByRole('region', { name: 'Your review' }));
+  const human = userEvent.setup();
+  await discussion.findByText('No comments yet.');
+  await human.click(await review.findByRole('radio', { name: '4 out of 5' }));
+  await human.type(review.getByRole('textbox'), reviewDraft);
+  await human.type(discussion.getByRole('textbox'), commentDraft);
+  act(() => onlineManager.setOnline(false));
+  try {
+    await human.click(discussion.getByRole('button', { name: 'Publish' }));
+    await discussion.findByText('The service is unavailable. Try again.');
+    await human.click(review.getByRole('button', { name: 'Save' }));
+    await review.findByRole('alert');
+    expect(discussion.getByDisplayValue(commentDraft)).toBeTruthy();
+    expect(review.getByDisplayValue(reviewDraft)).toBeTruthy();
+    expect(review.getByRole('radio', { name: '4 out of 5' })).toHaveProperty('checked', true);
+    const client = router.options.context.queryClient;
+    expect(client.isMutating()).toBe(0);
+    expect(sent).toEqual([
+      { body: commentDraft, positionMs: null },
+      { stars: 4, body: reviewDraft },
+    ]);
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+    });
+    expect(sent).toHaveLength(2);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+test.each([
+  { action: 'reply', open: 'Reply', submit: 'Send', method: 'post' },
+  { action: 'edit', open: 'Edit', submit: 'Save', method: 'patch' },
+  { action: 'delete comment', open: 'Delete', submit: 'Delete', method: 'delete' },
+  { action: 'report', open: null, submit: 'Report', method: 'post' },
+  { action: 'delete review', open: 'Delete', submit: 'Delete', method: 'delete' },
+] as const)(
+  'LD-W an offline $action fails in place without replay on reconnect',
+  async (scenario) => {
+    const lessonId = '30000000-0000-4000-8000-000000000001';
+    const courseId = '10000000-0000-4000-8000-000000000001';
+    const reviewDeletion = scenario.action === 'delete review';
+    const comment =
+      scenario.action === 'report' ? { ...ldComment, canEdit: false, canRemove: false } : ldComment;
+    const discussionApi = createApiDiscussionRepository();
+    if (discussionApi.report === undefined) throw new Error('Missing discussion report API');
+    const portalHost = reviewDeletion ? document.createElement('div') : undefined;
+    if (portalHost !== undefined) {
+      // Keep the modal's React event listeners off document.body, which later route tests share.
+      document.body.append(portalHost);
+      multilingualTeardown.push(() => portalHost.remove());
+    }
+    const { router } = await captionRouteFixture({
+      ...(portalHost === undefined ? {} : { portalHost }),
+      readDiscussion: async () => ({
+        ok: true,
+        value: { threads: [{ root: comment, replies: [] }], nextCursor: null },
+      }),
+      discussionWrites: {
+        publish: discussionApi.publish,
+        update: discussionApi.update,
+        remove: discussionApi.remove,
+        report: discussionApi.report,
+      },
+      reviewRepository: {
+        ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: ldReview } }),
+        deleteReview: createApiCourseRepository().deleteReview,
+      },
+    });
+    const human = userEvent.setup();
+    const region = within(
+      screen.getByRole('region', { name: reviewDeletion ? 'Your review' : 'Discussion' }),
+    );
+    const originalBody = reviewDeletion ? ldReview.body : comment.body;
+    const original = await region.findByText(originalBody);
+    const article = original.closest('article');
+    if (article === null) throw new Error('Missing comment or review card');
+    const card = within(article);
+    if (scenario.open !== null) {
+      await human.click(card.getByRole('button', { name: scenario.open }));
+    }
+    const form = reviewDeletion
+      ? within(await screen.findByRole('dialog', { name: 'Delete review?' }))
+      : card;
+    const draft = 'Keep this offline draft';
+    let expectedBody: unknown = null;
+    let path = `/learn/comments/${comment.id}`;
+    if (reviewDeletion) path = `/learn/courses/${courseId}/review`;
+    if (scenario.action === 'report') path += '/reports';
+    if (scenario.action === 'reply') {
+      path = `/learn/lessons/${lessonId}/comments`;
+      await human.type(form.getByRole('textbox', { name: 'Reply' }), draft);
+      expectedBody = { body: draft, parentId: comment.id };
+    }
+    if (scenario.action === 'edit') {
+      const editor = form.getByDisplayValue(comment.body);
+      await human.clear(editor);
+      await human.type(editor, draft);
+      expectedBody = { body: draft };
+    }
+    const requests: unknown[] = [];
+    server.use(
+      http[scenario.method](`${apiOrigin()}/api/v1${path}`, async ({ request }) => {
+        requests.push(request.body === null ? null : await request.json());
+        return HttpResponse.error();
+      }),
+    );
+    const client = router.options.context.queryClient;
+    const cache = client.getMutationCache();
+    const paused: boolean[] = [];
+    const unsubscribe = cache.subscribe(({ mutation }) => {
+      if (mutation !== undefined) paused.push(mutation.state.isPaused);
+    });
+    act(() => onlineManager.setOnline(false));
+    try {
+      await human.click(form.getByRole('button', { name: scenario.submit }));
+      expect((await form.findByRole('alert')).textContent).toBe(
+        reviewDeletion
+          ? 'Could not delete the review, try again'
+          : 'The service is unavailable. Try again.',
+      );
+      if (scenario.action === 'reply' || scenario.action === 'edit') {
+        expect(form.getByDisplayValue(draft)).toBeTruthy();
+      }
+      if (scenario.action !== 'edit') {
+        expect(card.getByText(originalBody).isConnected).toBe(true);
+      }
+      if (scenario.action === 'delete comment')
+        expect(form.getByText('Delete this comment?')).toBeTruthy();
+      expect(
+        cache.getAll().map(({ state }) => ({ status: state.status, isPaused: state.isPaused })),
+      ).toEqual([{ status: 'error', isPaused: false }]);
+      expect(paused).not.toContain(true);
+      expect(requests).toEqual([expectedBody]);
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await client.resumePausedMutations();
+      });
+      expect(requests).toEqual([expectedBody]);
+    } finally {
+      unsubscribe();
+      act(() => onlineManager.setOnline(true));
+    }
+  },
+);
+
+test('LD-P a review save replaces a pending cold list read', async () => {
+  const oldRead = holdRequest();
+  let reads = 0;
+  let saved = false;
+  try {
+    await captionRouteFixture({
+      reviewRepository: {
+        ownReview: async () => ({
+          ok: true,
+          value: { eligibility: 'ok', review: saved ? ldReview : null },
+        }),
+        listLearningReviews: async () => {
+          const first = ++reads === 1;
+          if (first) await oldRead.promise;
+          return {
+            ok: true,
+            value: {
+              rating: null,
+              items: [
+                {
+                  ...(first ? ldOtherReview : { ...ldOtherReview, body: 'Fresh list row' }),
+                  isOwn: false,
+                },
+              ],
+              nextCursor: null,
+            },
+          };
+        },
+        putReview: async () => {
+          saved = true;
+          return { ok: true, value: ldReview };
+        },
+      },
+    });
+    await waitFor(() => expect(reads).toBe(1));
+    const own = within(screen.getByRole('region', { name: 'Your review' }));
+    const list = within(screen.getByRole('region', { name: 'Reviews' }));
+    const human = userEvent.setup();
+    await human.click(await own.findByRole('radio', { name: '4 out of 5' }));
+    await human.type(own.getByRole('textbox'), ldReview.body);
+    await human.click(own.getByRole('button', { name: 'Save' }));
+    await list.findByText('Fresh list row');
+    await act(async () => oldRead.resolve());
+    expect(list.getByText('Fresh list row')).toBeTruthy();
+    expect(list.queryByText(ldOtherReview.body)).toBeNull();
+    expect(reads).toBe(2);
+  } finally {
+    oldRead.resolve();
+  }
+});
+
+test('LD-P locks review pagination on a paused DELETE refresh and resumes from the new cursor', async () => {
+  let deleted = false;
+  const cursors: (string | undefined)[] = [];
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  const { router } = await captionRouteFixture({
+    reviewRepository: {
+      ownReview: async () => ({
+        ok: true,
+        value: { review: deleted ? null : ldReview, eligibility: 'ok' },
+      }),
+      listLearningReviews: async (_id, cursor) => {
+        cursors.push(cursor);
+        return {
+          ok: true,
+          value: {
+            rating: null,
+            items:
+              cursor === undefined
+                ? [
+                    { ...ldOtherReview, isOwn: false },
+                    ...(deleted ? [] : [{ ...ldReview, isOwn: true }]),
+                  ]
+                : [{ ...ldOtherReview, id: 'next-row', body: 'Next row after DELETE' }],
+            nextCursor: cursor === undefined ? (deleted ? 'new-cursor' : 'old-cursor') : null,
+          },
+        };
+      },
+      deleteReview: async () => {
+        deleted = true;
+        onlineManager.setOnline(false);
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const viewer = user('student').id;
+  const key = learningReviewsQueryKey(courseId, viewer);
+  const client = router.options.context.queryClient;
+  const list = within(screen.getByRole('region', { name: 'Reviews' }));
+  const own = within(screen.getByRole('region', { name: 'Your review' }));
+  const human = userEvent.setup();
+  try {
+    await own.findByText(ldReview.body);
+    await list.findByText(ldOtherReview.body);
+    expect(list.queryByText(ldReview.body)).toBeNull();
+    const { queryClient, learn, acknowledgedDeletions } = router.options.context;
+    const write = queryClient
+      .getMutationCache()
+      .build(
+        queryClient,
+        learn.deleteReview(queryClient, acknowledgedDeletions, user('student').id, courseId),
+      );
+    void write.execute(undefined);
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('paused'));
+    const more = list.getByRole('button', { name: 'Show more' });
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    expect(own.queryByText(ldReview.body)).toBeNull();
+    await human.click(more);
+    expect(cursors).toEqual([undefined]);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(more.getAttribute('aria-disabled')).not.toBe('true'));
+    await human.click(more);
+    await list.findByText('Next row after DELETE');
+    expect(cursors).toEqual([undefined, undefined, 'new-cursor']);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+test('LD-O keeps a replaced review hidden after both GETs fail and reconciles on the first successful own GET', async () => {
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  const replacement = {
+    ...ldReview,
+    id: 'replacement',
+    body: 'Replacement written in another tab',
+  };
+  const recreated = { ...ldReview, id: 'recreated', body: 'Recreated after the delete' };
+  let removeCount = 0;
+  let readCount = 0;
+  let release = () => {};
+  const heldRead = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let failRead = true;
+  const { router } = await captionRouteFixture({
+    reviewRepository: {
+      ownReview: async () => {
+        readCount += 1;
+        if (removeCount > 0) await heldRead;
+        return removeCount > 0 && failRead
+          ? { ok: false, error: { code: 'dependency_unavailable' } }
+          : {
+              ok: true,
+              value: { review: removeCount > 0 ? recreated : ldReview, eligibility: 'ok' },
+            };
+      },
+      listLearningReviews: async () =>
+        removeCount > 0
+          ? { ok: false, error: { code: 'dependency_unavailable' } }
+          : {
+              ok: true,
+              value: {
+                rating: null,
+                nextCursor: null,
+                items: [
+                  { ...replacement, isOwn: true },
+                  { ...ldOtherReview, isOwn: false },
+                ],
+              },
+            },
+      deleteReview: async () => {
+        removeCount += 1;
+        return { ok: true, value: undefined };
+      },
+    },
+  });
+  const own = within(screen.getByRole('region', { name: 'Your review' }));
+  const list = within(screen.getByRole('region', { name: 'Reviews' }));
+  const human = userEvent.setup();
+  try {
+    await own.findByText(ldReview.body);
+    await list.findByText(ldOtherReview.body);
+    const { queryClient, learn, acknowledgedDeletions } = router.options.context;
+    const write = queryClient
+      .getMutationCache()
+      .build(
+        queryClient,
+        learn.deleteReview(queryClient, acknowledgedDeletions, user('student').id, courseId),
+      );
+    void write.execute(undefined);
+    await waitFor(() => expect(readCount).toBe(2));
+    expect(own.queryByText(ldReview.body)).toBeNull();
+    expect(list.queryByText(replacement.body)).toBeNull();
+    expect(list.getByText(ldOtherReview.body)).toBeTruthy();
+    release();
+    await own.findByText('Your review was deleted, but the panel could not be refreshed');
+    await list.findByText('The review list could not be refreshed');
+    failRead = false;
+    await human.click(own.getByRole('button', { name: 'Try again' }));
+    await own.findByText(recreated.body);
+    expect(list.getByText(ldOtherReview.body)).toBeTruthy();
+    expect(removeCount).toBe(1);
+    expect(readCount).toBe(3);
+    expect(router.options.context.acknowledgedDeletions.getSnapshot()).toBeGreaterThan(1);
+  } finally {
+    release();
+  }
+});
+
+test.each([false, true])(
+  'LD-11 acknowledges a successful %s PUT when the own read fails, then retries only GET',
+  async (editing) => {
+    let current = editing ? ldReview : null;
+    let ownReads = 0;
+    let writes = 0;
+    let failOwnRead = false;
+    const updated = { ...ldReview, body: 'Text committed by PUT on the server' };
+    await captionRouteFixture({
+      reviewRepository: {
+        ownReview: async () => {
+          ownReads += 1;
+          return failOwnRead
+            ? { ok: false, error: { code: 'dependency_unavailable' } }
+            : { ok: true, value: { eligibility: 'ok', review: current } };
+        },
+        listLearningReviews: async () => ({
+          ok: true,
+          value: {
+            rating: null,
+            nextCursor: null,
+            items: [
+              { ...ldOtherReview, isOwn: false },
+              ...(current === null ? [] : [{ ...current, isOwn: true }]),
+            ],
+          },
+        }),
+        putReview: async (_course, input) => {
+          writes += 1;
+          current = { ...updated, body: input.body };
+          failOwnRead = true;
+          return { ok: true, value: current };
+        },
+      },
+    });
+    const own = within(screen.getByRole('region', { name: 'Your review' }));
+    const list = within(screen.getByRole('region', { name: 'Reviews' }));
+    const human = userEvent.setup();
+    await list.findByText(ldOtherReview.body);
+    if (editing) await human.click(await own.findByRole('button', { name: 'Edit' }));
+    else await human.click(await own.findByRole('radio', { name: '4 out of 5' }));
+    const body = own.getByRole('textbox');
+    await human.clear(body);
+    await human.type(body, updated.body);
+    await human.click(own.getByRole('button', { name: 'Save' }));
+    await own.findByText('Your review was saved, but could not be displayed');
+    expect(own.queryByText(ldReview.body)).toBeNull();
+    expect(own.queryByRole('textbox')).toBeNull();
+    expect(list.queryByText(updated.body)).toBeNull();
+    expect(list.getByText(ldOtherReview.body)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(own.getByRole('heading')));
+    expect(ownReads).toBe(2);
+    failOwnRead = false;
+    await human.click(own.getByRole('button', { name: 'Try again' }));
+    await own.findByText(updated.body);
+    expect(writes).toBe(1);
+    expect(ownReads).toBe(3);
+  },
+);

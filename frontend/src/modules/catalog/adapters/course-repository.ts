@@ -21,6 +21,7 @@ import {
   courseDetailSchema,
   errorSchema,
   pageSchema,
+  learningReviewPageSchema,
   publicReviewPageSchema,
   ownReviewSchema,
   reviewSchema,
@@ -244,7 +245,7 @@ export function createApiCourseRepository(options: TransportOptions = {}): Cours
             init,
           ),
         (raw) => {
-          const parsed = publicReviewPageSchema.safeParse(raw);
+          const parsed = learningReviewPageSchema.safeParse(raw);
           return parsed.success
             ? {
                 ok: true,

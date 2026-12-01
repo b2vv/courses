@@ -1,31 +1,36 @@
 import { expect, test } from '@rstest/core';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
-import type { DiscussionPage } from '../domain/discussion';
+import type { DiscussionComment, DiscussionPage } from '../domain/discussion';
 import { DiscussionPanel } from './DiscussionPanel';
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+const rootComment = {
+  id: '40000000-0000-4000-8000-000000000001',
+  author: { displayName: 'Ada' },
+  body: 'Watch this part',
+  positionMs: 12_345,
+  createdAt: '2026-09-28T10:00:00Z',
+  editedAt: null,
+  removed: false,
+  canEdit: false,
+  canRemove: false,
+};
 const page: DiscussionPage = {
-  threads: [
-    {
-      root: {
-        id: '40000000-0000-4000-8000-000000000001',
-        author: { displayName: 'Ada' },
-        body: 'Watch this part',
-        positionMs: 12_345,
-        createdAt: '2026-09-28T10:00:00Z',
-        editedAt: null,
-        removed: false,
-        canEdit: false,
-        canRemove: false,
-      },
-      replies: [],
-    },
-  ],
+  threads: [{ root: rootComment, replies: [] }],
   nextCursor: null,
 };
-const rootComment = page.threads[0]?.root;
-if (rootComment === undefined) throw new Error('Discussion fixture is missing its root comment');
 
 type PanelProps = Parameters<typeof DiscussionPanel>[0];
 
@@ -38,8 +43,8 @@ function renderPanel(overrides: Partial<PanelProps> = {}, withSeek = true) {
         onRetry={() => undefined}
         positionMs={9_876}
         {...(withSeek ? { onSeek: () => undefined } : {})}
-        onPublish={async () => undefined}
-        onUpdate={async () => undefined}
+        onPublish={async () => rootComment}
+        onUpdate={async () => rootComment}
         onRemove={async () => undefined}
         {...overrides}
       />
@@ -50,24 +55,30 @@ function renderPanel(overrides: Partial<PanelProps> = {}, withSeek = true) {
 test('timestamp is a seek button and server capabilities control edit/remove actions', async () => {
   const seeks: number[] = [];
   renderPanel({ onSeek: (positionMs) => seeks.push(positionMs) });
-  await userEvent.click(screen.getByRole('button', { name: '00:12' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Go to 0:12' }));
   expect(seeks).toEqual([12_345]);
   expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
 
 test('timestamp stays readable text when seeking is unavailable', () => {
   renderPanel({}, false);
-  const timestamp = screen.getByText('00:12');
+  const timestamp = screen.getByText('0:12');
   expect(timestamp.tagName).toBe('TIME');
   expect(timestamp.getAttribute('datetime')).toBe('PT12.345S');
-  expect(screen.queryByRole('button', { name: '00:12' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Go to 0:12' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add moment 0:09' })).toBeNull();
 });
 
 test('current moment button uses the player position', async () => {
   renderPanel();
-  await userEvent.click(screen.getByRole('button', { name: 'Attach current moment' }));
-  expect(screen.getByText('Attached at 00:09')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Add moment 0:09' }));
+  expect(screen.getByText('Moment 0:09')).toBeTruthy();
+  const remove = screen.getByRole('button', { name: 'Remove moment' });
+  expect(document.activeElement).toBe(remove);
+  await userEvent.click(remove);
+  expect(screen.queryByText('Moment 0:09')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add moment 0:09' }));
 });
 
 test('K16 scopes the loading status to the discussion panel', () => {
@@ -85,6 +96,7 @@ test('K16 renders an empty discussion state', () => {
 test('K16 retries a discussion load error from inside the panel', async () => {
   let retries = 0;
   renderPanel({
+    page: undefined,
     error: 'dependency_unavailable',
     onRetry: () => {
       retries += 1;
@@ -103,11 +115,12 @@ test('K16 posts a reply with the root parent and no position', async () => {
   renderPanel({
     onPublish: async (input) => {
       published.push(input);
+      return rootComment;
     },
   });
   await userEvent.click(screen.getByRole('button', { name: 'Reply' }));
   await userEvent.type(screen.getByRole('textbox', { name: 'Reply' }), 'A reply');
-  await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
   expect(published).toEqual([{ body: 'A reply', parentId: page.threads[0]?.root.id }]);
 });
 
@@ -141,8 +154,9 @@ test('K16 renders a removed comment without text or comment actions', () => {
   expect(comment).toBeTruthy();
   expect(within(comment as HTMLElement).queryByRole('button', { name: 'Reply' })).toBeNull();
   expect(within(comment as HTMLElement).queryByRole('button', { name: 'Edit' })).toBeNull();
-  expect(within(comment as HTMLElement).queryByRole('button', { name: 'Remove' })).toBeNull();
+  expect(within(comment as HTMLElement).queryByRole('button', { name: 'Delete' })).toBeNull();
   expect(within(comment as HTMLElement).queryByText('Watch this part')).toBeNull();
+  expect(within(comment as HTMLElement).queryByText('0:12')).toBeNull();
 });
 
 test('K16 uses the former participant label when the author was deleted', () => {
@@ -187,7 +201,7 @@ test('K16 shows more only when the server gives a cursor and loads the next page
 });
 
 test('K16 translates mutation errors by their named code', () => {
-  const panel = renderPanel({ error: 'comment_thread_full' });
+  const panel = renderPanel({ page: undefined, error: 'comment_thread_full' });
   expect(
     within(panel.getByRole('region', { name: 'Discussion' })).getByRole('alert').textContent,
   ).toContain('This thread has reached its reply limit.');
@@ -237,7 +251,7 @@ for (const [code, message] of [
   ],
 ] as const) {
   test(`shows the ${code} comment message`, () => {
-    renderPanel({ error: code });
+    renderPanel({ page: undefined, error: code });
     expect(screen.getByRole('alert').textContent).toContain(message);
   });
   test(`shows the ${code} report message without claiming success`, async () => {
@@ -251,3 +265,253 @@ for (const [code, message] of [
     expect(screen.queryByRole('button', { name: 'Reported' })).toBeNull();
   });
 }
+
+test('LD-11 the root composer is read-only during one write and preserves text and moment on refusal', async () => {
+  const saved = deferred<DiscussionComment>();
+  const inputs: unknown[] = [];
+  renderPanel({
+    onPublish: (input) => {
+      inputs.push(input);
+      return saved.promise;
+    },
+  });
+  const user = userEvent.setup();
+  const field = screen.getByRole('textbox', { name: 'Comment' });
+  await user.type(field, 'First{Enter}Second');
+  expect(inputs).toHaveLength(0);
+  await user.click(screen.getByRole('button', { name: 'Add moment 0:09' }));
+  const button = screen.getByRole('button', { name: 'Publish' });
+  const form = button.closest('form');
+  if (form === null) throw new Error('Missing form');
+  // Raise both submissions before React can publish the new disabled state.
+  act(() => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+  expect(inputs).toEqual([{ body: 'First\nSecond', positionMs: 9876 }]);
+  expect(field.getAttribute('readonly')).not.toBeNull();
+  expect(screen.getByRole('button', { name: 'Remove moment' }).getAttribute('aria-disabled')).toBe(
+    'true',
+  );
+  await act(async () => saved.reject(new Error('enrollment_blocked')));
+  expect(screen.getByRole('alert').textContent).toContain('You are blocked in this course');
+  if (!(field instanceof HTMLTextAreaElement)) throw new Error('Comment field is missing');
+  expect(field.value).toBe('First\nSecond');
+  expect(screen.getByText('Moment 0:09')).toBeTruthy();
+  expect(screen.getByText('Watch this part')).toBeTruthy();
+});
+
+test.each(['comment_body_invalid', 'dependency_unavailable'])(
+  'LD-11 root write failure %s keeps cached rows and the draft',
+  async (code) => {
+    renderPanel({
+      onPublish: async () => {
+        throw new Error(code);
+      },
+    });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('textbox'), 'Keep this');
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByDisplayValue('Keep this')).toBeTruthy();
+    expect(screen.getByText('Watch this part')).toBeTruthy();
+  },
+);
+
+test('LD-12 an edit closes independently, retains an open reply, and focuses Edit', async () => {
+  const own = { ...rootComment, canEdit: true, canRemove: true };
+  const order: string[] = [];
+  renderPanel({
+    page: { threads: [{ root: own, replies: [] }], nextCursor: null },
+    onUpdate: async (_id, body) => {
+      order.push(body);
+      return { ...own, body };
+    },
+    onPublish: async () => {
+      throw new Error('comment_thread_full');
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Reply' }));
+  await user.type(screen.getByRole('textbox', { name: 'Reply' }), 'My draft reply');
+  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  const editor = screen.getByDisplayValue('Watch this part');
+  await user.clear(editor);
+  await user.type(editor, 'Edited body');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(order).toEqual(['Edited body']);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByDisplayValue('My draft reply')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('reply limit');
+  expect(screen.getByDisplayValue('My draft reply')).toBeTruthy();
+});
+
+test('LD-12 cancel restores Delete focus and a failed DELETE leaves the card and confirmation', async () => {
+  const own = { ...rootComment, canEdit: true, canRemove: true };
+  let calls = 0;
+  renderPanel({
+    page: { threads: [{ root: own, replies: [] }], nextCursor: null },
+    onRemove: async () => {
+      calls += 1;
+      throw new Error('dependency_unavailable');
+    },
+  });
+  const user = userEvent.setup();
+  const button = () => screen.getByRole('button', { name: 'Delete' });
+  await user.click(button());
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(document.activeElement).toBe(cancel);
+  await user.click(cancel);
+  expect(document.activeElement).toBe(button());
+  expect(calls).toBe(0);
+  await user.click(button());
+  await user.click(button());
+  expect(calls).toBe(1);
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.getByText('Watch this part')).toBeTruthy();
+  expect(screen.getByText('Delete this comment?')).toBeTruthy();
+});
+
+test('LD-13 displays the date in the selected locale', () => {
+  render(
+    <I18nProvider instance={createI18n('uk')}>
+      <DiscussionPanel
+        page={page}
+        isLoading={false}
+        onRetry={() => {}}
+        positionMs={0}
+        onPublish={async () => rootComment}
+        onUpdate={async () => rootComment}
+        onRemove={async () => {}}
+      />
+    </I18nProvider>,
+  );
+  expect(
+    screen.getByText(
+      new Intl.DateTimeFormat('uk', { dateStyle: 'medium' }).format(
+        new Date(rootComment.createdAt),
+      ),
+    ),
+  ).toBeTruthy();
+});
+
+test('LD-12 a successful reply focuses the parent card when Reply disappears', async () => {
+  const removed = { ...rootComment, removed: true, body: null };
+  const reply = { ...rootComment, id: 'reply', body: 'Reply on tombstone' };
+  function Fixture() {
+    const [discussion, setDiscussion] = useState(page);
+    return (
+      <DiscussionPanel
+        page={discussion}
+        isLoading={false}
+        onRetry={() => {}}
+        positionMs={0}
+        onPublish={async () => {
+          setDiscussion({ threads: [{ root: removed, replies: [reply] }], nextCursor: null });
+          return reply;
+        }}
+        onUpdate={async () => rootComment}
+        onRemove={async () => {}}
+      />
+    );
+  }
+  render(
+    <I18nProvider instance={createI18n('en')}>
+      <Fixture />
+    </I18nProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Reply' }));
+  await user.type(screen.getByRole('textbox', { name: 'Reply' }), 'Reply on tombstone');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.getByText(reply.body)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByText('Comment removed').closest('article'));
+});
+
+test.each([true, false])(
+  'LD-F editing a reply removed by refresh restores focus (parent remains: %s)',
+  async (parentRemains) => {
+    const reply = { ...rootComment, id: 'reply', body: 'Editable reply', canEdit: true };
+    const refresh = deferred<void>();
+    function Fixture() {
+      const [discussion, setDiscussion] = useState<DiscussionPage>({
+        threads: [{ root: rootComment, replies: [reply] }],
+        nextCursor: null,
+      });
+      return (
+        <DiscussionPanel
+          page={discussion}
+          isLoading={false}
+          onRetry={() => {}}
+          positionMs={0}
+          onPublish={async () => rootComment}
+          onUpdate={async (_id, body) => {
+            await refresh.promise;
+            setDiscussion(parentRemains ? page : { threads: [], nextCursor: null });
+            return { ...reply, body };
+          }}
+          onRemove={async () => {}}
+        />
+      );
+    }
+    render(
+      <I18nProvider instance={createI18n('en')}>
+        <Fixture />
+      </I18nProvider>,
+    );
+    const human = userEvent.setup();
+    await human.click(screen.getByRole('button', { name: 'Edit' }));
+    const editor = screen.getByDisplayValue(reply.body);
+    await human.clear(editor);
+    await human.type(editor, 'Edited reply');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await human.click(save);
+    expect(document.activeElement).toBe(save);
+    await act(async () => refresh.resolve());
+    const target = parentRemains
+      ? screen.getByText(rootComment.body).closest('article')
+      : screen.getByRole('heading', { name: 'Discussion' });
+    expect(screen.queryByDisplayValue('Edited reply')).toBeNull();
+    expect(document.activeElement).toBe(target);
+  },
+);
+
+test('LD-F publishes without moving focus after the viewer leaves the discussion', async () => {
+  const published = { ...rootComment, id: 'new', body: 'New thread' };
+  const write = deferred<DiscussionComment>();
+  function Fixture() {
+    const [discussion, setDiscussion] = useState(page);
+    return (
+      <>
+        <button type="button">Outside discussion</button>
+        <DiscussionPanel
+          page={discussion}
+          isLoading={false}
+          onRetry={() => {}}
+          positionMs={0}
+          onPublish={async () => {
+            const comment = await write.promise;
+            setDiscussion({ threads: [{ root: comment, replies: [] }], nextCursor: null });
+            return comment;
+          }}
+          onUpdate={async () => rootComment}
+          onRemove={async () => {}}
+        />
+      </>
+    );
+  }
+  render(
+    <I18nProvider instance={createI18n('en')}>
+      <Fixture />
+    </I18nProvider>,
+  );
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('textbox'), 'New thread');
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  const outside = screen.getByRole('button', { name: 'Outside discussion' });
+  await user.click(outside);
+  await act(async () => write.resolve(published));
+  expect(screen.getByText('New thread')).toBeTruthy();
+  expect(document.activeElement).toBe(outside);
+});

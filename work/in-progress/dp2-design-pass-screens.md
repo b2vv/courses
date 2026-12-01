@@ -15,8 +15,24 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - Order of PRs: LD (lesson, discussion with a rethought comment form, reviews, My learning, order) → PL (player look) → CC (catalog, course page, spacing).
 - Audit fixtures live in the local stack (plan §9, 2026-11-30); removed after the slices are rechecked.
 
+## LD implementation (branch `design-pass-ld`, 2026-12-01)
+- Owner: «Так, починай LD». Code via Codex in six sub-slices, each committed on the branch: LD-a backend and contract (`4d4bddef`), LD-b order and My learning (`bc3944b9`), LD-c lesson layout (`f6b7e0d8`), LD-c2 seek channel (`0fe8b686`), LD-d discussion (`60ee21d5`, helper `2b8d8e69`), LD-e reviews (`a007a886`), fix `804436e5` (a second `role="status"` on a course page without reviews broke two unit tests).
+- Checked on `804436e5`: frontend format, lint, typecheck, rstest 1724/1724; backend `go vet`, `go test ./...` (non-integration).
+- Not checked: Postgres integration tests added in LD-a (not run), e2e (specs updated, not run), browser pass at four viewports, ordered `make check` (needs the owner's consent).
+
+- Browser pass (2026-12-01, local stack built from the branch): `docs/design-pass/evidence/LD.md`. Found and fixed the /learn tab title on client-side navigation (`5fb72f67`). Seen a pre-existing defect outside LD: a non-member on a paid lesson gets «Could not load reviews» (403 on the learning review list; same on `main`).
+- Independent Codex code review: round 1 BLOCK (2 major: a stale pending GET hid a published comment; reply-edit focus lost the parent fallback; 4 minor test gaps) → fixed `e2d6cc23`; round 2 BLOCK (2 minor) → offline form tests `c4491125`; round 3 BLOCK (1 minor, evidence of locked and email-gate states) → `37854bac`; **round 4 PASS** at `37854bac` (no findings). Logs `docs/design-pass/_wip-review-ld-code*.md` (local).
+- Checked on `c4491125`: rstest 1736/1736, lint, typecheck, format; `go test ./...`.
+- Not checked: ordered `make check` (Postgres integration, e2e), 200 % text in the browser, contrast measurement.
+
+- Ordered `make check` (owner: «Так, запускай», 2026-12-01, Kiri, `local-runtime.override.json`):
+  - round 1 at `3a1abfe8`: all steps green up to e2e; e2e 14 failed / 51 did not run / 121 passed. One product defect: the outline `nav` inherited a wrapping flex layout, rows 551 px short of the panel at 1024 (L-audit #10). Thirteen test defects, eight of them a cascade from a new test (ratings LD-11 (и)) that signed in over the shared stored student session. Fixed `871d3b78`.
+  - round 2 at `871d3b78`: e2e 1 failed (subtitles E10, strict mode: the LD-1 «Наступний урок → <title>» link shares the outline link's name) / 41 did not run / 144 passed. Class scanned: only `subtitles.spec.ts` had unscoped lesson-link lookups; scoped to the outline `f6bc59f1`.
+  - **round 3 at `f6bc59f1`: GATE_EXIT=0, e2e 186 passed** (25.3 min).
+- Not checked: 200 % text in the browser, contrast measurement.
+
 ## Next action
-Author: branch `design-pass-ld` from `main`, implement LD (§19.2), then ordered `make check` (needs the owner's consent), independent Codex code review, PR. Then PL, then CC. Not checked yet: nothing implemented; the plan is a static review only.
+PR for `design-pass-ld`; squash-merge on the owner's word. Then PL.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.

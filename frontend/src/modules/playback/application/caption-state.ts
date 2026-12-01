@@ -18,7 +18,6 @@ export function reduceCaptionSelection(
 
 export type CaptionQuery =
   | { readonly mode: 'off'; readonly panel: 'hidden' | 'loading' | 'none-for-track' }
-  | { readonly mode: 'primary' }
   | { readonly mode: 'exact'; readonly language: string; readonly pending?: true };
 
 /** A record for this mount means load happened: prediction can never become authoritative again. */
@@ -37,8 +36,7 @@ export function captionQuery({
   readonly record: CaptionSelectionEvent | null;
   readonly predictedLanguage: string | null;
 }): CaptionQuery {
-  if (locked || emailGated) return { mode: 'off', panel: 'hidden' };
-  if (!ready) return { mode: 'primary' };
+  if (locked || emailGated || !ready) return { mode: 'off', panel: 'hidden' };
   const selection = record?.mount === mount ? record.selection : null;
   if (selection?.state === 'unavailable') return { mode: 'off', panel: 'none-for-track' };
   const language = (

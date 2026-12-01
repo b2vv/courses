@@ -196,9 +196,36 @@ test('Pay24 callback vectors and Pay25 offline status-check purchase unlock the 
     .poll(async () => (await page.request.get(`/api/v1/learn/orders/${started.id}`)).json())
     .toMatchObject({ status: 'paid' });
 
-  await page.goto(`/learn/${callbackCourse.slug}/${callbackCourse.lessonId}`);
-  await expect(page.getByRole('region', { name: 'Обговорення' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Купити курс' })).toHaveCount(0);
+  const openPaidReceipt = async () => {
+    await page.goto(`/orders/${started.id}`);
+    await expect(page).toHaveURL(`/orders/${started.id}`);
+    await expect(
+      page.getByRole('main').getByText('WayForPay callback', { exact: true }),
+    ).toBeVisible();
+    const courseLink = page.getByRole('link', { name: 'Перейти до курсу' });
+    await expect(courseLink).toHaveAttribute('href', `/learn/${callbackCourse.slug}`);
+    expect((await courseLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await courseLink.click();
+    await expect(page).toHaveURL(`/learn/${callbackCourse.slug}/${callbackCourse.lessonId}`);
+    await expect(page.getByRole('region', { name: 'Обговорення' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Купити курс' })).toHaveCount(0);
+  };
+  await openPaidReceipt();
+
+  const archiver = await browser.newContext({ baseURL, storageState: authStatePath('admin') });
+  try {
+    const current = await archiver.request.get(`/api/v1/admin/courses/${callbackCourse.courseId}`);
+    expect(current.status(), await current.text()).toBe(200);
+    const course = token(await current.json());
+    const archived = await archiver.request.post(`/api/v1/admin/courses/${course.id}/status`, {
+      data: { expectedUpdatedAt: course.updatedAt, status: 'archived' },
+      headers: origin(baseURL),
+    });
+    expect(archived.status(), await archived.text()).toBe(200);
+  } finally {
+    await archiver.close();
+  }
+  await openPaidReceipt();
 
   const beforeStub = (await (await page.request.get('http://localhost:8090/debug')).json()) as {
     payCount: number;
@@ -208,7 +235,7 @@ test('Pay24 callback vectors and Pay25 offline status-check purchase unlock the 
   await page.getByRole('button', { name: 'Купити курс' }).click();
   await expect(page).toHaveURL(new RegExp(`/orders/[0-9a-f-]{36}[?]course=${statusCourse.slug}$`));
   await expect(
-    page.getByText('Чекаємо підтвердження оплати. Сторінка оновиться сама.'),
+    page.getByText('Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.'),
   ).toBeVisible();
   const payButton = page.getByRole('button', { name: 'Перейти до оплати' });
   expect((await payButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

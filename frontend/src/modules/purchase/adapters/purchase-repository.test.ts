@@ -39,6 +39,24 @@ test('starts a purchase with the idempotency key and maps the order', async () =
   expect(accept).toBe('application/json');
 });
 
+test('maps course metadata from both purchase responses', async () => {
+  const detailedOrder = { ...order, courseTitle: 'Go basics', courseSlug: 'go-basics' };
+  server.use(
+    http.post(`${apiOrigin()}/api/v1/learn/courses/${courseId}/purchase`, () =>
+      HttpResponse.json(detailedOrder, { status: 201 }),
+    ),
+    http.get(`${apiOrigin()}/api/v1/learn/orders/${orderId}`, () =>
+      HttpResponse.json(detailedOrder),
+    ),
+  );
+  const repository = createApiPurchaseRepository();
+  expect(await repository.start(courseId, 'purchase-1')).toEqual({
+    ok: true,
+    value: detailedOrder,
+  });
+  expect(await repository.status(orderId)).toEqual({ ok: true, value: detailedOrder });
+});
+
 test('reads the order status and refuses a malformed order', async () => {
   server.use(
     http.get(`${apiOrigin()}/api/v1/learn/orders/${orderId}`, () =>

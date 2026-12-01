@@ -57,6 +57,9 @@ export type PublicReviewPage = {
   readonly items: readonly Review[];
   readonly nextCursor: string | null;
 };
+export type LearningReviewPage = Omit<PublicReviewPage, 'items'> & {
+  readonly items: readonly (Review & { readonly isOwn?: boolean | undefined })[];
+};
 export type OwnReview = { readonly review: Review | null; readonly eligibility: string };
 export type ReviewWrite = { readonly stars: number; readonly body: string };
 export function reviewPercent(completedLessons: number, totalLessons: number): number {

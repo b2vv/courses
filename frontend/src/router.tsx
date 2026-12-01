@@ -10,6 +10,7 @@ import { createLearnDependencies } from './app/composition/learn';
 import { createTeachDependencies } from './app/composition/teach';
 import { createEnrollmentDependencies } from './app/composition/enrollment';
 import { detectLocale } from './app/composition/locale';
+import { createAcknowledgedDeletions } from './app/composition/acknowledged-deletions';
 import { createTranscriptHistory } from './app/composition/transcript-history';
 import { parseUrlSearch, stringifyUrlSearch } from './app/router/url-search';
 import { routeTree } from './routeTree.gen';
@@ -50,6 +51,7 @@ export function getRouter() {
       // Top level rather than inside `admin`: the editor writes it, and the identity sweep in
       // `__root` clears it, so neither owns it.
       transcriptHistory: createTranscriptHistory(),
+      acknowledgedDeletions: createAcknowledgedDeletions(queryClient),
     },
     defaultPreload: 'intent',
     parseSearch: parseUrlSearch,

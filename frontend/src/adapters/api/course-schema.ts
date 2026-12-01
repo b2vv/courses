@@ -63,6 +63,11 @@ export const publicReviewPageSchema = z.object({
   items: z.array(reviewSchema).max(20),
   nextCursor: z.string().nullable(),
 });
+export const learningReviewPageSchema = publicReviewPageSchema
+  .extend({
+    items: z.array(reviewSchema.safeExtend({ isOwn: z.boolean().optional() }).strict()).max(20),
+  })
+  .strict();
 export const ownReviewSchema = z.object({
   review: reviewSchema.nullable(),
   eligibility: z.string(),

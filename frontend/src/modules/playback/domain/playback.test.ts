@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@rstest/core';
-import { nextLesson, type LearningCourse, type LearningLesson } from './playback';
+import { nextLesson, previousLesson, type LearningCourse, type LearningLesson } from './playback';
 
 function lesson(
   id: string,
@@ -64,5 +64,21 @@ describe('nextLesson', () => {
     const next = nextLesson(c, 'a');
     expect(next?.id).toBe('b');
     expect(next?.locked).toBe(true);
+  });
+});
+
+describe('previousLesson', () => {
+  test('reverses the outline order across empty modules and preserves the locked neighbour', () => {
+    const locked = lesson('b', 2, { locked: true });
+    const c = course([
+      { id: 'm1', title: 'One', lessons: [lesson('a', 1), locked] },
+      { id: 'm2', title: 'Empty', lessons: [] },
+      { id: 'm3', title: 'Three', lessons: [lesson('c', 1)] },
+    ]);
+    expect(previousLesson(c, 'a')).toBeNull();
+    expect(previousLesson(c, 'b')?.id).toBe('a');
+    expect(previousLesson(c, 'c')).toBe(locked);
+    expect(previousLesson(c, 'missing')).toBeNull();
+    expect(nextLesson(c, locked.id)?.id).toBe('c');
   });
 });
