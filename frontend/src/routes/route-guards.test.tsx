@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { Profiler, StrictMode } from 'react';
+import { UNSAFE_PortalProvider } from 'react-aria';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -434,7 +435,11 @@ function adminTree(owner: AuthenticatedUser): CourseTree {
   };
 }
 
-function renderRouter(router: ReturnType<typeof createTestRouter>, onCommit?: () => void) {
+function renderRouter(
+  router: ReturnType<typeof createTestRouter>,
+  onCommit?: () => void,
+  portalHost?: HTMLElement,
+) {
   const app = (
     <QueryClientProvider client={router.options.context.queryClient}>
       <RouterProvider router={router} />
@@ -448,6 +453,15 @@ function renderRouter(router: ReturnType<typeof createTestRouter>, onCommit?: ()
         {app}
       </Profiler>
     ),
+    portalHost === undefined
+      ? undefined
+      : {
+          wrapper: ({ children }) => (
+            <UNSAFE_PortalProvider getContainer={() => portalHost}>
+              {children}
+            </UNSAFE_PortalProvider>
+          ),
+        },
   );
 }
 
@@ -2139,6 +2153,7 @@ async function captionRouteFixture({
   discussionWrites,
   reviewRepository,
   onCommit,
+  portalHost,
   paid = false,
   locale = 'en',
 }: {
@@ -2150,9 +2165,12 @@ async function captionRouteFixture({
   read?: TranscriptRepository['getLessonTranscript'];
   readDocument?: DocumentRepository['getLearnLessonDocument'];
   readDiscussion?: DiscussionRepository['list'];
-  discussionWrites?: Partial<Pick<DiscussionRepository, 'publish' | 'update' | 'remove'>>;
+  discussionWrites?: Partial<
+    Pick<DiscussionRepository, 'publish' | 'update' | 'remove' | 'report'>
+  >;
   reviewRepository?: NonNullable<CourseAccessOverrides['reviews']>;
   onCommit?: () => void;
+  portalHost?: HTMLElement;
   paid?: boolean;
   locale?: Locale;
 } = {}) {
@@ -2271,7 +2289,7 @@ async function captionRouteFixture({
     readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
-  const view = renderRouter(router, onCommit);
+  const view = renderRouter(router, onCommit, portalHost);
   multilingualTeardown.push(() => {
     view.unmount();
     router.options.context.queryClient.clear();
@@ -4986,6 +5004,122 @@ test('LD-W offline transport failures keep the submitted comment and review draf
     act(() => onlineManager.setOnline(true));
   }
 });
+
+test.each([
+  { action: 'reply', open: 'Reply', submit: 'Send', method: 'post' },
+  { action: 'edit', open: 'Edit', submit: 'Save', method: 'patch' },
+  { action: 'delete comment', open: 'Delete', submit: 'Delete', method: 'delete' },
+  { action: 'report', open: null, submit: 'Report', method: 'post' },
+  { action: 'delete review', open: 'Delete', submit: 'Delete', method: 'delete' },
+] as const)(
+  'LD-W an offline $action fails in place without replay on reconnect',
+  async (scenario) => {
+    const lessonId = '30000000-0000-4000-8000-000000000001';
+    const courseId = '10000000-0000-4000-8000-000000000001';
+    const reviewDeletion = scenario.action === 'delete review';
+    const comment =
+      scenario.action === 'report' ? { ...ldComment, canEdit: false, canRemove: false } : ldComment;
+    const discussionApi = createApiDiscussionRepository();
+    if (discussionApi.report === undefined) throw new Error('Missing discussion report API');
+    const portalHost = reviewDeletion ? document.createElement('div') : undefined;
+    if (portalHost !== undefined) {
+      // Keep the modal's React event listeners off document.body, which later route tests share.
+      document.body.append(portalHost);
+      multilingualTeardown.push(() => portalHost.remove());
+    }
+    const { router } = await captionRouteFixture({
+      ...(portalHost === undefined ? {} : { portalHost }),
+      readDiscussion: async () => ({
+        ok: true,
+        value: { threads: [{ root: comment, replies: [] }], nextCursor: null },
+      }),
+      discussionWrites: {
+        publish: discussionApi.publish,
+        update: discussionApi.update,
+        remove: discussionApi.remove,
+        report: discussionApi.report,
+      },
+      reviewRepository: {
+        ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: ldReview } }),
+        deleteReview: createApiCourseRepository().deleteReview,
+      },
+    });
+    const human = userEvent.setup();
+    const region = within(
+      screen.getByRole('region', { name: reviewDeletion ? 'Your review' : 'Discussion' }),
+    );
+    const originalBody = reviewDeletion ? ldReview.body : comment.body;
+    const original = await region.findByText(originalBody);
+    const article = original.closest('article');
+    if (article === null) throw new Error('Missing comment or review card');
+    const card = within(article);
+    if (scenario.open !== null) {
+      await human.click(card.getByRole('button', { name: scenario.open }));
+    }
+    const form = reviewDeletion
+      ? within(await screen.findByRole('dialog', { name: 'Delete review?' }))
+      : card;
+    const draft = 'Keep this offline draft';
+    let expectedBody: unknown = null;
+    let path = `/learn/comments/${comment.id}`;
+    if (reviewDeletion) path = `/learn/courses/${courseId}/review`;
+    if (scenario.action === 'report') path += '/reports';
+    if (scenario.action === 'reply') {
+      path = `/learn/lessons/${lessonId}/comments`;
+      await human.type(form.getByRole('textbox', { name: 'Reply' }), draft);
+      expectedBody = { body: draft, parentId: comment.id };
+    }
+    if (scenario.action === 'edit') {
+      const editor = form.getByDisplayValue(comment.body);
+      await human.clear(editor);
+      await human.type(editor, draft);
+      expectedBody = { body: draft };
+    }
+    const requests: unknown[] = [];
+    server.use(
+      http[scenario.method](`${apiOrigin()}/api/v1${path}`, async ({ request }) => {
+        requests.push(request.body === null ? null : await request.json());
+        return HttpResponse.error();
+      }),
+    );
+    const client = router.options.context.queryClient;
+    const cache = client.getMutationCache();
+    const paused: boolean[] = [];
+    const unsubscribe = cache.subscribe(({ mutation }) => {
+      if (mutation !== undefined) paused.push(mutation.state.isPaused);
+    });
+    act(() => onlineManager.setOnline(false));
+    try {
+      await human.click(form.getByRole('button', { name: scenario.submit }));
+      expect((await form.findByRole('alert')).textContent).toBe(
+        reviewDeletion
+          ? 'Could not delete the review, try again'
+          : 'The service is unavailable. Try again.',
+      );
+      if (scenario.action === 'reply' || scenario.action === 'edit') {
+        expect(form.getByDisplayValue(draft)).toBeTruthy();
+      }
+      if (scenario.action !== 'edit') {
+        expect(card.getByText(originalBody).isConnected).toBe(true);
+      }
+      if (scenario.action === 'delete comment')
+        expect(form.getByText('Delete this comment?')).toBeTruthy();
+      expect(
+        cache.getAll().map(({ state }) => ({ status: state.status, isPaused: state.isPaused })),
+      ).toEqual([{ status: 'error', isPaused: false }]);
+      expect(paused).not.toContain(true);
+      expect(requests).toEqual([expectedBody]);
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await client.resumePausedMutations();
+      });
+      expect(requests).toEqual([expectedBody]);
+    } finally {
+      unsubscribe();
+      act(() => onlineManager.setOnline(true));
+    }
+  },
+);
 
 test('LD-P a review save replaces a pending cold list read', async () => {
   const oldRead = holdRequest();
