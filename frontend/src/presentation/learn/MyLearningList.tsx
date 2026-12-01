@@ -15,23 +15,42 @@ export function MyLearningList({ items }: { readonly items: readonly MembershipC
     <section aria-labelledby="my-learning-title">
       <h1 id="my-learning-title">{t('enrollment.myLearning.title')}</h1>
       <ul className="my-learning-list">
-        {items.map((item) => (
-          <li key={item.courseId} className="my-learning-card">
-            <h2>{item.title}</h2>
-            <p className={`ui-pill ui-pill--${item.state === 'blocked' ? 'warning' : 'success'}`}>
-              {item.state === 'blocked' ? t('enrollment.blocked') : t('enrollment.member')}
-            </p>
-            {item.state === 'blocked' && <output>{t('enrollment.blockedNote')}</output>}
-            <ProgressBar
-              label={t('enrollment.progressLabel')}
-              value={item.progressPercent}
-              minValue={0}
-              maxValue={100}
-              valueLabel={t('enrollment.progress', { percent: item.progressPercent })}
-            />
-            <Link href={`/learn/${item.slug}`}>{t('enrollment.startLearning')}</Link>
-          </li>
-        ))}
+        {items.map((item) => {
+          const href = `/learn/${item.slug}`;
+          return (
+            <li key={item.courseId} className="my-learning-card">
+              <h2>
+                <Link href={href}>{item.title}</Link>
+              </h2>
+              {item.state === 'blocked' && (
+                <>
+                  <p className="ui-pill ui-pill--warning">{t('enrollment.myLearning.blocked')}</p>
+                  <output>{t('enrollment.blockedNote')}</output>
+                </>
+              )}
+              {item.lessonCount === 0 ? (
+                <p>{t('catalog.comingSoon')}</p>
+              ) : (
+                <>
+                  <ProgressBar
+                    label={t('enrollment.progressLabel')}
+                    value={item.progressPercent}
+                    minValue={0}
+                    maxValue={100}
+                    valueLabel={t('enrollment.progress', { percent: item.progressPercent })}
+                  />
+                  <Link href={href} className="ui-button ui-button--primary">
+                    {t(
+                      item.progressPercent > 0
+                        ? 'enrollment.myLearning.continue'
+                        : 'enrollment.myLearning.start',
+                    )}
+                  </Link>
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

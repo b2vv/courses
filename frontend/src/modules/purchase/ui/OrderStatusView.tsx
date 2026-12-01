@@ -7,7 +7,7 @@ import { purchaseErrorKey } from './LockedLessonPanel';
 type OrderStatusViewProps = {
   readonly order: PurchaseOrder | undefined;
   readonly error?: PurchaseErrorCode;
-  readonly courseHref: string;
+  readonly courseSlug: string | undefined;
   readonly isRetrying: boolean;
   readonly retryError?: PurchaseErrorCode;
   readonly onRetry: () => void;
@@ -33,10 +33,20 @@ export function submitCheckoutForm(checkout: CheckoutForm): void {
   else form.submit();
 }
 
+export function OrderNotFound() {
+  const { t } = useTranslation();
+  return (
+    <section className="order-status" role="alert">
+      <h1>{t('learn.purchase.orderNotFound')}</h1>
+      <Link href="/courses">{t('learn.purchase.toCatalog')}</Link>
+    </section>
+  );
+}
+
 export function OrderStatusView({
   order,
   error,
-  courseHref,
+  courseSlug,
   isRetrying,
   retryError,
   onRetry,
@@ -45,6 +55,11 @@ export function OrderStatusView({
   onCheckout,
 }: OrderStatusViewProps) {
   const { t, i18n } = useTranslation();
+  const courseHref = courseSlug === undefined ? '/courses' : `/learn/${courseSlug}`;
+  const backLabel = t(
+    courseSlug === undefined ? 'learn.purchase.toCatalog' : 'learn.purchase.backToCourse',
+  );
+  if (error === 'order_not_found') return <OrderNotFound />;
   if (order === undefined) {
     if (error === undefined)
       return (
@@ -57,7 +72,7 @@ export function OrderStatusView({
       <section className="order-status" role="alert">
         <h1>{t('learn.purchase.title')}</h1>
         <p>{t(`learn.purchase.errors.${purchaseErrorKey(error)}`)}</p>
-        <Link href={courseHref}>{t('learn.purchase.backToCourse')}</Link>
+        <Link href={courseHref}>{backLabel}</Link>
       </section>
     );
   }
@@ -65,16 +80,23 @@ export function OrderStatusView({
   return (
     <section className="order-status" data-status={order.status}>
       <h1>{t('learn.purchase.title')}</h1>
+      {courseSlug !== undefined && order.courseTitle && (
+        <p className="order-status-course">{order.courseTitle}</p>
+      )}
       <p className="order-status-amount ui-mono">{amount}</p>
       {/* One live region whose text changes, so the outcome is announced once. */}
       <output className="order-status-state">{t(`learn.purchase.status.${order.status}`)}</output>
-      {order.status === 'paid' && <Link href={courseHref}>{t('learn.purchase.openCourse')}</Link>}
+      {order.status === 'paid' && (
+        <Link href={courseHref} className="ui-button ui-button--primary">
+          {courseSlug === undefined ? backLabel : t('learn.purchase.openCourse')}
+        </Link>
+      )}
       {order.status === 'failed' && (
         <div className="order-status-actions">
           <Button type="button" onPress={onRetry} isDisabled={isRetrying}>
             {isRetrying ? t('learn.purchase.starting') : t('learn.purchase.retry')}
           </Button>
-          <Link href={courseHref}>{t('learn.purchase.backToCourse')}</Link>
+          <Link href={courseHref}>{backLabel}</Link>
         </div>
       )}
       {order.status === 'pending' && (
@@ -82,7 +104,7 @@ export function OrderStatusView({
           <Button type="button" onPress={onCheckout} isDisabled={isCheckingOut}>
             {isCheckingOut ? t('learn.purchase.redirecting') : t('learn.purchase.checkout')}
           </Button>
-          <Link href={courseHref}>{t('learn.purchase.backToCourse')}</Link>
+          <Link href={courseHref}>{backLabel}</Link>
         </div>
       )}
       {checkoutError !== undefined && (

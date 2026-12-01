@@ -459,6 +459,9 @@ test.each(['student', 'instructor', 'admin'] satisfies Role[])(
     renderRouter(router);
 
     expect(router.state.location.href).toBe('/learn');
+    expect(router.state.matches.find((match) => match.routeId === '/learn')?.meta).toEqual([
+      { title: 'Моє навчання — CourseForge' },
+    ]);
     // The harness wires myMemberships → empty, so the list renders its empty state.
     expect(screen.getByText('Ви ще не записалися на жоден курс.')).toBeTruthy();
     expect(screen.queryByText('Сторінку не знайдено')).toBeNull();
@@ -1232,6 +1235,59 @@ function paidCourse(): LearningCourse {
   };
 }
 
+test.each(['no modules', 'empty module', 'lessons without a continue target'] as const)(
+  'renders the course entry for %s without loading membership',
+  async (outline) => {
+    const student = user('student');
+    const course = paidCourse();
+    const modules =
+      outline === 'no modules'
+        ? []
+        : outline === 'empty module'
+          ? course.modules.map((module) => ({ ...module, lessons: [] }))
+          : course.modules;
+    let membershipReads = 0;
+    const membership: EnrollmentRepository['membership'] = async () => {
+      membershipReads += 1;
+      return { ok: true, value: { member: false, state: null } };
+    };
+    answerWith(student);
+    const router = createTestRouter(
+      `/learn/${course.slug}`,
+      student,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      { getCourse: async () => ({ ok: true, value: { ...course, modules } }) },
+      transcriptStub,
+      discussionStub,
+      undefined,
+      purchaseStub,
+      { membership },
+    );
+
+    await router.load();
+    renderRouter(router);
+
+    expect(router.state.location.pathname).toBe(`/learn/${course.slug}`);
+    if (outline === 'lessons without a continue target') {
+      expect(screen.getByRole('heading', { name: 'Ваше навчання' })).toBeTruthy();
+      expect(screen.queryByText('Уроки цього курсу ще готуються')).toBeNull();
+    } else {
+      expect(screen.getByRole('heading', { level: 1, name: course.title })).toBeTruthy();
+      expect(screen.getByText('Уроки цього курсу ще готуються')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Перейти до каталогу' }).getAttribute('href')).toBe(
+        '/courses',
+      );
+    }
+    expect(membershipReads).toBe(0);
+    const { enrollment, queryClient } = router.options.context;
+    expect(queryClient.getQueryState(enrollment.myMemberships().queryKey)).toBeUndefined();
+  },
+);
+
 const pendingOrder: PurchaseOrder = {
   id: '60000000-0000-4000-8000-000000000009',
   courseId: '10000000-0000-4000-8000-000000000009',
@@ -1312,7 +1368,9 @@ test('Pay11 a locked lesson offers the purchase and requests no lesson content',
   await waitFor(() => expect(router.state.location.pathname).toBe(`/orders/${pendingOrder.id}`));
   expect(router.state.location.search).toEqual({ course: course.slug });
   expect(
-    await screen.findByText('Чекаємо підтвердження оплати. Сторінка оновиться сама.'),
+    await screen.findByText(
+      'Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.',
+    ),
   ).toBeTruthy();
   expect(keys).toHaveLength(1);
   expect(contentRequests).toEqual([]);
@@ -1398,41 +1456,55 @@ test('a paid order survives the checkout-409 then already-owned retry race', asy
   expect(keys).toHaveLength(1);
 });
 
-test('Pay13 a paid order re-reads the course outline so its lessons unlock', async () => {
-  const student = user('student');
-  const paid: PurchaseOrder = { ...pendingOrder, status: 'paid', paidAt: '2026-10-01T10:01:00Z' };
-  answerWith(student);
-  const router = createTestRouter(
-    `/orders/${paid.id}?course=paid-go`,
-    student,
-    'uk',
-    [],
-    {},
-    [],
-    {},
-    {
-      getCourse: async () => ({ ok: true, value: paidCourse() }),
-    },
-    transcriptStub,
-    discussionStub,
-    undefined,
-    recordingPurchase([], [], () => paid),
-  );
-  await router.load();
-  // The outline was cached before the purchase, as it is after visiting a locked lesson.
-  const { queryClient, learn } = router.options.context;
-  await queryClient.prefetchQuery(learn.course('paid-go'));
-  renderRouter(router);
+test.each([
+  { search: '', metadata: { courseTitle: 'Paid Go', courseSlug: 'paid-go' } },
+  { search: '?course=legacy-slug', metadata: { courseTitle: 'Paid Go', courseSlug: 'paid-go' } },
+  { search: '?course=paid-go', metadata: {} },
+])(
+  'Pay13 a paid order re-reads the course outline with search "$search"',
+  async ({ search, metadata }) => {
+    const student = user('student');
+    const paid: PurchaseOrder = {
+      ...pendingOrder,
+      ...metadata,
+      status: 'paid',
+      paidAt: '2026-10-01T10:01:00Z',
+    };
+    answerWith(student);
+    const router = createTestRouter(
+      `/orders/${paid.id}${search}`,
+      student,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      {
+        getCourse: async () => ({ ok: true, value: paidCourse() }),
+      },
+      transcriptStub,
+      discussionStub,
+      undefined,
+      recordingPurchase([], [], () => paid),
+    );
+    await router.load();
+    // The outline was cached before the purchase, as it is after visiting a locked lesson.
+    const { queryClient, learn } = router.options.context;
+    await queryClient.prefetchQuery(learn.course('paid-go'));
+    renderRouter(router);
 
-  expect(await screen.findByText('Оплату зараховано — курс відкрито.')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Перейти до курсу' }).getAttribute('href')).toBe(
-    '/learn/paid-go',
-  );
-  // Not mounted here, so it is marked stale and re-read when the course opens again.
-  await waitFor(() =>
-    expect(queryClient.getQueryState(learningCourseQueryKey('paid-go'))?.isInvalidated).toBe(true),
-  );
-});
+    expect(await screen.findByText('Оплату зараховано — курс відкрито.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Перейти до курсу' }).getAttribute('href')).toBe(
+      '/learn/paid-go',
+    );
+    // Not mounted here, so it is marked stale and re-read when the course opens again.
+    await waitFor(() =>
+      expect(queryClient.getQueryState(learningCourseQueryKey('paid-go'))?.isInvalidated).toBe(
+        true,
+      ),
+    );
+  },
+);
 
 test('an unsafe course slug on the order page is dropped from the way back', async () => {
   const student = user('student');
@@ -1453,11 +1525,43 @@ test('an unsafe course slug on the order page is dropped from the way back', asy
   );
   await router.load();
   renderRouter(router);
-  expect(await screen.findByRole('link', { name: 'Повернутися до курсу' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Повернутися до курсу' }).getAttribute('href')).toBe(
-    '/courses',
-  );
+  const catalog = await screen.findByRole('link', { name: 'До каталогу' });
+  expect(catalog.getAttribute('href')).toBe('/courses');
+  expect(screen.queryByRole('link', { name: 'Повернутися до курсу' })).toBeNull();
 });
+
+test.each([pendingOrder.id, 'invalid-id'])(
+  'shows the missing-order heading at %s',
+  async (orderId) => {
+    const student = user('student');
+    answerWith(student);
+    const purchase: PurchaseRepository = {
+      ...purchaseStub,
+      status: async () => ({ ok: false, error: { code: 'order_not_found' } }),
+    };
+    const router = createTestRouter(
+      `/orders/${orderId}?course=paid-go`,
+      student,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      {},
+      transcriptStub,
+      discussionStub,
+      undefined,
+      purchase,
+    );
+    await router.load();
+    renderRouter(router);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Замовлення не знайдено' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'До каталогу' }).getAttribute('href')).toBe('/courses');
+  },
+);
 
 // Mount the actual guarded editor with real query adapters and controlled ports.
 async function multilingualEditor(ready = true) {

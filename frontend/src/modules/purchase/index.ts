@@ -16,5 +16,5 @@ export { createApiCourseGrantRepository } from './adapters/course-grant-reposito
 export { createApiPurchaseRepository } from './adapters/purchase-repository';
 
 // UI.
-export { OrderStatusView, submitCheckoutForm } from './ui/OrderStatusView';
+export { OrderNotFound, OrderStatusView, submitCheckoutForm } from './ui/OrderStatusView';
 export { LockedLessonPanel, purchaseErrorKey } from './ui/LockedLessonPanel';

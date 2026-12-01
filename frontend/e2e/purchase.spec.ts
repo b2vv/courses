@@ -207,7 +207,7 @@ test('Pay11 Pay13 Pay10 Pay09 a student without access sees the outline, opens t
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/orders/[0-9a-f-]{36}\\?course=${slug}$`));
   await expect(
-    page.getByText('Чекаємо підтвердження оплати. Сторінка оновиться сама.'),
+    page.getByText('Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.'),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Повернутися до курсу' })).toHaveAttribute(
     'href',

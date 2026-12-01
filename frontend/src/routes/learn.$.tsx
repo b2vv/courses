@@ -38,6 +38,8 @@ import {
   shouldGateLessonPlayback,
 } from '../presentation/learn/EmailVerificationGate';
 import { pageTitleHead } from '../app/composition/page-title';
+import { Link } from '../presentation/ui';
+import { useTranslation } from 'react-i18next';
 
 export const Route = createFileRoute('/learn/$')({
   ssr: false,
@@ -52,7 +54,11 @@ export const Route = createFileRoute('/learn/$')({
         abortController.signal,
         { fresh: true },
       );
-      if (course.continueLessonId === null) return { lessonRoute: null };
+      if (
+        !course.modules.some((module) => module.lessons.length > 0) ||
+        course.continueLessonId === null
+      )
+        return { lessonRoute: null, course };
       throw redirect({
         to: '/learn/$',
         params: { _splat: `${course.slug}/${course.continueLessonId}` },
@@ -95,9 +101,26 @@ export const Route = createFileRoute('/learn/$')({
 });
 
 function LessonRoute() {
-  const { lessonRoute } = Route.useRouteContext();
-  if (lessonRoute === null) return <LearnEmptyState />;
+  const { lessonRoute, course } = Route.useRouteContext();
+  if (lessonRoute === null) {
+    return course?.modules.every((module) => module.lessons.length === 0) ? (
+      <LearnComingSoon title={course.title} />
+    ) : (
+      <LearnEmptyState />
+    );
+  }
   return <LessonRoutePlayer slug={lessonRoute.slug} lessonId={lessonRoute.lessonId} />;
+}
+
+function LearnComingSoon({ title }: { readonly title: string }) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h1>{title}</h1>
+      <p>{t('learn.lessonsComingSoon')}</p>
+      <Link href="/courses">{t('catalog.goToCatalog')}</Link>
+    </section>
+  );
 }
 
 function LessonRoutePlayer({

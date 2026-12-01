@@ -143,6 +143,9 @@ export const en = {
       progress: '{{percent}}% complete',
       progressLabel: 'Course progress',
       myLearning: {
+        start: 'Start',
+        continue: 'Continue',
+        blocked: 'Access restricted',
         title: 'My learning',
         empty: 'You have not enrolled in any courses yet.',
         browse: 'Browse courses',
@@ -325,6 +328,7 @@ export const en = {
       lessons_other: '{{count}} lessons',
     },
     learn: {
+      lessonsComingSoon: 'Lessons for this course are still being prepared',
       title: 'Your learning',
       empty: 'Courses will appear here when learning access opens.',
       accessDenied: 'Course access unavailable',
@@ -345,9 +349,12 @@ export const en = {
         loading: 'Loading the order…',
         retry: 'Try again',
         openCourse: 'Go to the course',
+        orderNotFound: 'Order not found',
+        toCatalog: 'Go to the catalog',
         backToCourse: 'Back to the course',
         status: {
-          pending: 'Waiting for the payment to be confirmed. This page updates by itself.',
+          pending:
+            'Payment is still pending. If you have already paid, this page will update automatically.',
           paid: 'Payment received — the course is open.',
           failed: 'The payment did not go through. You can try again.',
         },
