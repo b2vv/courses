@@ -145,7 +145,8 @@ func (fake *fakeRepository) InsertReviewReport(_ context.Context, reviewID, acto
 	fake.reviewReports[reviewID+actor] = true
 	return nil
 }
-func (fake *fakeRepository) DismissReviewReports(context.Context, string, string, time.Time) error {
+func (fake *fakeRepository) DismissReviewReports(_ context.Context, _, _ string, _ time.Time, audit ports.ModerationLogEntry) error {
+	fake.moderationLogs = append(fake.moderationLogs, audit)
 	return nil
 }
 func (fake *fakeRepository) RemoveReview(_ context.Context, id, actor, _ string, _ *string, now time.Time) error {
@@ -229,7 +230,7 @@ func (fake *fakeRepository) UpdateBody(_ context.Context, id, _ string, body str
 	fake.comments[id], fake.updated = record, body
 	return record, nil
 }
-func (fake *fakeRepository) Remove(_ context.Context, id, actorID string, now time.Time) error {
+func (fake *fakeRepository) Remove(_ context.Context, id, actorID string, now time.Time, audit *ports.ModerationLogEntry) error {
 	record, err := fake.Get(context.Background(), actorID, id)
 	if err != nil {
 		return err
@@ -237,6 +238,9 @@ func (fake *fakeRepository) Remove(_ context.Context, id, actorID string, now ti
 	record.Comment.Body, record.Comment.RemovedAt = "", &now
 	record.Comment.RemovedBy = &actorID
 	fake.comments[id] = record
+	if audit != nil {
+		fake.moderationLogs = append(fake.moderationLogs, *audit)
+	}
 	return nil
 }
 
@@ -253,16 +257,13 @@ func (fake *fakeRepository) InsertReport(_ context.Context, report domain.Report
 	fake.reports = append(fake.reports, report)
 	return nil
 }
-func (fake *fakeRepository) DismissReports(_ context.Context, commentID, _ string, _ time.Time) error {
+func (fake *fakeRepository) DismissReports(_ context.Context, commentID, _ string, _ time.Time, audit ports.ModerationLogEntry) error {
 	fake.dismissed = append(fake.dismissed, commentID)
+	fake.moderationLogs = append(fake.moderationLogs, audit)
 	return nil
 }
 func (fake *fakeRepository) ListQueue(context.Context, string, string, int) (ports.QueuePage, error) {
 	return fake.queue, nil
-}
-func (fake *fakeRepository) WriteModerationLog(_ context.Context, entry ports.ModerationLogEntry) error {
-	fake.moderationLogs = append(fake.moderationLogs, entry)
-	return nil
 }
 
 func newFake() *fakeRepository {

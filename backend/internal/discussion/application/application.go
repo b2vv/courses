@@ -275,16 +275,6 @@ func (service *Service) Publish(ctx context.Context, actor Actor, request Publis
 	if err != nil {
 		return Comment{}, err
 	}
-	if record.Comment.ID != "" {
-		fresh, getErr := service.repository.Get(ctx, actor.UserID, record.Comment.ID)
-		if getErr != nil {
-			return Comment{}, getErr
-		}
-		record = fresh
-	}
-	if record.Course.OwnerID == "" {
-		record.Course = facts.Course
-	}
 	return service.present(record, actor), nil
 }
 
@@ -310,9 +300,6 @@ func (service *Service) Update(ctx context.Context, actor Actor, commentID, body
 	if err != nil {
 		return Comment{}, err
 	}
-	if updated.Course.OwnerID == "" {
-		updated.Course = record.Course
-	}
 	return service.present(updated, actor), nil
 }
 
@@ -327,16 +314,15 @@ func (service *Service) Remove(ctx context.Context, actor Actor, commentID strin
 	if record.Comment.RemovedAt != nil {
 		return nil
 	}
-	if err := service.repository.Remove(ctx, commentID, actor.UserID, service.now()); err != nil {
-		return err
-	}
+	now := service.now()
+	var audit *ports.ModerationLogEntry
 	if domain.IsModeration(actor, record.Comment) {
-		return service.repository.WriteModerationLog(ctx, ports.ModerationLogEntry{
+		audit = &ports.ModerationLogEntry{
 			CourseID: record.CourseID, CommentID: commentID, ActorID: actor.UserID,
-			ActorRole: actorRole(actor), Action: "remove", CreatedAt: service.now(),
-		})
+			ActorRole: actorRole(actor), Action: "remove", CreatedAt: now,
+		}
 	}
-	return nil
+	return service.repository.Remove(ctx, commentID, actor.UserID, now, audit)
 }
 
 func (service *Service) ReportComment(ctx context.Context, actor Actor, commentID string) error {
@@ -566,10 +552,11 @@ func (service *Service) DismissReviewReports(ctx context.Context, actor Actor, r
 	if !utf8.ValidString(reason) || utf8.RuneCountInString(reason) < 1 || utf8.RuneCountInString(reason) > 500 {
 		return domain.ErrInvalidRequest
 	}
-	if err := service.repository.DismissReviewReports(ctx, reviewID, actor.UserID, service.now()); err != nil {
-		return err
-	}
-	return service.repository.WriteModerationLog(ctx, ports.ModerationLogEntry{CourseID: review.CourseID, ReviewID: reviewID, ActorID: actor.UserID, ActorRole: actorRole(actor), Action: "dismiss", Reason: &reason, CreatedAt: service.now()})
+	now := service.now()
+	return service.repository.DismissReviewReports(ctx, reviewID, actor.UserID, now, ports.ModerationLogEntry{
+		CourseID: review.CourseID, ReviewID: reviewID, ActorID: actor.UserID,
+		ActorRole: actorRole(actor), Action: "dismiss", Reason: &reason, CreatedAt: now,
+	})
 }
 
 func (service *Service) presentReview(review ports.ReviewRecord) Review {
@@ -594,12 +581,10 @@ func (service *Service) DismissReports(ctx context.Context, actor Actor, comment
 	if !utf8.ValidString(reason) || utf8.RuneCountInString(reason) < 1 || utf8.RuneCountInString(reason) > 500 {
 		return domain.ErrInvalidRequest
 	}
-	if err := service.repository.DismissReports(ctx, commentID, actor.UserID, service.now()); err != nil {
-		return err
-	}
-	return service.repository.WriteModerationLog(ctx, ports.ModerationLogEntry{
+	now := service.now()
+	return service.repository.DismissReports(ctx, commentID, actor.UserID, now, ports.ModerationLogEntry{
 		CourseID: record.CourseID, CommentID: commentID, ActorID: actor.UserID,
-		ActorRole: actorRole(actor), Action: "dismiss", Reason: &reason, CreatedAt: service.now(),
+		ActorRole: actorRole(actor), Action: "dismiss", Reason: &reason, CreatedAt: now,
 	})
 }
 

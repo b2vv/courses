@@ -104,19 +104,21 @@ ON CONFLICT (comment_id, reporter_id) DO NOTHING`, report.ID, report.CommentID, 
 	return nil
 }
 
-func (repository *Repository) DismissReports(ctx context.Context, commentID, dismissedBy string, now time.Time) error {
-	_, err := repository.pool.Exec(ctx, `UPDATE discussion_comment_reports
+func (repository *Repository) DismissReports(ctx context.Context, commentID, dismissedBy string, now time.Time, audit ports.ModerationLogEntry) error {
+	return repository.execWithModerationLog(ctx, audit, `UPDATE discussion_comment_reports
 SET dismissed_at=$3, dismissed_by=$2::text::uuid
 WHERE comment_id=$1::text::uuid AND dismissed_at IS NULL`, commentID, dismissedBy, now)
-	if err != nil {
-		return persistenceError(err)
-	}
-	return nil
 }
 
-func (repository *Repository) WriteModerationLog(ctx context.Context, entry ports.ModerationLogEntry) error {
-	_, err := repository.pool.Exec(ctx, `INSERT INTO discussion_moderation_log(course_id, comment_id, review_id, actor_id, actor_role, action, reason, created_at)
+func (repository *Repository) execWithModerationLog(ctx context.Context, entry ports.ModerationLogEntry, query string, args ...any) error {
+	err := pgx.BeginFunc(ctx, repository.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, query, args...); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO discussion_moderation_log(course_id, comment_id, review_id, actor_id, actor_role, action, reason, created_at)
 VALUES($1::text::uuid, NULLIF($2,'')::uuid, NULLIF($3,'')::uuid, $4::text::uuid, $5, $6, $7, $8)`, entry.CourseID, entry.CommentID, entry.ReviewID, entry.ActorID, entry.ActorRole, entry.Action, entry.Reason, entry.CreatedAt)
+		return err
+	})
 	if err != nil {
 		return persistenceError(err)
 	}

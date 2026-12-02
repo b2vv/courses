@@ -173,11 +173,20 @@ func (repository *Repository) List(ctx context.Context, lessonID, cursor string,
 }
 
 func (repository *Repository) Get(ctx context.Context, userID, id string) (ports.CommentRecord, error) {
-	return scanRecordFields(repository.pool.QueryRow(ctx, commentQuery, userID, id), recordScanTail{accessFacts: true})
+	return getComment(ctx, repository.pool, userID, id)
+}
+
+func getComment(ctx context.Context, q queryer, userID, id string) (ports.CommentRecord, error) {
+	return scanRecordFields(q.QueryRow(ctx, commentQuery, userID, id), recordScanTail{accessFacts: true})
 }
 
 func (repository *Repository) InsertRoot(ctx context.Context, comment domain.Comment) (ports.CommentRecord, error) {
-	return repository.insert(ctx, comment)
+	tx, err := repository.pool.Begin(ctx)
+	if err != nil {
+		return ports.CommentRecord{}, persistenceError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	return insertComment(ctx, tx, comment)
 }
 
 func (repository *Repository) InsertReply(ctx context.Context, comment domain.Comment) (ports.CommentRecord, error) {
@@ -205,54 +214,60 @@ func (repository *Repository) InsertReply(ctx context.Context, comment domain.Co
 	if err := domain.ValidateReplyCount(count); err != nil {
 		return ports.CommentRecord{}, err
 	}
-	result, err := insertOn(tx, ctx, comment)
-	if err != nil {
-		return ports.CommentRecord{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return ports.CommentRecord{}, persistenceError(err)
-	}
-	return result, nil
-}
-
-func (repository *Repository) insert(ctx context.Context, comment domain.Comment) (ports.CommentRecord, error) {
-	return insertOn(repository.pool, ctx, comment)
+	return insertComment(ctx, tx, comment)
 }
 
 type queryer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
-func insertOn(q queryer, ctx context.Context, comment domain.Comment) (ports.CommentRecord, error) {
+// insertComment runs after any reply checks, with the caller responsible for rollback.
+func insertComment(ctx context.Context, tx pgx.Tx, comment domain.Comment) (ports.CommentRecord, error) {
 	var id string
-	var createdAt time.Time
-	err := q.QueryRow(ctx, `INSERT INTO discussion_comments(lesson_id,author_id,parent_id,body,position_ms) VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4,$5) RETURNING id::text, created_at`, comment.LessonID, comment.AuthorID, comment.ParentID, comment.Body, comment.PositionMs).Scan(&id, &createdAt)
+	err := tx.QueryRow(ctx, `INSERT INTO discussion_comments(lesson_id,author_id,parent_id,body,position_ms) VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4,$5) RETURNING id::text`, comment.LessonID, comment.AuthorID, comment.ParentID, comment.Body, comment.PositionMs).Scan(&id)
 	if err != nil {
 		return ports.CommentRecord{}, persistenceError(err)
 	}
-	comment.ID = id
-	comment.CreatedAt = createdAt
-	return ports.CommentRecord{Comment: comment}, nil
+	return readCommentAndCommit(ctx, tx, comment.AuthorID, id)
 }
 
 func (repository *Repository) UpdateBody(ctx context.Context, id, authorID, body string, now time.Time) (ports.CommentRecord, error) {
-	var result ports.CommentRecord
-	err := repository.pool.QueryRow(ctx, `UPDATE discussion_comments SET body=$3, edited_at=$4 WHERE id=$1::text::uuid AND author_id=$2::text::uuid AND removed_at IS NULL RETURNING id::text`, id, authorID, body, now).Scan(&result.Comment.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.CommentRecord{}, domain.ErrNotFound
-	}
+	tx, err := repository.pool.Begin(ctx)
 	if err != nil {
 		return ports.CommentRecord{}, persistenceError(err)
 	}
-	return repository.Get(ctx, authorID, id)
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx, `UPDATE discussion_comments SET body=$3, edited_at=$4 WHERE id=$1::text::uuid AND author_id=$2::text::uuid AND removed_at IS NULL`, id, authorID, body, now)
+	if err != nil {
+		return ports.CommentRecord{}, persistenceError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ports.CommentRecord{}, domain.ErrNotFound
+	}
+	return readCommentAndCommit(ctx, tx, authorID, id)
 }
 
-func (repository *Repository) Remove(ctx context.Context, id, actorID string, now time.Time) error {
-	_, err := repository.pool.Exec(ctx, `UPDATE discussion_comments SET body=NULL, removed_at=COALESCE(removed_at,$2), removed_by=COALESCE(removed_by,$3::text::uuid) WHERE id=$1::text::uuid`, id, now, actorID)
+func readCommentAndCommit(ctx context.Context, tx pgx.Tx, userID, id string) (ports.CommentRecord, error) {
+	record, err := getComment(ctx, tx, userID, id)
 	if err != nil {
-		return persistenceError(err)
+		return ports.CommentRecord{}, err
 	}
-	return nil
+	if err := tx.Commit(ctx); err != nil {
+		return ports.CommentRecord{}, persistenceError(err)
+	}
+	return record, nil
+}
+
+func (repository *Repository) Remove(ctx context.Context, id, actorID string, now time.Time, audit *ports.ModerationLogEntry) error {
+	const remove = `UPDATE discussion_comments SET body=NULL, removed_at=COALESCE(removed_at,$2), removed_by=COALESCE(removed_by,$3::text::uuid) WHERE id=$1::text::uuid`
+	if audit == nil {
+		_, err := repository.pool.Exec(ctx, remove, id, now, actorID)
+		if err != nil {
+			return persistenceError(err)
+		}
+		return nil
+	}
+	return repository.execWithModerationLog(ctx, *audit, remove, id, now, actorID)
 }
 
 func scanRecord(row interface{ Scan(...any) error }) (ports.CommentRecord, error) {

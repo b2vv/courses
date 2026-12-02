@@ -699,7 +699,7 @@ func TestDiscussionPostgres(t *testing.T) {
 		t.Run("W10 reporting a removed comment is a no-op", func(t *testing.T) {
 			comment := insertModerationRoot(t, repository, moderationLessonA, discussionStudent, "removed before report")
 			at := time.Now().UTC()
-			if err := repository.Remove(ctx, comment.Comment.ID, discussionOwner, at); err != nil {
+			if err := repository.Remove(ctx, comment.Comment.ID, discussionOwner, at, nil); err != nil {
 				t.Fatal(err)
 			}
 			var before int
@@ -761,7 +761,7 @@ func TestDiscussionPostgres(t *testing.T) {
 			if err != nil || len(queue.Items) != 2 || queue.Items[0].Comment.ID != most.Comment.ID || queue.Items[0].OpenReports != 2 || queue.Items[1].Comment.ID != one.Comment.ID {
 				t.Fatalf("queue=%+v err=%v", queue, err)
 			}
-			if err := repository.DismissReports(ctx, most.Comment.ID, discussionOwner, at.Add(2*time.Second)); err != nil {
+			if err := dismissDiscussionReports(ctx, repository, most, at.Add(2*time.Second)); err != nil {
 				t.Fatal(err)
 			}
 			queue, err = repository.ListQueue(ctx, moderationCourse, "", 50)
@@ -806,9 +806,11 @@ func TestDiscussionPostgres(t *testing.T) {
 					if !queued {
 						t.Fatalf("reported comment is absent before %s", test.name)
 					}
-					remove := func() error { return repository.Remove(ctx, comment.Comment.ID, discussionOwner, at.Add(time.Second)) }
+					remove := func() error {
+						return repository.Remove(ctx, comment.Comment.ID, discussionOwner, at.Add(time.Second), nil)
+					}
 					dismiss := func() error {
-						return repository.DismissReports(ctx, comment.Comment.ID, discussionOwner, at.Add(2*time.Second))
+						return dismissDiscussionReports(ctx, repository, comment, at.Add(2*time.Second))
 					}
 					if test.removeFirst {
 						if err := remove(); err != nil {
@@ -990,7 +992,7 @@ func TestDiscussionPostgres(t *testing.T) {
 			}
 		}
 		insertReply(t, repository, first.Comment.ID, "reply")
-		if err := repository.Remove(ctx, second.Comment.ID, discussionStudent, time.Now()); err != nil {
+		if err := repository.Remove(ctx, second.Comment.ID, discussionStudent, time.Now(), nil); err != nil {
 			t.Fatal(err)
 		}
 		page, err := repository.List(ctx, discussionLesson, "", 1)
@@ -1010,7 +1012,7 @@ func TestDiscussionPostgres(t *testing.T) {
 		if len(page.Threads) != 1 || page.Threads[0].Root.Comment.ID != first.Comment.ID || len(page.Threads[0].Replies) != 1 {
 			t.Fatalf("cursor page=%+v", page)
 		}
-		if err := repository.Remove(ctx, first.Comment.ID, discussionStudent, time.Now()); err != nil {
+		if err := repository.Remove(ctx, first.Comment.ID, discussionStudent, time.Now(), nil); err != nil {
 			t.Fatal(err)
 		}
 		page, err = repository.List(ctx, discussionLesson, "", 50)
@@ -1109,6 +1111,20 @@ func TestDiscussionPostgres(t *testing.T) {
 		if _, err := repository.InsertReply(ctx, domain.Comment{LessonID: discussionLesson, AuthorID: discussionStudent, ParentID: &root.Comment.ID, Body: "overflow"}); err != domain.ErrThreadFull {
 			t.Fatalf("cap error=%v", err)
 		}
+	})
+	t.Run("DP2-SRV1 response read rollback", func(t *testing.T) {
+		testCommentResponseRollback(t, ctx, pool, repository)
+	})
+	t.Run("DP2-SRV1 moderation audit rollback", func(t *testing.T) {
+		testModerationAuditRollback(t, ctx, pool, repository)
+	})
+}
+
+func dismissDiscussionReports(ctx context.Context, repository *Repository, comment ports.CommentRecord, at time.Time) error {
+	reason := "reviewed report"
+	return repository.DismissReports(ctx, comment.Comment.ID, discussionOwner, at, ports.ModerationLogEntry{
+		CourseID: comment.CourseID, CommentID: comment.Comment.ID, ActorID: discussionOwner,
+		ActorRole: "instructor", Action: "dismiss", Reason: &reason, CreatedAt: at,
 	})
 }
 
