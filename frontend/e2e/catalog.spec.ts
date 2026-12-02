@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { deleteE2ECourse } from './course-cleanup';
 import { authStatePath } from './auth';
 
@@ -92,8 +92,6 @@ test('search and pagination live in the URL and recover from an empty page', asy
   await expect(page.getByRole('heading', { name: 'React: доступні інтерфейси' })).toBeVisible();
   // The limit is honoured, not merely accepted: the scope holds exactly one course, and one card
   // is what the page renders.
-  // Count the cards in the course list, not every h2 on the page: the catalog
-  // also carries the value strip's own (visually hidden) heading.
   await expect(page.locator('.course-list').getByRole('listitem')).toHaveCount(1);
 
   // Offset one past the end of a scoped result is the empty page, and the recovery link works
@@ -163,6 +161,200 @@ test('a course without lessons offers only «Скоро буде» (C3 #2)', asy
     await guest.close();
   }
 });
+
+const desktopViewports = [
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+];
+const narrowViewports = [
+  { width: 390, height: 844 },
+  { width: 320, height: 768 },
+];
+
+async function bounds(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error(`Expected visible layout box for ${locator}`);
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+}
+
+function expectVerticalOverlap(a: { y: number; bottom: number }, b: { y: number; bottom: number }) {
+  expect(a.y).toBeLessThan(b.bottom);
+  expect(a.bottom).toBeGreaterThan(b.y);
+}
+
+async function labelBaseline(label: Locator) {
+  return label.evaluate((element) => {
+    // A zero-height inline-block's bottom edge sits on the surrounding text baseline.
+    const marker = document.createElement('span');
+    marker.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    element.append(marker);
+    const baseline = marker.getBoundingClientRect().bottom;
+    marker.remove();
+    return baseline;
+  });
+}
+
+async function expectNoHorizontalOverflow(region: Locator) {
+  expect(
+    await region.evaluate(
+      (element) =>
+        element.scrollWidth <= element.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= window.innerWidth + 1,
+    ),
+  ).toBe(true);
+}
+
+async function ccFixture() {
+  const token = `ccvisual${randomUUID().slice(0, 8)}`;
+  const title = 'Масштабування Спостережуваність Відмовостійкість';
+  const titles = [title, 'I', 'Курс 3', 'Курс 4'];
+  const courses = titles.map((title, index) => ({
+    id: randomUUID(),
+    slug: `${token}-${index}`,
+    title,
+  }));
+  const [course] = courses;
+  if (course === undefined) throw new Error('Expected the first CC fixture course');
+  const moduleId = randomUUID();
+
+  // Scope the catalog by a token in every summary, and roll back the whole fixture if any row fails.
+  await sql(`
+    BEGIN;
+    INSERT INTO courses (id,instructor_id,slug,title,summary,description,status,created_at,updated_at,published_at)
+    VALUES ${courses.map((item, index) => `('${item.id}','40000000-0000-4000-8000-000000000002','${item.slug}','${item.title}','Дізнайтеся, як проєктувати надійні системи. ${token}','Опис курсу.','published',now() - interval '1 hour',now(),now() - interval '${index} minutes')`).join(',')};
+    INSERT INTO course_modules (id,course_id,title,position)
+    VALUES ('${moduleId}','${course.id}','Основи',0);
+    INSERT INTO course_lessons (id,module_id,title,position)
+    VALUES ('${randomUUID()}','${moduleId}','Огляд',0);
+    INSERT INTO course_grants (user_id,course_id,source,state)
+    VALUES ('40000000-0000-4000-8000-000000000001','${course.id}','self','active');
+    COMMIT;
+  `);
+  return { token, course, courses };
+}
+
+for (const viewer of ['guest', 'student'] as const) {
+  test(`CC-3/4/8 catalog and course layout for the ${viewer}`, async ({ browser, baseURL }) => {
+    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+    const context = await browser.newContext(
+      viewer === 'student' ? { baseURL, storageState: authStatePath('student') } : { baseURL },
+    );
+    try {
+      const { token, course, courses } = await ccFixture();
+      try {
+        const page = await context.newPage();
+        await page.goto(`/courses?q=${token}&sort=recent&limit=4`);
+        const catalog = page.locator('.catalog-view');
+        const heading = catalog.getByRole('heading', { level: 1, name: 'Каталог курсів' });
+        const form = catalog.getByRole('search');
+        const input = form.getByRole('textbox', { name: 'Знайти курс' });
+        const sort = form.getByRole('combobox', { name: 'Сортування' });
+        const submit = form.getByRole('button', { name: 'Знайти', exact: true });
+        const firstAction = catalog.getByRole('link', {
+          name: `Детальніше: ${course.title}`,
+          exact: true,
+        });
+        const cards = catalog.locator('.course-list > li');
+        await expect(cards).toHaveCount(4);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const shortTitleLink = cards
+          .getByRole('heading', { level: 2, name: 'I', exact: true })
+          .getByRole('link', { name: 'I', exact: true });
+
+        for (const viewport of desktopViewports) {
+          await page.setViewportSize(viewport);
+          const shortTitleBox = await bounds(shortTitleLink);
+          expect(shortTitleBox.width).toBeGreaterThanOrEqual(44);
+          expect(shortTitleBox.height).toBeGreaterThanOrEqual(44);
+          const titleBox = await bounds(heading);
+          const inputBox = await bounds(input);
+          const sortBox = await bounds(sort);
+          expectVerticalOverlap(titleBox, inputBox);
+          expect(inputBox.x).toBeGreaterThanOrEqual(titleBox.right);
+          expectVerticalOverlap(inputBox, sortBox);
+          expect(sortBox.x).toBeGreaterThanOrEqual(inputBox.right);
+          const searchBaseline = await labelBaseline(
+            form.locator('label', { hasText: 'Знайти курс' }),
+          );
+          const sortBaseline = await labelBaseline(
+            form.locator('label > span', { hasText: 'Сортування' }),
+          );
+          expect(Math.abs(searchBaseline - sortBaseline)).toBeLessThanOrEqual(1);
+
+          const actionBox = await bounds(firstAction);
+          expect(actionBox.y).toBeGreaterThanOrEqual(0);
+          expect(actionBox.bottom).toBeLessThanOrEqual(viewport.height);
+          const boxes = await Promise.all((await cards.all()).map(bounds));
+          const top = Math.min(...boxes.map(({ y }) => y));
+          expect(boxes.filter(({ y }) => Math.abs(y - top) <= 1).length).toBeLessThanOrEqual(3);
+          for (const card of boxes) expect(card.width).toBeGreaterThanOrEqual(300);
+        }
+
+        for (const viewport of narrowViewports) {
+          await page.setViewportSize(viewport);
+          expect((await bounds(form)).y).toBeGreaterThanOrEqual((await bounds(heading)).bottom);
+          await expectNoHorizontalOverflow(form);
+        }
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        for (const viewport of [...desktopViewports, ...narrowViewports]) {
+          await page.setViewportSize(viewport);
+          const formBox = await bounds(form);
+          for (const control of [input, sort, submit]) {
+            const box = await bounds(control);
+            expect(box.x).toBeGreaterThanOrEqual(formBox.x - 1);
+            expect(box.right).toBeLessThanOrEqual(formBox.right + 1);
+            expect(box.height).toBeGreaterThanOrEqual(44);
+          }
+          await expectNoHorizontalOverflow(form);
+          await expectNoHorizontalOverflow(catalog);
+        }
+
+        await page.goto(`/courses/${course.slug}`);
+        const detail = page.locator('.course-detail');
+        const title = detail.getByRole('heading', { level: 1, name: course.title });
+        const decision = detail.getByRole('complementary');
+        await expect(
+          decision.getByRole('link', {
+            name: viewer === 'guest' ? 'Увійти, щоб записатися' : 'Почати навчання',
+          }),
+        ).toBeVisible();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        for (const viewport of desktopViewports) {
+          await page.setViewportSize(viewport);
+          const titleBox = await bounds(title);
+          const decisionBox = await bounds(decision);
+          expectVerticalOverlap(titleBox, decisionBox);
+          expect(decisionBox.x).toBeGreaterThanOrEqual(titleBox.right);
+          expect(decisionBox.bottom).toBeLessThanOrEqual(viewport.height);
+        }
+        expect(
+          await title.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          }),
+        ).toBe(3);
+
+        for (const viewport of narrowViewports) {
+          await page.setViewportSize(viewport);
+          expect((await bounds(decision)).y).toBeGreaterThanOrEqual((await bounds(title)).bottom);
+          await expectNoHorizontalOverflow(detail);
+        }
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        for (const viewport of [...desktopViewports, ...narrowViewports]) {
+          await page.setViewportSize(viewport);
+          await expectNoHorizontalOverflow(detail);
+          await expectNoHorizontalOverflow(decision);
+        }
+      } finally {
+        for (const course of courses) await deleteE2ECourse(course.id);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 test('catalog hydrates without duplicate data requests or errors', async ({ page }) => {
   const errors: string[] = [];
@@ -315,7 +507,7 @@ test('C3b a guest moves between the catalog and a course without a page load', a
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(courses[0].title);
     await page.goBack();
-    await page.locator('.course-list').getByRole('link', { name: 'Відкрити' }).click();
+    await page.getByRole('link', { name: `Детальніше: ${courses[0].title}`, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(courses[0].title);
     expect(documents()).toBe(0);
 

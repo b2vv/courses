@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, test } from '@rstest/core';
+import { afterAll, afterEach, beforeAll, describe, expect, it, rs, test } from '@rstest/core';
 import {
   focusManager,
   onlineManager,
@@ -175,6 +175,7 @@ function user(role: Role): AuthenticatedUser {
 
 type CourseAccessOverrides = {
   readonly course?: CourseDetail;
+  readonly defaultViewTransition?: true;
   /** Replaces the course read entirely: failures, slow answers (C3b). */
   readonly getPublished?: CourseRepository['getPublished'];
   readonly reviews?: Partial<
@@ -409,6 +410,9 @@ function createTestRouter(
         revokeRefund: async () => ({ ok: true, value: undefined }),
       }),
     },
+    ...(courseAccess.defaultViewTransition
+      ? { defaultViewTransition: true, defaultPreload: 'intent', defaultPreloadDelay: 0 }
+      : {}),
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
     Wrap: ({ children }) => <I18nProvider instance={i18n}>{children}</I18nProvider>,
@@ -977,6 +981,7 @@ test('K18 keeps the lesson usable when discussion loading fails', async () => {
     summary: 'Practice',
     description: 'Learn Go.',
     status: 'published',
+    updatedAt: '2026-09-01T00:00:00Z',
     price: null,
     continueLessonId: lessonId,
     modules: [
@@ -1263,6 +1268,7 @@ function paidCourse(): LearningCourse {
     summary: 'Practice',
     description: 'Learn Go.',
     status: 'published',
+    updatedAt: '2026-09-01T00:00:00Z',
     price: { minor: 189000, currency: 'UAH' },
     continueLessonId: null,
     modules: [
@@ -2183,6 +2189,7 @@ async function captionRouteFixture({
     summary: '',
     description: '',
     status: 'published',
+    updatedAt: '2026-09-01T00:00:00Z',
     price: paid ? { minor: 189000, currency: 'UAH' } : null,
     continueLessonId: lessonId,
     modules: [
@@ -3323,10 +3330,11 @@ describe('course page access (design-pass C3, plan §16 A1–A9 and the 401 rule
     summary: 'Короткий опис',
     description: 'Опис',
     publishedAt: '2026-09-01T09:00:00Z',
+    updatedAt: '2026-09-01T09:00:00Z',
     price: null,
     paid: false,
     lessonCount: 1,
-    program: [{ title: 'Модуль', lessons: [{ title: 'Урок' }] }],
+    program: [{ title: 'Модуль', lessons: [{ title: 'Урок', isPreview: false }] }],
   };
   const unauthenticated = {
     ok: false,
@@ -3740,10 +3748,11 @@ describe('moves inside the app (design-pass C3b, plan §17)', () => {
     summary: 'Короткий опис',
     description: 'Опис',
     publishedAt: '2026-09-01T09:00:00Z',
+    updatedAt: '2026-09-01T09:00:00Z',
     price: null,
     paid: false,
     lessonCount: 1,
-    program: [{ title: 'Модуль', lessons: [{ title: 'Урок' }] }],
+    program: [{ title: 'Модуль', lessons: [{ title: 'Урок', isPreview: false }] }],
   };
 
   function open(href: string, access: CourseAccessOverrides) {
@@ -3904,6 +3913,7 @@ test('C3b review: a lesson entry reads the course unless the continue redirect j
     summary: 'Practice',
     description: 'Learn.',
     status: 'published',
+    updatedAt: '2026-09-01T00:00:00Z',
     price: null,
     continueLessonId: lessonA,
     modules: [
@@ -3986,6 +3996,7 @@ test('C3b review: Back to the continue redirect entry reads again, even with not
     summary: 'Practice',
     description: 'Learn.',
     status: 'published',
+    updatedAt: '2026-09-01T00:00:00Z',
     price: null,
     continueLessonId: lessonA,
     modules: [
@@ -4068,6 +4079,7 @@ test('C3b review: a continue token left untaken by an interrupted redirect does 
             summary: 'Practice',
             description: 'Learn.',
             status: 'published',
+            updatedAt: '2026-09-01T00:00:00Z',
             price: null,
             continueLessonId: lessonA,
             modules: [
@@ -5379,3 +5391,273 @@ test.each([false, true])(
     expect(ownReads).toBe(3);
   },
 );
+
+describe('CC-1 public program preview', () => {
+  const student = user('student');
+  const slug = 'preview-course';
+  const path = `/courses/${slug}`;
+  const learningPath = `/learn/${slug}`;
+  const revA = '2026-09-01T09:00:00.123456Z';
+  const revB = '2026-09-01T09:00:00.123457Z';
+  const lessonIdA = '30000000-0000-4000-8000-0000000000a1';
+  const lessonIdB = '30000000-0000-4000-8000-0000000000b1';
+  const detail: CourseDetail = {
+    id: '10000000-0000-4000-8000-0000000000c1',
+    slug,
+    title: 'Курс ревізії A',
+    description: 'Опис',
+    summary: 'Практика',
+    updatedAt: revA,
+    publishedAt: revA,
+    price: { minor: 100, currency: 'UAH' },
+    paid: true,
+    program: [
+      { title: 'Перший модуль', lessons: [{ title: 'Урок A', isPreview: true }] },
+      { title: 'Другий модуль', lessons: [{ title: 'Урок B', isPreview: true }] },
+    ],
+  };
+  function learningCourse(updatedAt: string, isPreview = true): LearningCourse {
+    const lesson = (id: string, title: string) => ({
+      id,
+      title,
+      isPreview,
+      videoState: null,
+      audioTracks: [],
+      position: 0,
+      completed: false,
+      clientSeq: 0,
+      locked: false,
+    });
+    return {
+      ...detail,
+      updatedAt,
+      status: 'published',
+      continueLessonId: lessonIdA,
+      modules: [
+        { id: 'm1', title: 'Перший модуль', lessons: [lesson(lessonIdA, 'Урок A')] },
+        { id: 'm2', title: 'Другий модуль', lessons: [lesson(lessonIdB, 'Урок B')] },
+      ],
+    };
+  }
+  function open(
+    href: string,
+    getCourse: PlaybackRepository['getCourse'],
+    access: CourseAccessOverrides = { course: detail },
+    viewer: AuthenticatedUser | null = student,
+  ) {
+    if (viewer !== null) answerWith(viewer);
+    return createTestRouter(
+      href,
+      viewer,
+      'uk',
+      [],
+      {},
+      [],
+      {},
+      { getCourse },
+      transcriptStub,
+      discussionStub,
+      undefined,
+      purchaseStub,
+      access,
+    );
+  }
+
+  test('passes the public link through the guest returnTo with both keys', async () => {
+    const router = open(
+      path,
+      async () => {
+        throw new Error('Guest should be sent to login before reading the learning course');
+      },
+      { course: detail },
+      null,
+    );
+    renderRouter(router);
+    const link = await screen.findByRole('link', { name: 'Урок B — безкоштовний урок' });
+    const href = link.getAttribute('href');
+    expect(href).toBe(`${learningPath}?preview=2&rev=${encodeURIComponent(revA)}`);
+    await userEvent.click(link);
+    await waitFor(() => {
+      expect(router.state.resolvedLocation?.pathname).toBe('/login');
+      expect(router.state.resolvedLocation?.search).toMatchObject({ returnTo: href });
+    });
+  });
+
+  test('selects the matching preview across modules and reuses the course read once', async () => {
+    let reads = 0;
+    const router = open(`${learningPath}?preview=2&rev=${encodeURIComponent(revA)}`, async () => {
+      reads += 1;
+      return { ok: true, value: learningCourse(revA) };
+    });
+    renderRouter(router);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Урок B' })).toBeTruthy();
+    expect(router.state.resolvedLocation?.href).toBe(`${learningPath}/${lessonIdB}`);
+    expect(reads).toBe(1);
+    await act(async () => router.navigate({ to: '/courses' }));
+    await act(async () => router.history.back());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Урок B' })).toBeTruthy();
+    expect(reads).toBe(2);
+  });
+
+  test.each([
+    [`preview=1&rev=${encodeURIComponent(revB)}`, true],
+    ['preview=1', true],
+    [`rev=${encodeURIComponent(revA)}`, true],
+    [`preview=3&rev=${encodeURIComponent(revA)}`, true],
+    [`preview=abc&rev=${encodeURIComponent(revA)}`, true],
+    [`preview=0&rev=${encodeURIComponent(revA)}`, true],
+    [`preview=1.5&rev=${encodeURIComponent(revA)}`, true],
+    [`preview=1&rev=${encodeURIComponent(revA)}`, false],
+  ])(
+    'shows changed recovery at the requested address (%s, isPreview=%s)',
+    async (search, isPreview) => {
+      const href = `${learningPath}?${search}`;
+      const router = open(href, async () => ({ ok: true, value: learningCourse(revA, isPreview) }));
+      renderRouter(router);
+      expect(await screen.findByRole('heading', { name: 'Програма курсу змінилася' })).toBeTruthy();
+      expect(router.state.resolvedLocation?.href).toBe(href);
+      expect(screen.queryByRole('heading', { level: 1, name: 'Урок A' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'До сторінки курсу' }).getAttribute('href')).toBe(
+        path,
+      );
+      if (isPreview) {
+        expect(
+          screen.getByRole('link', { name: 'Урок B · Другий модуль' }).getAttribute('href'),
+        ).toBe(`${learningPath}/${lessonIdB}`);
+      } else {
+        expect(screen.getByText('Зараз у курсі немає безкоштовних уроків')).toBeTruthy();
+      }
+    },
+  );
+
+  test.each(['course_not_found', 'course_forbidden'] as const)(
+    'recovers from %s even when only rev is present',
+    async (code) => {
+      const href = `${learningPath}?rev=${encodeURIComponent(revA)}`;
+      const router = open(href, async () => ({ ok: false, error: { code } }));
+      renderRouter(router);
+      expect(await screen.findByRole('heading', { name: 'Курс більше недоступний' })).toBeTruthy();
+      expect(router.state.resolvedLocation?.href).toBe(href);
+      expect(screen.getByRole('link', { name: 'Перейти до каталогу' }).getAttribute('href')).toBe(
+        '/courses',
+      );
+    },
+  );
+
+  test('keeps a dependency failure in the existing learning retry state', async () => {
+    const router = open(`${learningPath}?preview=1`, async () => ({
+      ok: false,
+      error: { code: 'dependency_unavailable' },
+    }));
+    renderRouter(router);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Спробувати ще раз' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Курс більше недоступний' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Програма курсу змінилася' })).toBeNull();
+  });
+
+  test('Back overtakes a held recovery commit, preserving both caches', async () => {
+    let detailReads = 0;
+    let learningReads = 0;
+    const router = open(
+      path,
+      async () => {
+        learningReads += 1;
+        return { ok: true, value: learningCourse(revB) };
+      },
+      {
+        defaultViewTransition: true,
+        getPublished: async () => {
+          detailReads += 1;
+          return { ok: true, value: detail };
+        },
+      },
+    );
+    const preload = rs.spyOn(router, 'preloadRoute');
+    const client = router.options.context.queryClient;
+    const detailKey = ['course', slug];
+    const reviewsKey = ['course', slug, 'reviews'];
+    client.setQueryDefaults(detailKey, { staleTime: 60_000 });
+    let armed = false;
+    let committedTransitions = 0;
+    let held: (() => Promise<void>) | undefined;
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'startViewTransition');
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: (commit: () => Promise<void>) => ({
+        updateCallbackDone: armed
+          ? new Promise<void>((resolve, reject) => {
+              armed = false;
+              held = () => commit().then(resolve, reject);
+            })
+          : commit().then(() => {
+              committedTransitions += 1;
+            }),
+      }),
+    });
+    try {
+      const commits: Array<{ href: string | undefined; detail: unknown }> = [];
+      renderRouter(router, () => {
+        commits.push({
+          href: router.state.resolvedLocation?.href,
+          detail: client.getQueryData(detailKey),
+        });
+      });
+      await screen.findByRole('heading', { name: detail.title });
+      await waitFor(() => expect(client.getQueryData(reviewsKey)).toBeDefined());
+      const reviews = client.getQueryData(reviewsKey);
+      const link = screen.getByRole('link', { name: 'Урок A — безкоштовний урок' });
+      const href = link.getAttribute('href');
+      if (href === null) throw new Error('Missing preview href');
+
+      await userEvent.hover(link);
+      expect(preload).not.toHaveBeenCalled();
+
+      // Exercise beforeLoad through preload separately. The component must not mount.
+      await act(async () =>
+        router.preloadRoute({
+          to: '/learn/$',
+          params: { _splat: slug },
+          search: { preview: 1, rev: revA },
+        }),
+      );
+      expect(learningReads).toBe(1);
+      expect(client.getQueryData(detailKey)).toEqual(detail);
+
+      armed = true;
+      await userEvent.click(link);
+      await waitFor(() => expect(held).toBeDefined());
+      expect(learningReads).toBe(2);
+      expect(client.getQueryData(detailKey)).toEqual(detail);
+      expect(screen.queryByRole('heading', { name: 'Програма курсу змінилася' })).toBeNull();
+
+      const beforeBack = committedTransitions;
+      await act(async () => router.history.back());
+      await waitFor(() => expect(committedTransitions).toBe(beforeBack + 1));
+      await waitFor(() => expect(router.state.resolvedLocation?.href).toBe(path));
+      await screen.findByRole('heading', { name: detail.title });
+      await act(async () => held?.());
+      expect(screen.queryByRole('heading', { name: 'Програма курсу змінилася' })).toBeNull();
+      expect(detailReads).toBe(1);
+      expect(client.getQueryData(detailKey)).toEqual(detail);
+      expect(client.getQueryData(reviewsKey)).toBe(reviews);
+
+      // The same preview can commit on a subsequent navigation. At the React commit (before
+      // passive effects), the details are gone and the completed review pages are still cached.
+      expect(router.routesById['/courses/$slug'].options.loader).toMatchObject({
+        staleReloadMode: 'blocking',
+      });
+      commits.length = 0;
+      await userEvent.click(screen.getByRole('link', { name: 'Урок A — безкоштовний урок' }));
+      await screen.findByRole('heading', { name: 'Програма курсу змінилася' });
+      expect(commits.find((commit) => commit.href === href)).toEqual({ href, detail: undefined });
+      await userEvent.hover(screen.getByRole('link', { name: 'До сторінки курсу' }));
+      expect(preload).toHaveBeenCalledTimes(1);
+      expect(client.getQueryData(reviewsKey)).toBe(reviews);
+    } finally {
+      preload.mockRestore();
+      if (descriptor === undefined) Reflect.deleteProperty(document, 'startViewTransition');
+      else Object.defineProperty(document, 'startViewTransition', descriptor);
+    }
+  });
+});

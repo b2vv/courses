@@ -10,10 +10,19 @@ const course: CourseDetail = {
   summary: 's',
   description: 'd',
   publishedAt: '2026-09-01T09:00:00Z',
+  updatedAt: '2026-09-01T09:00:00Z',
   price: null,
   paid: false,
   lessonCount: 2,
-  program: [{ title: 'M', lessons: [{ title: 'a' }, { title: 'b' }] }],
+  program: [
+    {
+      title: 'M',
+      lessons: [
+        { title: 'a', isPreview: false },
+        { title: 'b', isPreview: false },
+      ],
+    },
+  ],
 };
 const paid = { ...course, price: { minor: 189000, currency: 'UAH' as const }, paid: true };
 const empty = { ...course, lessonCount: 0, program: [] };

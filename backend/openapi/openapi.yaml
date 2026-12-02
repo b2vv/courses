@@ -2913,11 +2913,14 @@ components:
         ProgramLesson:
             additionalProperties: false
             properties:
+                isPreview:
+                    type: boolean
                 title:
                     maxLength: 200
                     minLength: 1
                     type: string
             required:
+                - isPreview
                 - title
             type: object
         ProgramModule:

@@ -1,3 +1,4 @@
+import { Link as RouterLink } from '@tanstack/react-router';
 import type { CourseDetail } from '../../../contracts/course';
 import type { PublicReviewPage } from '../../../contracts/course';
 import type { EnrollmentErrorCode } from '../../enrollment';
@@ -62,23 +63,21 @@ export function CourseView({
   const comingSoon = lessonTotal(course) === 0;
   return (
     <article className="course-detail">
-      <div className="detail-heading">
-        <Link href="/courses">{t('course.all')}</Link>
-        <h1>{course.title}</h1>
-        {/* The same line the catalog card shows: coming soon without lessons, else the rating
-            (C3 #7). */}
-        <p className="detail-meta">
-          {comingSoon ? (
-            <span className="ui-pill ui-pill--neutral">{t('catalog.comingSoon')}</span>
-          ) : (
-            <RatingSummary rating={course.rating ?? null} />
-          )}
-        </p>
-        <p className="lede">{course.summary}</p>
-      </div>
-      {/* The action box comes first in reading order, so on a phone it follows the header
-          instead of ending the page; on a wide screen the grid puts it on the right (C3 #5). */}
-      <div className="detail-body">
+      <div className="detail-hero">
+        <div className="detail-heading">
+          <Link href="/courses">{t('course.all')}</Link>
+          <h1>{course.title}</h1>
+          {/* The same line the catalog card shows: coming soon without lessons, else the rating
+              (C3 #7). */}
+          <p className="detail-meta">
+            {comingSoon ? (
+              <span className="ui-pill ui-pill--neutral">{t('catalog.comingSoon')}</span>
+            ) : (
+              <RatingSummary rating={course.rating ?? null} />
+            )}
+          </p>
+          <p className="lede">{course.summary}</p>
+        </div>
         <CourseActionBox
           course={course}
           action={action}
@@ -91,30 +90,14 @@ export function CourseView({
           onRetryAccess={onRetryAccess}
           onReportLecturer={onReportLecturer}
         />
+      </div>
+      <div className="detail-body">
         <div className="detail-main">
           <section>
             <h2>{t('course.about')}</h2>
             <p className="description">{course.description}</p>
           </section>
-          {course.program.length > 0 && (
-            <section className="program">
-              <h2>{t('course.program')}</h2>
-              <ol className="course-program">
-                {course.program.map((module, moduleIndex) => (
-                  <li key={`${module.title}-${moduleIndex}`}>
-                    <h3>{module.title}</h3>
-                    {module.lessons.length > 0 && (
-                      <ol>
-                        {module.lessons.map((lesson, lessonIndex) => (
-                          <li key={`${lesson.title}-${lessonIndex}`}>{lesson.title}</li>
-                        ))}
-                      </ol>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          {course.program.length > 0 && <CourseProgram course={course} />}
           <Reviews
             reviews={reviews}
             error={reviewsError}
@@ -131,6 +114,57 @@ export function CourseView({
         </div>
       </div>
     </article>
+  );
+}
+
+function CourseProgram({ course }: { readonly course: CourseDetail }) {
+  const { t } = useTranslation();
+  const moduleOffsets: number[] = [];
+  let offset = 0;
+  for (const module of course.program) {
+    moduleOffsets.push(offset);
+    offset += module.lessons.length;
+  }
+  return (
+    <section className="program">
+      <h2>{t('course.program')}</h2>
+      <ol className="course-program">
+        {course.program.map((module, moduleIndex) => (
+          <li key={`${module.title}-${moduleIndex}`}>
+            <h3>{module.title}</h3>
+            {module.lessons.length > 0 && (
+              <ol>
+                {module.lessons.map((lesson, lessonIndex) => {
+                  const number = (moduleOffsets[moduleIndex] ?? 0) + lessonIndex + 1;
+                  return (
+                    <li key={`${lesson.title}-${lessonIndex}`}>
+                      {lesson.isPreview ? (
+                        <>
+                          <RouterLink
+                            className="ui-link course-preview-link"
+                            to="/learn/$"
+                            params={{ _splat: course.slug }}
+                            search={{ preview: number, rev: course.updatedAt }}
+                            preload={false}
+                            aria-label={t('course.previewLesson', { title: lesson.title })}
+                          >
+                            {lesson.title}
+                          </RouterLink>
+                          {' · '}
+                          <span>{t('course.preview')}</span>
+                        </>
+                      ) : (
+                        lesson.title
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

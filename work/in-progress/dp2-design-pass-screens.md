@@ -42,8 +42,22 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 
 - **Merged** as PR #127, squash `4845f8fd` (owner: «Yes» to merge, 2026-12-02).
 
+### CC (catalog and course page, §19.4) — branch `design-pass-cc`
+- Owner 2026-12-02: «Fix comment, next slice CC» (SRV1 done first, #128).
+- CC-a (CC-2…CC-8, visual) `c2620316` (Codex): section spacing, decision box beside the title and search beside the catalog heading on ≥1024, neutral covers, «Детальніше: <course>», no value strip, ≤3 columns; new e2e layout measurements for guest and student. Targeted `catalog.spec` on the rebuilt e2e stack: 13/13 passed. Browser at 1440 and 390: as planned, no overflow at 390; observation — the catalog `h1` wraps to two lines at 1440 (within the plan's measurements), to settle with the review.
+- CC-b (CC-1, preview links): in progress (Codex).
+
+- CC independent code review R1 at `07e89514`: BLOCK (B19 login tally bypassed by the CC guest sign-ins; (3г) gap before Back; one-character card title under 44 px). Author's repair checkpoint (2026-12-02, no owner instruction): keep the B19 ceilings and the three real CC guest sign-ins, count the playback outsider, and reuse existing guard form sign-ins for stored-state setup. Preserve isolated logout sessions and all route assertions. Arm the details interceptor before recovery and measure the one-character catalog title link. Verification is limited to the authorized frontend checks and Playwright collection where live fixtures invoke Docker.
+
+- CC review repair implemented in the working tree. `auth.setup`, `route-guards`, `accessibility`, `disposable-student`, `purchase`, and `playback` now allocate seven planned B19 login calls (three role sessions, three CC guest sign-ins, one verified outsider). The login-budget assertions are unchanged. `purchase` holds detail reads before recovery, with the 404 and 503 outcomes retained. `main.css` and `catalog.spec` add and measure a 44 × 44 px minimum one-character title link. Final format, typecheck, lint and diff checks passed. Rstest passed 1,751 tests. Playwright collected 24 purchase/catalog tests. Runtime B19, immediate Back and title geometry still need browser verification because the specs invoke Docker and the running Kiri image (`e4b1016e`) predates the CSS fix. Progress: `docs/design-pass/_wip-cc-fix2.md`. Committed `5fd9800d`; frontend rebuilt from it; targeted e2e with setup/teardown (purchase, catalog, route-guards, accessibility): 43 passed, B19 teardown green.
+
+- Review R2 (`_wip-review-cc-code-r2.md`): BLOCK — finding 2 (gap before Back, minor) open, finding 4 (accounts.spec sign-ins outside the B19 ledger) pre-existing → own task E2E-B19 (`work/tasks/e2e-b19-ledger-gap.md`). **R3 (`_wip-review-cc-code-r3.md`): PASS**; R3 kept minor 2 open (the router test passes with `useEffect`). Author closed it: in (3г) Back now fires from an in-page MutationObserver in the frame the recovery heading commits; CC-1 e2e 30/30 over three repetitions.
+
+- Ordered `make check` (owner: «Так, запускай», 2026-12-02, Kiri) on `625820df`: **GATE_EXIT=0**, unit 1751, e2e 199 passed (28.3 min), B19 total=7, maximum consecutive=1.
+- Not checked: the catalog `h1` wraps to two lines at 1440 (within the plan's measurements, left as is); light theme of CC screens seen only through e2e measurements.
+
 ## Next action
-Slice CC (catalog and course page, plan §19.4): branch `design-pass-cc` from `main`, same route (Codex sub-slices, browser pass, independent code review, ordered `make check` with the owner's consent, PR).
+Open the CC PR; merge on the owner's word. Then DP4 (`work/tasks/dp4-client-redesign.md`) or the owner's pick from DP2-REV1, DP2-NF1, E2E-B19.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.

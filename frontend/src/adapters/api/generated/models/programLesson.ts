@@ -7,6 +7,7 @@
  */
 
 export interface ProgramLesson {
+  isPreview: boolean;
   /**
      * @minLength 1
      * @maxLength 200

@@ -39,6 +39,7 @@ const course: LearningCourse = {
   summary: 'Practice',
   description: 'Learn Go.',
   status: 'published',
+  updatedAt: '2026-09-01T00:00:00Z',
   price: null,
   continueLessonId: null,
   modules: [],

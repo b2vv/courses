@@ -12,7 +12,7 @@ const course = {
   description: 'Опис',
   status: 'published',
   createdAt: '2026-09-01T00:00:00Z',
-  updatedAt: '2026-09-01T00:00:00Z',
+  updatedAt: '2026-09-01T01:00:00.123456+01:00',
   publishedAt: '2026-09-01T00:00:00Z',
   price: { minor: 149900, currency: 'UAH' },
   paid: true,
@@ -22,7 +22,7 @@ const course = {
 const detail = {
   ...course,
   program: [
-    { title: 'Модуль 1', lessons: [{ title: 'Урок 1' }, { title: 'Урок 2' }] },
+    { title: 'Модуль 1', lessons: [{ title: 'Урок 1', isPreview: true }, { title: 'Урок 2' }] },
     { title: 'Модуль 2', lessons: [{ title: 'Урок 3' }] },
   ],
 };
@@ -47,7 +47,7 @@ test('validates transport data and maps it to the published domain model', async
     expect(result.value.items[0]).not.toHaveProperty('createdAt');
   }
 });
-test('maps the ordered title-only program on a published course detail', async () => {
+test('preserves the revision and maps the ordered program, including legacy lessons without isPreview', async () => {
   server.use(http.get(`${apiOrigin()}/api/v1/courses/go-basics`, () => HttpResponse.json(detail)));
   const result = await createApiCourseRepository().getPublished('go-basics');
   expect(result).toEqual({
@@ -63,7 +63,17 @@ test('maps the ordered title-only program on a published course detail', async (
       paid: course.paid,
       rating: course.rating,
       lessonCount: course.lessonCount,
-      program: detail.program,
+      updatedAt: course.updatedAt,
+      program: [
+        {
+          title: 'Модуль 1',
+          lessons: [
+            { title: 'Урок 1', isPreview: true },
+            { title: 'Урок 2', isPreview: false },
+          ],
+        },
+        { title: 'Модуль 2', lessons: [{ title: 'Урок 3', isPreview: false }] },
+      ],
     },
   });
 });

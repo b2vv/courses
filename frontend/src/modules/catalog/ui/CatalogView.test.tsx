@@ -30,14 +30,18 @@ const architectureCourse: CourseDetail = {
   summary: 'Побудуйте API з чіткими межами модулів.',
   description: 'Працюємо з портами та адаптерами.\nЗавершуємо наскрізним тестом API.',
   publishedAt: '2026-09-01T09:00:00Z',
+  updatedAt: '2026-09-01T09:00:00Z',
   price: null,
   paid: false,
   program: [
     {
       title: 'Межі модулів',
-      lessons: [{ title: 'Порти' }, { title: 'Адаптери' }],
+      lessons: [
+        { title: 'Порти', isPreview: false },
+        { title: 'Адаптери', isPreview: false },
+      ],
     },
-    { title: 'Перевірка', lessons: [{ title: 'Контрактний тест' }] },
+    { title: 'Перевірка', lessons: [{ title: 'Контрактний тест', isPreview: false }] },
   ],
 };
 
@@ -55,11 +59,12 @@ describe('catalog presentation', () => {
     expect(
       screen.getByRole('link', { name: 'Архітектура застосунків Go' }).getAttribute('href'),
     ).toBe('/courses/go-architecture');
-    expect(
-      screen
-        .getByRole('link', { name: 'Відкрити: Архітектура застосунків Go' })
-        .getAttribute('href'),
-    ).toBe('/courses/go-architecture');
+    const action = screen.getByRole('link', { name: 'Детальніше: Архітектура застосунків Go' });
+    expect(action.getAttribute('href')).toBe('/courses/go-architecture');
+    expect(action.textContent).toBe('Детальніше');
+    expect(screen.queryByText('</>')).toBeNull();
+    expect(screen.queryByText('Навчання через практику')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Що дає навчання' })).toBeNull();
     expect(screen.getByText('Побудуйте API з чіткими межами модулів.')).toBeTruthy();
     // One page of results needs no pagination; the one counter sits under the heading.
     expect(screen.queryByRole('navigation', { name: 'Сторінки каталогу' })).toBeNull();
@@ -102,7 +107,7 @@ describe('catalog presentation', () => {
     expect(changes).toEqual([{ q: 'React', sort: 'title' }]);
   });
 
-  it('formats catalog prices and keeps the visual purchase action on course detail', () => {
+  it('formats prices and uses the same details action on paid cards', () => {
     const paidCourse: CourseDetail = {
       ...architectureCourse,
       id: '7b823b02-65f6-4875-8e66-65e44fd08330',
@@ -120,12 +125,19 @@ describe('catalog presentation', () => {
 
     // Hryvnia sign, as in the mockup — not the "грн" abbreviation.
     expect(screen.getByText(/1\s?499\s?₴/u)).toBeTruthy();
-    // The catalog carries the same truthful value strip as the home page.
-    expect(screen.getByRole('heading', { name: 'Що дає навчання' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Транскрипти' })).toBeTruthy();
-    const action = screen.getByText('Купити').closest('a');
-    expect(action?.getAttribute('href')).toBe('/courses/paid-architecture');
-    expect(action?.getAttribute('aria-label')).toBe('Купити: Платна архітектура');
+    const action = screen.getByRole('link', { name: 'Детальніше: Платна архітектура' });
+    expect(action.getAttribute('href')).toBe('/courses/paid-architecture');
+    expect(action.textContent).toBe('Детальніше');
+  });
+
+  it('localizes the visible and accessible details action in English', () => {
+    render(
+      <I18nProvider instance={createI18n('en')}>
+        <CatalogView page={firstPage} query={initialQuery} />
+      </I18nProvider>,
+    );
+    const action = screen.getByRole('link', { name: 'More: Архітектура застосунків Go' });
+    expect(action.textContent).toBe('More');
   });
 
   it('shows a complete detail description and a course learning entry', () => {
@@ -152,10 +164,12 @@ describe('catalog presentation', () => {
     expect(within(program).queryByRole('link')).toBeNull();
   });
 
-  it('puts the action box before the course text in reading order (C3 #5)', () => {
+  it('places the decision after the title and before the course sections in reading order', () => {
     render(<CourseView course={architectureCourse} action={{ kind: 'enroll' }} />);
     const box = screen.getByRole('complementary');
+    const title = screen.getByRole('heading', { level: 1 });
     const about = screen.getByRole('heading', { name: 'Про курс' });
+    expect(title.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(box.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

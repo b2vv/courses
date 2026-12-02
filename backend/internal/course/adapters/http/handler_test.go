@@ -44,8 +44,8 @@ func (r repository) GetPublished(_ context.Context, slug string) (domain.CourseD
 	return domain.CourseDetail{
 		Course: fixture(),
 		Program: []domain.ProgramModule{
-			{Title: "HTTP API", Lessons: []domain.ProgramLesson{{Title: "Handlers"}, {Title: "Contracts"}}},
-			{Title: "PostgreSQL", Lessons: []domain.ProgramLesson{{Title: "Transactions"}}},
+			{Title: "HTTP API", Lessons: []domain.ProgramLesson{{Title: "Handlers", IsPreview: true}, {Title: "Contracts"}}},
+			{Title: "PostgreSQL", Lessons: []domain.ProgramLesson{{Title: "Indexes"}, {Title: "Transactions", IsPreview: true}}},
 		},
 	}, nil
 }
@@ -166,7 +166,7 @@ func TestListPreservesDefaultsAndRequestedPagination(t *testing.T) {
 	}
 }
 
-func TestPublishedCourseDetailExposesOnlyOrderedProgramTitles(t *testing.T) {
+func TestPublishedCourseDetailExposesOrderedProgram(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler(nil).ServeHTTP(response, httptest.NewRequest("GET", "/api/v1/courses/go-foundations", nil))
 	if response.Code != http.StatusOK {
@@ -178,7 +178,7 @@ func TestPublishedCourseDetailExposesOnlyOrderedProgramTitles(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	want := `[{"title":"HTTP API","lessons":[{"title":"Handlers"},{"title":"Contracts"}]},{"title":"PostgreSQL","lessons":[{"title":"Transactions"}]}]`
+	want := `[{"title":"HTTP API","lessons":[{"title":"Handlers","isPreview":true},{"title":"Contracts","isPreview":false}]},{"title":"PostgreSQL","lessons":[{"title":"Indexes","isPreview":false},{"title":"Transactions","isPreview":true}]}]`
 	if string(body.Program) != want {
 		t.Fatalf("program = %s, want %s", body.Program, want)
 	}

@@ -1,8 +1,14 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Request } from '@playwright/test';
 import axe from 'axe-core';
-import type { AdminCourseTree } from '../src/adapters/api/generated/models';
-import { authStatePath } from './auth';
+import type {
+  AdminCourseSaveRequest,
+  AdminCourseTree,
+  AdminCourseWrite,
+} from '../src/adapters/api/generated/models';
+import { authFixtures, authStatePath, trackPageRequests } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
 
@@ -295,3 +301,546 @@ test('Pay11 Pay13 Pay10 Pay09 a student without access sees the outline, opens t
   await expect(page.getByRole('button', { name: 'Купити курс' })).toHaveCount(0);
   await expect(page.getByText('Після покупки')).toHaveCount(0);
 });
+
+const previewHeading = 'Програма курсу змінилася';
+const previewUnavailable = 'Курс більше недоступний';
+const courseFailure = 'Не вдалося завантажити курс';
+const previewA = 'Відкритий урок A';
+const previewB = 'Відкритий урок B';
+const unavailableResponse = {
+  status: 503,
+  json: {
+    error: {
+      code: 'dependency_unavailable',
+      message: 'Test holds the course details read',
+      requestId: 'cc-preview',
+    },
+  },
+};
+
+function heldRequest() {
+  let release = () => {};
+  const untilReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { release, untilReleased };
+}
+
+async function makePreviewCourse(admin: APIRequestContext, baseURL: string, suffix: string) {
+  const draft: AdminCourseWrite = {
+    slug: `${runNamespace}-cc-${suffix}`,
+    title: `Програма з попереднім переглядом ${suffix}`,
+    summary: 'Run-scoped CC-1 browser fixture',
+    description: 'Two previews in two modules.',
+    instructorId: adminID,
+  };
+  const headers = origin(baseURL);
+  const collection = '/api/v1/admin/courses';
+  const created = await admin.post(collection, { data: draft, headers });
+  expect(created.status(), await created.text()).toBe(201);
+  let current = token(await created.json());
+  cleanupCourseIDs.add(current.id);
+  const path = `${collection}/${current.id}`;
+  const a = { id: randomUUID(), title: previewA, isPreview: true };
+  const b = { id: randomUUID(), title: previewB, isPreview: true };
+  const modules = [
+    { id: randomUUID(), title: 'Перший модуль', lessons: [a] },
+    { id: randomUUID(), title: 'Другий модуль', lessons: [b] },
+  ];
+  async function save(course: AdminCourseWrite, program: AdminCourseSaveRequest['modules']) {
+    const data: AdminCourseSaveRequest = {
+      expectedUpdatedAt: current.updatedAt,
+      course,
+      modules: program,
+    };
+    const response = await admin.put(path, { data, headers });
+    expect(response.status(), await response.text()).toBe(200);
+    current = token(await response.json());
+  }
+  async function changeStatus(status: 'published' | 'archived') {
+    const response = await admin.post(`${path}/status`, {
+      data: { expectedUpdatedAt: current.updatedAt, status },
+      headers,
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    current = token(await response.json());
+  }
+
+  await save(draft, modules);
+  // The first price write must go through its own authoring operation.
+  const paid = { ...draft, price: { minor: 189000, currency: 'UAH' as const } };
+  await save(paid, modules);
+  await changeStatus('published');
+  return {
+    id: current.id,
+    slug: draft.slug,
+    title: draft.title,
+    path: `/courses/${draft.slug}`,
+    detailAPI: `/api/v1/courses/${draft.slug}`,
+    learnAPI: `/api/v1/learn/courses/${draft.slug}`,
+    lessonA: `/learn/${draft.slug}/${a.id}`,
+    lessonB: `/learn/${draft.slug}/${b.id}`,
+    swap: () => save(paid, [...modules].reverse()),
+    removePreviews: () =>
+      save(
+        paid,
+        modules.map((module) => ({
+          ...module,
+          lessons: module.lessons.map((lesson) => ({ ...lesson, isPreview: false })),
+        })),
+      ),
+    archive: () => changeStatus('archived'),
+  };
+}
+
+type PreviewCourse = Awaited<ReturnType<typeof makePreviewCourse>>;
+const previewTest = test.extend<{
+  previewFixture: (suffix: string) => Promise<PreviewCourse>;
+  guestPage: Page;
+}>({
+  previewFixture: async ({ browser, baseURL }, provide) => {
+    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+    const admin = await browser.newContext({ baseURL, storageState: authStatePath('admin') });
+    try {
+      await provide((suffix) => makePreviewCourse(admin.request, baseURL, suffix));
+    } finally {
+      await admin.close();
+    }
+  },
+  guestPage: async ({ browser, baseURL }, provide) => {
+    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+    const context = await browser.newContext({
+      baseURL,
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      const page = await context.newPage();
+      const finishRequestTracking = trackPageRequests(page);
+      try {
+        await provide(page);
+      } finally {
+        await finishRequestTracking();
+      }
+    } finally {
+      await context.close();
+    }
+  },
+});
+
+function publicPreview(page: Page, title: string) {
+  return page.getByRole('link', { name: `${title} — безкоштовний урок`, exact: true });
+}
+
+async function expectLesson(page: Page, path: string, title: string) {
+  await expect(page).toHaveURL((url) => url.pathname === path && url.search === '');
+  await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Урок після покупки' })).toHaveCount(0);
+}
+
+async function guestPreview(page: Page, course: PreviewCourse, title: string, ordinal: number) {
+  await page.goto(course.path);
+  const link = publicPreview(page, title);
+  const href = await link.getAttribute('href');
+  if (href === null) throw new Error('Missing program preview URL');
+  const previewUrl = new URL(href, 'https://example.test');
+  expect(previewUrl.pathname).toBe(`/learn/${course.slug}`);
+  expect(previewUrl.searchParams.get('preview')).toBe(String(ordinal));
+  expect(previewUrl.searchParams.get('rev')).toBeTruthy();
+  await link.click();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/login' && url.searchParams.get('returnTo') === href,
+  );
+  return href;
+}
+
+async function previewLogin(page: Page) {
+  await page.getByLabel('Електронна пошта').fill(authFixtures.student.email);
+  await page.getByLabel('Пароль').fill(authFixtures.student.password);
+  await page.getByRole('button', { name: 'Увійти', exact: true }).click();
+}
+
+async function expectPreviewRecovery(page: Page, staleHref: string | null) {
+  if (staleHref === null) throw new Error('Missing stale preview link');
+  await expect(page).toHaveURL((url) => url.pathname + url.search === staleHref);
+  await expect(
+    page.getByRole('heading', { level: 1, name: previewHeading, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: previewA, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: previewB, exact: true })).toHaveCount(0);
+}
+
+previewTest(
+  'CC-1 (1) a guest opens the second module preview after sign-in',
+  async ({ guestPage: page, previewFixture }) => {
+    const course = await previewFixture('guest');
+    await page.goto(course.path);
+    for (const title of [previewA, previewB]) {
+      await expect(
+        page
+          .getByRole('listitem')
+          .filter({ has: publicPreview(page, title) })
+          .last()
+          .getByText('Безкоштовно', { exact: true }),
+      ).toBeVisible();
+    }
+    await guestPreview(page, course, previewB, 2);
+    await previewLogin(page);
+    await expectLesson(page, course.lessonB, previewB);
+  },
+);
+
+previewTest(
+  'CC-1 (2) reordered previews recover in place, including browser Back',
+  async ({ guestPage: page, previewFixture }) => {
+    const course = await previewFixture('swapped-login');
+    const staleHref = await guestPreview(page, course, previewA, 1);
+    await course.swap();
+    await previewLogin(page);
+    await expectPreviewRecovery(page, staleHref);
+    const a = page.getByRole('link', { name: `${previewA} · Перший модуль` });
+    await expect(page.getByRole('link', { name: `${previewB} · Другий модуль` })).toBeVisible();
+    await a.click();
+    await expectLesson(page, course.lessonA, previewA);
+    await page.evaluate(() => history.back());
+    await expectPreviewRecovery(page, staleHref);
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/login' || url.pathname === course.path,
+    );
+    await expect(page.getByRole('heading', { name: previewHeading })).toHaveCount(0);
+  },
+);
+
+const executePreviewSQL = promisify(execFile);
+async function previewReviewFixture(course: PreviewCourse, remove: boolean) {
+  // Real rows give the browser production cursors. Seed all 41 authors and reviews in one
+  // round trip. Course-specific addresses also scope cleanup, including after a failed assertion.
+  const sql = remove
+    ? "DELETE FROM users WHERE email LIKE :'slug' || '-review-%@example.test';"
+    : `
+WITH authors AS (
+  INSERT INTO users(id, email, display_name, role, password_hash)
+  SELECT gen_random_uuid(), :'slug' || '-review-' || n || '@example.test',
+         'CC reviewer ' || n, 'student', '$argon2id$v=19$m=65536,t=3,p=4$abcdefghijklmnop$abcdefghijklmnopqrstuvwxabcdefghijklmnopQRSTUVWX'
+  FROM generate_series(1, 41) AS n
+  RETURNING id, display_name
+)
+INSERT INTO discussion_reviews(id, course_id, author_id, stars, body, completed_lessons, total_lessons, created_at)
+SELECT gen_random_uuid(), :'course_id'::uuid, id, 5, 'CC review by ' || display_name, 0, 2, now()
+FROM authors;
+`;
+  await executePreviewSQL('docker', [
+    'compose',
+    'exec',
+    '-T',
+    'postgres',
+    'sh',
+    '-eu',
+    '-c',
+    `psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v "course_id=$1" -v "slug=$2" <<'SQL'
+${sql}
+SQL`,
+    'cc-preview-reviews',
+    course.id,
+    course.slug,
+  ]);
+}
+
+async function expectNoRequestOnHover(
+  page: Page,
+  link: ReturnType<Page['getByRole']>,
+  path: string,
+) {
+  // Observe past the router's intent delay. Start listening before moving the pointer.
+  const result = page
+    .waitForRequest((request) => new URL(request.url()).pathname === path, {
+      timeout: 500,
+    })
+    .then(
+      () => 'requested',
+      (error: unknown) => {
+        if (error instanceof Error && error.name === 'TimeoutError') return 'no request';
+        throw error;
+      },
+    );
+  await link.hover();
+  expect(await result).toBe('no request');
+}
+
+previewTest(
+  'CC-1 (3) stale preview cancels the pending reviews page and preserves its cursor',
+  async ({ page, previewFixture }) => {
+    const course = await previewFixture('review-cursor');
+    const held = heldRequest();
+    try {
+      await previewReviewFixture(course, false);
+      await page.goto(course.path);
+      const list = page.getByRole('list', { name: 'Відгуки про курс' });
+      const items = list.getByRole('listitem');
+      const more = page.getByRole('button', { name: 'Показати ще', exact: true });
+      await expect(items).toHaveCount(20);
+      await more.click();
+      await expect(items).toHaveCount(40);
+      const reviewsPath = `${course.detailAPI}/reviews`;
+      let pending: Request | undefined;
+      let holdNext = true;
+      await page.route(
+        (url) => url.pathname === reviewsPath && url.searchParams.has('cursor'),
+        async (route) => {
+          if (holdNext) {
+            holdNext = false;
+            pending = route.request();
+            await held.untilReleased;
+            // Release only after requestfailed confirmed the browser canceled this request.
+            await route.continue().catch(() => undefined);
+          } else {
+            await route.continue();
+          }
+        },
+      );
+      await more.click();
+      await expect.poll(() => pending?.url()).toBeTruthy();
+      if (pending === undefined) throw new Error('Third reviews request was not held');
+      const cursor = new URL(pending.url()).searchParams.get('cursor');
+      expect(cursor).toBeTruthy();
+
+      await course.swap();
+      const stale = publicPreview(page, previewA);
+      const staleHref = await stale.getAttribute('href');
+      const aborted = page.waitForEvent('requestfailed', (request) => request === pending);
+      await stale.click();
+      await expectPreviewRecovery(page, staleHref);
+      expect((await aborted).failure()?.errorText).toMatch(/ERR_ABORTED/i);
+      held.release();
+      const back = page.getByRole('link', { name: 'До сторінки курсу', exact: true });
+      await expectNoRequestOnHover(page, back, course.detailAPI);
+      await back.click();
+      await expect(page.getByRole('heading', { level: 1, name: course.title })).toBeVisible();
+      await expect(items).toHaveCount(40);
+      await expect(more).toBeEnabled();
+      const repeat = page.waitForRequest((request) => {
+        const url = new URL(request.url());
+        return url.pathname === reviewsPath && url.searchParams.get('cursor') === cursor;
+      });
+      await more.click();
+      await repeat;
+      await expect(items).toHaveCount(41);
+
+      const freshA = await publicPreview(page, previewA).getAttribute('href');
+      if (freshA === null) throw new Error('Missing fresh preview A link');
+      expect(freshA).not.toBe(staleHref);
+      expect(new URL(freshA, 'https://example.test').searchParams.get('preview')).toBe('2');
+      await publicPreview(page, previewA).click();
+      await expectLesson(page, course.lessonA, previewA);
+      await page.evaluate(() => history.back());
+      await publicPreview(page, previewB).click();
+      await expectLesson(page, course.lessonB, previewB);
+    } finally {
+      held.release();
+      await previewReviewFixture(course, true);
+    }
+  },
+);
+
+for (const viaBack of [false, true]) {
+  for (const outcome of ['503', '404'] as const) {
+    previewTest(
+      `CC-1 (3а${viaBack ? ', 3г' : ''}) waits for ${outcome} on warm return by ${viaBack ? 'Back' : 'course link'}`,
+      async ({ page, previewFixture }) => {
+        const course = await previewFixture(`warm-${viaBack ? 'back' : 'link'}-${outcome}`);
+        const learning = heldRequest();
+        const details = heldRequest();
+        try {
+          await page.goto(course.path);
+          const stale = publicPreview(page, previewA);
+          const staleHref = await stale.getAttribute('href');
+          await course.swap();
+
+          // Arm the details hold before recovery can commit.
+          let detailRequested = false;
+          let failDetails = outcome === '503';
+          await page.route(
+            (url) => url.pathname === course.detailAPI,
+            async (route) => {
+              detailRequested = true;
+              await details.untilReleased;
+              if (failDetails) await route.fulfill(unavailableResponse);
+              else await route.continue();
+            },
+          );
+
+          // (3г) Back fires in the same frame the recovery heading commits — a MutationObserver
+          // in the page, not a Playwright round trip — so cache removal deferred past the commit
+          // (a passive useEffect instead of useLayoutEffect) cannot finish before Back.
+          if (viaBack) {
+            await page.evaluate((heading) => {
+              const observer = new MutationObserver(() => {
+                const seen = [...document.querySelectorAll('h1')].some(
+                  (node) => node.textContent === heading,
+                );
+                if (!seen) return;
+                observer.disconnect();
+                document.documentElement.dataset['ccRecoverySeen'] = 'true';
+                history.back();
+              });
+              observer.observe(document.body, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+              });
+            }, previewHeading);
+          }
+
+          // For immediate Back on a real archive, capture the fresh learning response before
+          // archiving. The first public details read after recovery must see the archive.
+          if (outcome === '404') {
+            let learningResponseReady = false;
+            await page.route(
+              (url) => url.pathname === course.learnAPI,
+              async (route) => {
+                const response = await route.fetch();
+                expect(response.status()).toBe(200);
+                learningResponseReady = true;
+                await learning.untilReleased;
+                await route.fulfill({ response });
+              },
+              { times: 1 },
+            );
+            await stale.click();
+            await expect.poll(() => learningResponseReady).toBe(true);
+            await course.archive();
+            learning.release();
+          } else {
+            await stale.click();
+          }
+          if (viaBack) {
+            // The recovery committed (the observer saw its heading) and Back left it at once.
+            await expect(page.locator('html[data-cc-recovery-seen="true"]')).toHaveCount(1);
+          } else {
+            await expectPreviewRecovery(page, staleHref);
+            expect(detailRequested).toBe(false);
+            await page.getByRole('link', { name: 'До сторінки курсу', exact: true }).click();
+          }
+          await expect.poll(() => detailRequested).toBe(true);
+          await expect(
+            page.getByRole('status').filter({ hasText: 'Завантажуємо курс' }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole('heading', { name: 'Програма курсу', exact: true }),
+          ).toHaveCount(0);
+          details.release();
+
+          if (outcome === '404') {
+            await expect(
+              page.getByRole('heading', { level: 1, name: 'Курс не знайдено' }),
+            ).toBeVisible();
+            await expect(page.getByRole('heading', { name: courseFailure })).toHaveCount(0);
+          } else {
+            await expect(
+              page.getByRole('heading', { level: 1, name: courseFailure }),
+            ).toBeVisible();
+            failDetails = false;
+            await page.getByRole('link', { name: 'Спробувати ще раз', exact: true }).click();
+            await expect(page.getByRole('heading', { level: 1, name: course.title })).toBeVisible();
+            const href = await publicPreview(page, previewA).getAttribute('href');
+            expect(href).not.toBe(staleHref);
+            await expect(publicPreview(page, previewA)).toHaveAttribute(
+              'href',
+              /[?&]preview=2(?:&|$)/,
+            );
+          }
+        } finally {
+          learning.release();
+          details.release();
+        }
+      },
+    );
+  }
+}
+
+previewTest(
+  'CC-1 (3б, 3в) hover and a canceled learning read keep the warm course details',
+  async ({ page, previewFixture }) => {
+    const course = await previewFixture('cancel');
+    const learning = heldRequest();
+    try {
+      await page.goto(course.path);
+      const stale = publicPreview(page, previewA);
+      const staleHref = await stale.getAttribute('href');
+      await course.swap();
+      let detailReads = 0;
+      await page.route(
+        (url) => url.pathname === course.detailAPI,
+        async (route) => {
+          detailReads += 1;
+          await route.fulfill(unavailableResponse);
+        },
+      );
+      await expectNoRequestOnHover(page, stale, course.learnAPI);
+      expect(detailReads).toBe(0);
+      await expect(stale).toHaveAttribute('href', staleHref ?? 'missing');
+
+      let learningStarted = false;
+      await page.route(
+        (url) => url.pathname === course.learnAPI,
+        async (route) => {
+          learningStarted = true;
+          await learning.untilReleased;
+          await route.continue().catch(() => undefined);
+        },
+      );
+      await stale.click();
+      await expect.poll(() => learningStarted).toBe(true);
+      await page.evaluate(() => history.back());
+      await expect(page).toHaveURL((url) => url.pathname === course.path);
+      await expect(page.getByRole('heading', { level: 1, name: course.title })).toBeVisible();
+      await expect(stale).toHaveAttribute('href', staleHref ?? 'missing');
+      learning.release();
+      expect(detailReads).toBe(0);
+      await expect(page.getByRole('heading', { name: previewHeading })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: courseFailure })).toHaveCount(0);
+    } finally {
+      learning.release();
+    }
+  },
+);
+
+previewTest(
+  'CC-1 (4) changing both previews to paid leaves an empty recovery list',
+  async ({ page, previewFixture }) => {
+    const course = await previewFixture('empty');
+    await page.goto(course.path);
+    const stale = publicPreview(page, previewA);
+    const staleHref = await stale.getAttribute('href');
+    await course.removePreviews();
+    await stale.click();
+    await expectPreviewRecovery(page, staleHref);
+    await expect(
+      page.getByText('Зараз у курсі немає безкоштовних уроків', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: /Відкритий урок [AB] ·/ })).toHaveCount(0);
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL((url) => url.pathname === course.path);
+    await expect(page.getByRole('heading', { level: 1, name: course.title })).toBeVisible();
+    await expect(page.getByRole('heading', { name: previewHeading })).toHaveCount(0);
+    await expect(publicPreview(page, previewA)).toHaveCount(0);
+  },
+);
+
+previewTest(
+  'CC-1 (5) archiving during sign-in gives unavailable recovery',
+  async ({ guestPage: page, previewFixture }) => {
+    const course = await previewFixture('archive-login');
+    const staleHref = await guestPreview(page, course, previewA, 1);
+    await course.archive();
+    await previewLogin(page);
+    await expect(page).toHaveURL((url) => url.pathname + url.search === staleHref);
+    await expect(page.getByRole('heading', { level: 1, name: previewUnavailable })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Перейти до каталогу' })).toHaveAttribute(
+      'href',
+      '/courses',
+    );
+    await expect(page.getByRole('heading', { name: 'Немає доступу до курсу' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: previewA })).toHaveCount(0);
+  },
+);

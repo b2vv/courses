@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import type { CatalogQuery, CoursePage, PublishedCourse } from '../../../contracts/course';
-import { ValueStrip } from './ValueStrip';
 import { Button, EmptyState, Link, TextField } from '../../../presentation/ui';
 import { useTranslation } from 'react-i18next';
 import { formatPrice } from '../../../presentation/format-price';
@@ -59,42 +58,42 @@ export function CatalogFrame({
   };
   return (
     <section className="catalog-view">
-      <div className="catalog-heading">
-        <p className="eyebrow">{t('catalog.label')}</p>
-        <h1>{t('catalog.title')}</h1>
-        <p className="lede">{t('catalog.description')}</p>
-        {total === undefined ? null : (
-          <p className="catalog-count">{t('catalog.count', { count: total })}</p>
-        )}
+      <div className="catalog-header">
+        <div className="catalog-heading">
+          <h1>{t('catalog.title')}</h1>
+          <p className="lede">{t('catalog.description')}</p>
+          {total === undefined ? null : (
+            <p className="catalog-count">{t('catalog.count', { count: total })}</p>
+          )}
+        </div>
+        <search>
+          <form
+            ref={formRef}
+            className="catalog-search"
+            action="/courses"
+            method="get"
+            inert={controlsInert}
+          >
+            <TextField
+              key={query.q}
+              label={t('catalog.search')}
+              name="q"
+              defaultValue={query.q}
+              placeholder={t('catalog.placeholder')}
+            />
+            <label className="sort-field">
+              <span>{t('catalog.sort')}</span>
+              <select name="sort" defaultValue={query.sort} onChange={changeSort}>
+                <option value="recent">{t('catalog.recent')}</option>
+                <option value="title">{t('catalog.byTitle')}</option>
+              </select>
+            </label>
+            <input type="hidden" name="limit" value={query.limit} />
+            <Button type="submit">{t('catalog.submit')}</Button>
+          </form>
+        </search>
       </div>
-      <search>
-        <form
-          ref={formRef}
-          className="catalog-search"
-          action="/courses"
-          method="get"
-          inert={controlsInert}
-        >
-          <TextField
-            key={query.q}
-            label={t('catalog.search')}
-            name="q"
-            defaultValue={query.q}
-            placeholder={t('catalog.placeholder')}
-          />
-          <label className="sort-field">
-            {t('catalog.sort')}
-            <select name="sort" defaultValue={query.sort} onChange={changeSort}>
-              <option value="recent">{t('catalog.recent')}</option>
-              <option value="title">{t('catalog.byTitle')}</option>
-            </select>
-          </label>
-          <input type="hidden" name="limit" value={query.limit} />
-          <Button type="submit">{t('catalog.submit')}</Button>
-        </form>
-      </search>
       {children}
-      <ValueStrip />
     </section>
   );
 }
@@ -174,7 +173,6 @@ function catalogHref(query: CatalogQuery) {
 
 function CourseCard({ course }: { course: PublishedCourse }) {
   const { t, i18n } = useTranslation();
-  const action = course.paid ? t('catalog.buy') : t('catalog.open');
   // A published course with no lessons yet is announced as coming, not as "0 lessons";
   // a rating placeholder would only repeat that it is new (C2 #6).
   const comingSoon = (course.lessonCount ?? 0) === 0;
@@ -182,9 +180,6 @@ function CourseCard({ course }: { course: PublishedCourse }) {
     <li>
       <article className="course-card ui-card">
         <div className="course-cover">
-          <span className="ui-icon-tile course-glyph" aria-hidden="true">
-            {'</>'}
-          </span>
           <h2 className="course-cover-title">
             <Link href={`/courses/${course.slug}`}>{course.title}</Link>
           </h2>
@@ -212,11 +207,10 @@ function CourseCard({ course }: { course: PublishedCourse }) {
           </p>
           <Link
             href={`/courses/${course.slug}`}
-            // The name starts with the visible word, so "click Open" works (WCAG 2.5.3).
-            aria-label={t('catalog.actionLabel', { action, title: course.title })}
+            aria-label={t('catalog.actionLabel', { title: course.title })}
             className="course-action"
           >
-            {action} <span aria-hidden="true">↗</span>
+            {t('catalog.more')}
           </Link>
         </footer>
       </article>
