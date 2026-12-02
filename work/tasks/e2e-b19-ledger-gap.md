@@ -50,3 +50,6 @@ end a ledger streak. The nginx bucket drains with elapsed time.
 From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and
 `npx playwright test --list` passed. Playwright listed 202 tests in 32 files. The counts above
 are static. Browser e2e and the ordered Make gate were not run (excluded by the brief).
+
+## Owner decision (2026-12-02)
+- «Ліміт 21, ≤3 поспіль» — B19 amended to ≤21 total, ≤3 consecutive (`docs/admin/plan.md` B19 row, `frontend/e2e/auth.teardown.ts`). Check: the ordered gate's teardown prints the true count.

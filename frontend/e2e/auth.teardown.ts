@@ -6,6 +6,6 @@ test('B19 keeps host-originated logins within the nginx budget', async () => {
   process.stdout.write(
     `B19 login count: total=${count.total}, maximum consecutive=${count.maximumConsecutive}\n`,
   );
-  expect(count.total).toBeLessThanOrEqual(7);
+  expect(count.total).toBeLessThanOrEqual(21);
   expect(count.maximumConsecutive).toBeLessThanOrEqual(3);
 });
