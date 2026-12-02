@@ -34,3 +34,4 @@ Status: planned; priority is the owner's call.
 - R3 (`_wip-review-srv1-code-r3.md`): **PASS**; two non-blocking wording notes applied (client resubmits with the same button; dismissal resend can add a second audit row).
 - R2 (`_wip-review-srv1-code-r2.md`): BLOCK on the record only — pre-COMMIT claim confirmed accurate, fix complete; the limitation's supporting claims corrected (not all writes share it; no measured magnitude; server-side lookup alternative named).
 - Ordered `make check` (owner: «Ну?» after the consent question, 2026-12-02, Kiri): attempt 1 on `7c649bd8` red at `make test` — 4 frontend timeouts in `CourseEditorView.test.tsx` (untouched by this branch) under host load average 31; the file passed alone. **Attempt 2 on `7c649bd8`: GATE_EXIT=0**, unit 1736, e2e 187 passed (28.5 min).
+- **Merged** as PR #128, squash `cff2e6f2` (owner: «Merge», 2026-12-02). Closed; Л-SRV1-COMMIT alternatives remain the owner's call.
