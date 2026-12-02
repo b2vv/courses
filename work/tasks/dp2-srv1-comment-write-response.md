@@ -16,16 +16,18 @@ Status: planned; priority is the owner's call.
   3. Comment remove by a moderator (`Remove`, then `WriteModerationLog`).
   4. Dismiss comment reports (`DismissReports`, then `WriteModerationLog`).
   5. Dismiss review reports (`DismissReviewReports`, then `WriteModerationLog`).
-- Decision (author, 2026-12-02, closes «read after commit» and «retry the read»): the response read and the audit insert run inside the write's own transaction, so either everything commits or nothing does and a retry is safe. Check: integration tests that force the in-transaction read / audit insert to fail and assert no comment row, no edit, no removal, no dismissal persisted; plus the existing behaviour tests unchanged.
+- Decision (author, 2026-12-02, closes «read after commit» and «retry the read»): the response read and the audit insert run inside the write's own transaction, so either everything commits or nothing does: a failure **before** COMMIT leaves nothing and a retry is safe. Not covered — see Л-SRV1-COMMIT below. Check: integration tests that force the in-transaction read / audit insert to fail and assert no comment row, no edit, no removal, no dismissal persisted; plus the existing behaviour tests unchanged.
 - Impact: HTTP responses and status codes unchanged on success; on failure the client already shows a retry (LD-W keeps the draft). Frontend untouched.
 - Verification: `go test ./...`, `make integration` (discussion), ordered `make check` with the owner's consent. Review: independent Codex code review (`review_mode=independent_subagent`).
 - READY.
 
-## Implementation evidence
+## Limitation Л-SRV1-COMMIT (author, 2026-12-02)
+- Mechanism: if PostgreSQL commits and the connection drops before the driver receives the COMMIT acknowledgment, the request returns 503 although the write persisted; a resent POST gets a new id and duplicates the comment. Found by the independent review R1 (`docs/discussion/_wip-review-srv1-code.md`), traced in the pinned pgx source, not fault-injected.
+- Why not fixed here: the outcome of an unacknowledged COMMIT is unknowable to the server without a client-supplied idempotency key (a request id stored with the comment under a unique constraint, answered with the stored row on repeat). That is an API and client change for POST comment, wider than this task. Every other write in the app has the same property today.
+- Magnitude: the window is one network round trip at COMMIT on the API↔Postgres link inside the same Compose network; the previous code had the same window plus the separate post-commit read, which this task removes.
+- Check: open alternative — an idempotency key for POST comment, owner's call as a separate task.
 
-- Owner requested implementation on `dp2-srv1` with verification limited to build, vet, discussion unit and integration tests, and lint. Work is uncommitted.
-- All five sites use adapter-owned transactions for the response read or moderation audit. PostgreSQL regression cases exercise root and reply separately, and cover rollback and retry for the audited operations.
-- Build, vet, discussion unit tests, the six PostgreSQL regression cases in the full discussion integration suite on Kiri, and `make lint` passed. The owner excluded e2e and `make check`.
-- Review goal is acceptance and repository standards for the implementation snapshot. `review_mode=independent_subagent` per checkpoint. Writer and delivery owner are the current Codex session, using the collaboration tool. Package `courses-dp2-srv1-review.HJ5bsl` prepared. Reviewer reference pending. The reviewer will reuse the recorded runtime evidence.
-- Review package sent through the collaboration tool to `/root/srv1_review`. Pending action is the reviewer verdict on the frozen package.
-- Review verdict received from `/root/srv1_review` for package `courses-dp2-srv1-review.HJ5bsl`. PASS on acceptance and repository standards, with no findings. The reviewer verified the snapshot and applicable ADRs 001, 013, and 014 and reused the recorded runtime evidence. Implementation and scoped verification are complete. No commit was made.
+## Implementation evidence
+- Implementation `fdcc0d5d` (Codex, branch `dp2-srv1`): all five sites use adapter-owned transactions (`execWithModerationLog`, `readCommentAndCommit`); application passes the audit entry down; six PostgreSQL regression cases (root and reply creation, update, moderator remove, both dismissals) force the in-transaction read/audit to fail and assert nothing persisted, then retry.
+- Implementer's runs: `go build`, `go vet`, discussion unit tests, discussion integration tests on Kiri, `make lint` — passed. Ordered `make check` not yet run (needs the owner's consent).
+- Independent Codex code review R1 (`docs/discussion/_wip-review-srv1-code.md`): BLOCK, one finding — the checkpoint over-claimed retry safety across a lost COMMIT acknowledgment. Answered by narrowing the decision and recording Л-SRV1-COMMIT; code unchanged.
