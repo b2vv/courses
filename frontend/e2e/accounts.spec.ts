@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import axe from 'axe-core';
 import type { AdminCourseTree } from '../src/adapters/api/generated/models';
-import { authStatePath } from './auth';
+import { authStatePath, trackPageRequests } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
 
@@ -27,6 +27,16 @@ const instructorID = '40000000-0000-4000-8000-000000000002';
 let course: { id: string; updatedAt: string; slug: string; lessonId: string } | undefined;
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
+
+let finishRequestTracking = () => Promise.resolve();
+
+test.beforeEach(({ page }) => {
+  finishRequestTracking = trackPageRequests(page);
+});
+
+test.afterEach(async () => {
+  await finishRequestTracking();
+});
 
 function origin(baseURL: string) {
   return { Origin: new URL(baseURL).origin };
@@ -405,15 +415,20 @@ test('Acc01–Acc08 register, gate unverified playback and mutation, verify, res
   // A distinct second session (its own login, not a clone of page's cookie) so change-password keeps
   // the current one and deletes this one; cloning page's storageState would share the current session.
   const otherPasswordSession = await browser.newContext();
-  const otherPasswordPage = await otherPasswordSession.newPage();
-  await login(otherPasswordPage, initialEmail, resetPassword);
-  await page.goto('/settings/account');
-  const passwordForm = page.getByRole('heading', { name: 'Змінити пароль' }).locator('..');
-  await passwordForm.getByLabel('Поточний пароль').fill(resetPassword);
-  await passwordForm.getByLabel('Новий пароль').fill(changedPassword);
-  await passwordForm.getByRole('button', { name: 'Змінити пароль' }).click();
-  await expect(passwordForm.getByText('Пароль змінено')).toBeVisible();
   try {
+    const otherPasswordPage = await otherPasswordSession.newPage();
+    const finishOtherTracking = trackPageRequests(otherPasswordPage);
+    try {
+      await login(otherPasswordPage, initialEmail, resetPassword);
+    } finally {
+      await finishOtherTracking();
+    }
+    await page.goto('/settings/account');
+    const passwordForm = page.getByRole('heading', { name: 'Змінити пароль' }).locator('..');
+    await passwordForm.getByLabel('Поточний пароль').fill(resetPassword);
+    await passwordForm.getByLabel('Новий пароль').fill(changedPassword);
+    await passwordForm.getByRole('button', { name: 'Змінити пароль' }).click();
+    await expect(passwordForm.getByText('Пароль змінено')).toBeVisible();
     expect((await page.request.get('/api/v1/auth/me')).status()).toBe(200);
     expect((await otherPasswordSession.request.get('/api/v1/auth/me')).status()).toBe(401);
   } finally {
