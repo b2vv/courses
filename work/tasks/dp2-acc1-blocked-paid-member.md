@@ -14,3 +14,9 @@ Status: planned; priority is the owner's call.
 - Impact: `backend/internal/contracts/access`, possibly tests in the four modules; frontend none. READY.
 
 - Independent Codex review of `dp2-tails` (`docs/design-pass/_wip-review-tails-code*.md`): R1 — REV1 BLOCK (revoked viewer 403 on «More reviews»), NF1/ACC1/B19 PASS; fix `656a463e`; **R2 — all four PASS**. Non-blocking R2 note: media-404 recovery on the lesson now also waits for the membership re-read (up to ~5 s if that request stalls).
+
+## Ordered gate repair checkpoint (2026-12-02)
+
+Author's brief after the gate failure on `dp2-tails@a77a9d83`: fix the purchase button seen by a blocked paid member and scan the frontend purchase decisions. READY for the small follow-up. The trace shows the unlocked lesson and the API's `canPurchase: true`. Reuse the shared purchase-required rule for the outline's course-level flag. The public course decision and order endpoint already honor blocked membership. Scope is the learning domain and its regression test. No tracked changes were present at intake. Browser evidence and command results are in [the working log](../../docs/design-pass/_wip-tails-gatefix.md).
+
+The learning DTO still carried `canPurchase: true` after 86c02811 unlocked the blocked member's lesson. `CanPurchaseBy` now shares the contract used by lesson locking, evaluated for the whole paid course. The new blocked-member case in `TestLearningCourseCanPurchaseBy` failed before the fix and passed afterward. The full non-integration `go test ./...` passed with loopback access. The original enrollment browser case still checks material, the absence of the purchase button, and comment denial. Re-running it against a build containing the repair remains pending.

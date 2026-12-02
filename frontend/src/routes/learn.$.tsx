@@ -10,6 +10,7 @@ import {
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
 import { AuthoringQueryError } from '../app/composition/admin-queries';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
+import type { RootIdentity } from '../app/composition/root-identity';
 import {
   LearnQueryError,
   learningCourseQueryKey,
@@ -197,8 +198,11 @@ function LessonRoutePlayer({
   readonly slug: string;
   readonly lessonId: string;
 }) {
-  const { learn, identity } = Route.useRouteContext();
+  const { learn, identityDependencies } = Route.useRouteContext();
+  // The /learn guard refreshes this query after the root has taken its identity snapshot.
+  const { data: viewer } = useQuery({ ...identityDependencies.current(), refetchOnMount: false });
   const { data: course } = useSuspenseQuery(learn.course(slug));
+  if (viewer == null) return null;
   const found = lessonInCourse(course, lessonId);
   if (!found.ok) throw notFound();
   // A locked lesson mounts no player, transcript or discussion: their requests would be
@@ -211,7 +215,8 @@ function LessonRoutePlayer({
     );
   return (
     <OpenLesson
-      key={identity.status === 'signed-in' ? identity.user.id : 'anonymous'}
+      key={viewer.id}
+      identity={{ status: 'signed-in', user: viewer }}
       slug={slug}
       course={course}
       lesson={found.value}
@@ -261,23 +266,25 @@ function LockedLesson({ course }: { readonly course: LearningCourse }) {
 }
 
 function OpenLesson({
+  identity,
   slug,
   course,
   lesson,
 }: {
+  readonly identity: Extract<RootIdentity, { status: 'signed-in' }>;
   readonly slug: string;
   readonly course: LearningCourse;
   readonly lesson: LearningLesson;
 }) {
-  const { learn, identity, identityDependencies, acknowledgedDeletions, enrollment, teach } =
+  const { learn, identityDependencies, acknowledgedDeletions, enrollment, teach } =
     Route.useRouteContext();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const startPurchase = useMutation(learn.purchase.start(queryClient));
   const resendVerification = useResendVerification(identityDependencies);
-  const viewer = identity.status === 'signed-in' ? identity.user : null;
-  const viewerId = viewer?.id ?? 'anonymous';
+  const viewer = identity.user;
+  const viewerId = viewer.id;
   const lessonId = lesson.id;
   const mount = useMemo(() => Symbol(`player:${lessonId}`), [lessonId]);
   const [captionState, setCaptionState] = useState<{
@@ -364,14 +371,14 @@ function OpenLesson({
   // An open preview grants access to this lesson. The reviews endpoint checks the whole course.
   const membership = useQuery({
     ...enrollment.membership(course.id, viewerId),
-    enabled: viewer !== null && viewer.role !== 'admin',
+    enabled: viewer.role !== 'admin',
     refetchOnMount: 'always',
   });
   const membershipKnown = membership.isSuccess && membership.isFetchedAfterMount;
   const canConsumeAsMember =
     membershipKnown &&
     (membership.data?.state === 'active' || membership.data?.state === 'blocked');
-  const checkOwner = viewer?.role === 'instructor' && !canConsumeAsMember;
+  const checkOwner = viewer.role === 'instructor' && !canConsumeAsMember;
   const ownership = useQuery({
     queryKey: ['learn', 'course-owner', course.id, viewerId] as const,
     queryFn: async ({ signal }) => {
@@ -392,7 +399,7 @@ function OpenLesson({
   });
   const ownershipKnown = ownership.isSuccess && ownership.isFetchedAfterMount;
   const canReadReviews =
-    viewer?.role === 'admin' ||
+    viewer.role === 'admin' ||
     canConsumeAsMember ||
     (checkOwner && ownershipKnown && ownership.data === true);
   const showPublicReviews = !canReadReviews && membershipKnown && (!checkOwner || ownershipKnown);

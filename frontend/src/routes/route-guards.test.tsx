@@ -5144,6 +5144,69 @@ const ldOtherReview = {
   body: 'Another learner review',
 };
 
+test('LD-11 (и) learning reviews use the session confirmed by the protected route on same-tab entry', async () => {
+  const viewerB = { ...user('student'), id: '40000000-0000-4000-8000-000000000004' };
+  const updatedA = { ...ldReview, body: 'Viewer A review updated on the server' };
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  let currentViewer = user('student');
+  const membershipReads: string[] = [];
+  const { router } = await captionRouteFixture({
+    videoState: null,
+    courseAccess: {
+      membership: async () => {
+        membershipReads.push(currentViewer.id);
+        return { ok: true, value: { state: 'active' } };
+      },
+    },
+    reviewRepository: {
+      ownReview: async () => ({
+        ok: true,
+        value: {
+          eligibility: 'ok',
+          review: currentViewer.id === viewerB.id ? ldOtherReview : ldReview,
+        },
+      }),
+      listLearningReviews: async () => ({
+        ok: true,
+        value: {
+          rating: null,
+          nextCursor: null,
+          items: [
+            {
+              ...(currentViewer.id === viewerB.id ? updatedA : ldReview),
+              isOwn: currentViewer.id !== viewerB.id,
+            },
+            { ...ldOtherReview, isOwn: currentViewer.id === viewerB.id },
+          ],
+        },
+      }),
+    },
+  });
+  const client = router.options.context.queryClient;
+  const list = () => within(screen.getByRole('region', { name: 'Reviews' }));
+  await list().findByText(ldOtherReview.body);
+
+  await act(async () => {
+    await router.navigate({ to: '/courses' });
+    client.setQueryData(sessionQueryKey, null);
+  });
+  currentViewer = viewerB;
+  answerWith(viewerB);
+  await act(async () => {
+    await router.navigate({
+      to: '/learn/$',
+      params: { _splat: 'caption-course/30000000-0000-4000-8000-000000000001' },
+    });
+  });
+  const own = within(screen.getByRole('region', { name: 'Your review' }));
+  await own.findByText(ldOtherReview.body);
+  expect(client.getQueryData(sessionQueryKey)).toEqual(viewerB);
+  await list().findByText(updatedA.body);
+  expect(list().queryByText(ldOtherReview.body)).toBeNull();
+  expect(membershipReads).toContain(viewerB.id);
+  expect(client.getQueryData(learningReviewsQueryKey(courseId, viewerB.id))).toBeDefined();
+});
+
 test('LD-W offline transport failures keep the submitted comment and review drafts in their forms', async () => {
   const lessonId = '30000000-0000-4000-8000-000000000001';
   const courseId = '10000000-0000-4000-8000-000000000001';

@@ -110,14 +110,17 @@ func (course LearningCourse) CanBeViewedBy(actor Actor) bool {
 // PurchaseRequiredBy reports whether lesson needs a purchase for actor, with that
 // lesson's own preview fact.
 func (course LearningCourse) PurchaseRequiredBy(actor Actor, lesson LearningLesson) bool {
-	return access.PurchaseRequired(access.Subject{UserID: actor.UserID, Administrator: actor.Role == ActorAdmin}, access.Course{OwnerID: course.InstructorID, Published: course.Status == Published, Paid: course.Paid, Entitled: course.Entitled, Membership: course.Membership, Preview: lesson.IsPreview})
+	return course.purchaseRequiredBy(actor, lesson.IsPreview)
 }
 
-// CanPurchaseBy controls whether the learning outline presents a purchase entry. An administrator
-// is never a learner (G8): they view the course as exempt but cannot buy it, so they are excluded
-// here just as the owner is. StartPurchase refuses an administrator at the service too.
+// CanPurchaseBy controls whether the learning outline offers purchase. A lesson preview
+// does not give its viewer access to the paid course as a whole.
 func (course LearningCourse) CanPurchaseBy(actor Actor) bool {
-	return course.Status == Published && course.Paid && !course.Entitled && actor.UserID != course.InstructorID && actor.Role != ActorAdmin
+	return course.purchaseRequiredBy(actor, false)
+}
+
+func (course LearningCourse) purchaseRequiredBy(actor Actor, preview bool) bool {
+	return access.PurchaseRequired(access.Subject{UserID: actor.UserID, Administrator: actor.Role == ActorAdmin}, access.Course{OwnerID: course.InstructorID, Published: course.Status == Published, Paid: course.Paid, Entitled: course.Entitled, Membership: course.Membership, Preview: preview})
 }
 
 func (state LearningVideoState) Valid() bool {
