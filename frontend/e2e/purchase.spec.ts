@@ -417,7 +417,7 @@ const previewTest = test.extend<{
 
 async function asGuest(browser: Browser, baseURL: string | undefined) {
   if (baseURL === undefined) throw new Error('Playwright baseURL is required');
-  return browser.newContext({ baseURL });
+  return browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 }
 
 function publicPreview(page: Page, title: string) {
@@ -674,6 +674,7 @@ for (const viaBack of [false, true]) {
                 await learning.untilReleased;
                 await route.fulfill({ response });
               },
+              { times: 1 },
             );
             await stale.click();
             await expect.poll(() => learningResponseReady).toBe(true);

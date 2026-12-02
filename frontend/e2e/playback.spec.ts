@@ -2388,7 +2388,10 @@ test.describe('T7 playback milestone', () => {
       // The refused viewer is the non-member fixture (outsider@courseforge.local): the seeded
       // student is now an enrolled member and would keep access (En09), so the "another non-admin
       // is refused" guarantee needs a genuine non-member. A fresh context logs in inline.
-      const otherContext = await browser.newContext({ baseURL });
+      const otherContext = await browser.newContext({
+        baseURL,
+        storageState: { cookies: [], origins: [] },
+      });
       try {
         const loggedIn = await otherContext.request.post('/api/v1/auth/login', {
           data: { email: 'outsider@courseforge.local', password: 'courseforge-student-demo' },

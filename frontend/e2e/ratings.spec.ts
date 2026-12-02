@@ -1024,8 +1024,13 @@ test('LD-11 (и) a held viewer-A PUT neither leaks flags nor disables viewer B i
 }) => {
   if (baseURL === undefined) throw new Error('Playwright baseURL is required');
   const admin = await openAs(browser, baseURL, 'admin');
-  const viewerA = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
-  const viewerB = await browser.newContext({ baseURL });
+  const storageState = { cookies: [], origins: [] };
+  const viewerA = await browser.newContext({
+    baseURL,
+    storageState,
+    viewport: { width: 1280, height: 720 },
+  });
+  const viewerB = await browser.newContext({ baseURL, storageState });
   const written = holdReviewRequest();
   try {
     // Registration issues disposable sessions without spending B19's /auth/login budget.
