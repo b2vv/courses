@@ -53,8 +53,11 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 
 - Review R2 (`_wip-review-cc-code-r2.md`): BLOCK — finding 2 (gap before Back, minor) open, finding 4 (accounts.spec sign-ins outside the B19 ledger) pre-existing → own task E2E-B19 (`work/tasks/e2e-b19-ledger-gap.md`). **R3 (`_wip-review-cc-code-r3.md`): PASS**; R3 kept minor 2 open (the router test passes with `useEffect`). Author closed it: in (3г) Back now fires from an in-page MutationObserver in the frame the recovery heading commits; CC-1 e2e 30/30 over three repetitions.
 
+- Ordered `make check` (owner: «Так, запускай», 2026-12-02, Kiri) on `625820df`: **GATE_EXIT=0**, unit 1751, e2e 199 passed (28.3 min), B19 total=7, maximum consecutive=1.
+- Not checked: the catalog `h1` wraps to two lines at 1440 (within the plan's measurements, left as is); light theme of CC screens seen only through e2e measurements.
+
 ## Next action
-Ordered `make check` with the owner's consent, then the CC PR.
+Open the CC PR; merge on the owner's word. Then DP4 (`work/tasks/dp4-client-redesign.md`) or the owner's pick from DP2-REV1, DP2-NF1, E2E-B19.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
