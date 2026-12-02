@@ -669,6 +669,28 @@ for (const viaBack of [false, true]) {
             },
           );
 
+          // (3г) Back fires in the same frame the recovery heading commits — a MutationObserver
+          // in the page, not a Playwright round trip — so cache removal deferred past the commit
+          // (a passive useEffect instead of useLayoutEffect) cannot finish before Back.
+          if (viaBack) {
+            await page.evaluate((heading) => {
+              const observer = new MutationObserver(() => {
+                const seen = [...document.querySelectorAll('h1')].some(
+                  (node) => node.textContent === heading,
+                );
+                if (!seen) return;
+                observer.disconnect();
+                document.documentElement.dataset['ccRecoverySeen'] = 'true';
+                history.back();
+              });
+              observer.observe(document.body, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+              });
+            }, previewHeading);
+          }
+
           // For immediate Back on a real archive, capture the fresh learning response before
           // archiving. The first public details read after recovery must see the archive.
           if (outcome === '404') {
@@ -691,10 +713,14 @@ for (const viaBack of [false, true]) {
           } else {
             await stale.click();
           }
-          await expectPreviewRecovery(page, staleHref);
-          expect(detailRequested).toBe(false);
-          if (viaBack) await page.evaluate(() => history.back());
-          else await page.getByRole('link', { name: 'До сторінки курсу', exact: true }).click();
+          if (viaBack) {
+            // The recovery committed (the observer saw its heading) and Back left it at once.
+            await expect(page.locator('html[data-cc-recovery-seen="true"]')).toHaveCount(1);
+          } else {
+            await expectPreviewRecovery(page, staleHref);
+            expect(detailRequested).toBe(false);
+            await page.getByRole('link', { name: 'До сторінки курсу', exact: true }).click();
+          }
           await expect.poll(() => detailRequested).toBe(true);
           await expect(
             page.getByRole('status').filter({ hasText: 'Завантажуємо курс' }),

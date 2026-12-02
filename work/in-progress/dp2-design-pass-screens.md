@@ -51,8 +51,10 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 
 - CC review repair implemented in the working tree. `auth.setup`, `route-guards`, `accessibility`, `disposable-student`, `purchase`, and `playback` now allocate seven planned B19 login calls (three role sessions, three CC guest sign-ins, one verified outsider). The login-budget assertions are unchanged. `purchase` holds detail reads before recovery, with the 404 and 503 outcomes retained. `main.css` and `catalog.spec` add and measure a 44 × 44 px minimum one-character title link. Final format, typecheck, lint and diff checks passed. Rstest passed 1,751 tests. Playwright collected 24 purchase/catalog tests. Runtime B19, immediate Back and title geometry still need browser verification because the specs invoke Docker and the running Kiri image (`e4b1016e`) predates the CSS fix. Progress: `docs/design-pass/_wip-cc-fix2.md`. Committed `5fd9800d`; frontend rebuilt from it; targeted e2e with setup/teardown (purchase, catalog, route-guards, accessibility): 43 passed, B19 teardown green.
 
+- Review R2 (`_wip-review-cc-code-r2.md`): BLOCK — finding 2 (gap before Back, minor) open, finding 4 (accounts.spec sign-ins outside the B19 ledger) pre-existing → own task E2E-B19 (`work/tasks/e2e-b19-ledger-gap.md`). **R3 (`_wip-review-cc-code-r3.md`): PASS**; R3 kept minor 2 open (the router test passes with `useEffect`). Author closed it: in (3г) Back now fires from an in-page MutationObserver in the frame the recovery heading commits; CC-1 e2e 30/30 over three repetitions.
+
 ## Next action
-Finish CC-b, browser pass, independent code review, ordered `make check` with the owner's consent, PR.
+Ordered `make check` with the owner's consent, then the CC PR.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
