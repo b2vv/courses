@@ -59,7 +59,7 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - **Merged** as PR #129, squash `d43b8bdc` (owner: «Yep» to merge, 2026-12-02). §19 slices LD, PL, CC are all merged.
 
 ## Next action
-§19 is done. Next by the plan: DP4 (`../tasks/dp4-client-redesign.md`), or the owner's pick among DP2-REV1 (non-member reviews error), DP2-NF1 (missing course shows a session error), E2E-B19 (login ledger gap), DP2-ACC1.
+§19 is done; DP2-REV1, DP2-NF1, DP2-ACC1 and E2E-B19 merged as PR #130 (`cad6174e`, owner «Merge», 2026-12-02). Next (owner 2026-12-02: «після їх закриття повернемось до DP4»): DP4 (`../tasks/dp4-client-redesign.md`).
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.

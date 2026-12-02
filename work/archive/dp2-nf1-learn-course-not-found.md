@@ -18,3 +18,4 @@ Status: planned; priority is the owner's call.
 
 - Independent Codex review of `dp2-tails` (`docs/design-pass/_wip-review-tails-code*.md`): R1 — REV1 BLOCK (revoked viewer 403 on «More reviews»), NF1/ACC1/B19 PASS; fix `656a463e`; **R2 — all four PASS**. Non-blocking R2 note: media-404 recovery on the lesson now also waits for the membership re-read (up to ~5 s if that request stalls).
 - Ordered `make check` (owner: «Так, запускай», 2026-12-02, Kiri): attempt 1 on `a77a9d83` red — e2e DP2-ACC1 (blocked member still offered «Купити курс»: `CanPurchaseBy`) and ratings LD-11 (и) (REV1 gate read the cached signed-out identity); both product defects fixed `205afa8a`, review R3 PASS. **Attempt 2 on `205afa8a`: GATE_EXIT=0**, unit 1765, e2e 202 passed (26.8 min), B19 total=21, maximum consecutive=1.
+- **Merged** as PR #130, squash `cad6174e` (owner: «Merge», 2026-12-02). Closed.
