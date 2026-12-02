@@ -5,3 +5,10 @@ The access contract lets a blocked member consume content (`backend/internal/con
 Fix direction: derive the projection's entitlement from the same contract predicate (`CanConsume`). Prove it with a blocked paid member opening a paid lesson.
 Related, same root: the public course read carries no viewer membership state, so a revoked buyer opening a paid receipt lands on the lesson purchase screen, where the repurchase refusal is suppressed (plan §19 Л-LD3).
 Status: planned; priority is the owner's call.
+
+## Pre-code checkpoint (2026-12-02)
+- Owner: same instruction as DP2-REV1 (2026-12-02). Branch `dp2-tails`.
+- Class (scanned 2026-12-02, `grep Entitled`): four adapters set `Entitled` only for an `active` membership — course learning (`learning.go:127`), lesson document (`document.go:116`), transcript (`transcript/.../repository.go:86`), image (`image/.../access.go:45`); `access.PurchaseRequired`/`accessExempt` read it, while `CanConsume` already treats `blocked` as a member.
+- Decision (author, 2026-12-02, closes «per-adapter fix»): fix it once in the contract — the purchase/view exemption counts a blocked membership as owned, the same membership facts `CanConsume` uses (ADR 013: pure contract, modules map their own facts). Blocking still removes communication only (`CanCommunicate`, enrollment report §4); revoke still removes everything.
+- Check: contract unit table for active/blocked/revoked/none × paid preview/non-preview; course/transcript/document/image tests that a blocked paid member is not purchase-required; e2e: a blocked member of a paid course opens a paid lesson (video/document), not the purchase screen, and still cannot comment.
+- Impact: `backend/internal/contracts/access`, possibly tests in the four modules; frontend none. READY.
