@@ -18,6 +18,7 @@ Status: **R0 — pre-code checkpoint** (2026-12-02). Next action: independent pl
 ## Decisions
 
 - **2026-12-02, owner** («Так, напрям ок» on Q0): the «робочий зошит» direction of [`dp4-direction.md`](../../docs/design-pass/dp4-direction.md) is approved as the basis for slices R0–R3. Closes: dark course hero, grey boxed panels and the 34-step type set as the target look. Check: this line + direction §2. Q1 (home cover), Q2 (reviews under a lesson), Q3 («⋯» menu) remain open; they bind R1 and R2 only.
+- **2026-12-02, owner** (asked by the orchestrator session courses-14, choice «Перемкнути цю теку (Recommended)», relayed verbatim): this session switches the shared checkout `/Users/strelia/projects/courses` to branch `dp4-r0-tokens-shell` from `main` and writes there as the one writer; courses-14 writes nothing in the folder until DP4 releases it (branch merged or released explicitly). Closes: a separate worktree for DP4. Check: this line + `git branch --show-current` in the folder.
 - **2026-12-02, author:** phone `h1` becomes 32 px (`--text-3xl`) instead of the TYPE slice's ~30 px (owner 2026-11-22, «~30 px h1 … at 390»): +2 px, within that decision's «~». Check: R0 capture at 390 and 320.
 - **2026-12-02, author:** R0 does not change the language switcher's pressed fill. A fill-less pressed state needs its own contrast design (WCAG 1.4.11); out of R0. Check: header captures unchanged there.
 
