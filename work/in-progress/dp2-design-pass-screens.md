@@ -47,4 +47,4 @@ Slice CC (catalog and course page, plan §19.4): branch `design-pass-cc` from `m
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
-- [`../archive/dp2-srv1-comment-write-response.md`](../tasks/dp2-srv1-comment-write-response.md) — server defects found by the plan review (Л-SRV1).
+- [`../archive/dp2-srv1-comment-write-response.md`](../archive/dp2-srv1-comment-write-response.md) — server defects found by the plan review (Л-SRV1); done, PR #128.
