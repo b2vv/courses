@@ -1,21 +1,14 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Browser,
-  type Page,
-  type Request,
-} from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Request } from '@playwright/test';
 import axe from 'axe-core';
 import type {
   AdminCourseSaveRequest,
   AdminCourseTree,
   AdminCourseWrite,
 } from '../src/adapters/api/generated/models';
-import { authFixtures, authStatePath } from './auth';
+import { authFixtures, authStatePath, trackPageRequests } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
 
@@ -403,6 +396,7 @@ async function makePreviewCourse(admin: APIRequestContext, baseURL: string, suff
 type PreviewCourse = Awaited<ReturnType<typeof makePreviewCourse>>;
 const previewTest = test.extend<{
   previewFixture: (suffix: string) => Promise<PreviewCourse>;
+  guestPage: Page;
 }>({
   previewFixture: async ({ browser, baseURL }, provide) => {
     if (baseURL === undefined) throw new Error('Playwright baseURL is required');
@@ -413,12 +407,25 @@ const previewTest = test.extend<{
       await admin.close();
     }
   },
+  guestPage: async ({ browser, baseURL }, provide) => {
+    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+    const context = await browser.newContext({
+      baseURL,
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      const page = await context.newPage();
+      const finishRequestTracking = trackPageRequests(page);
+      try {
+        await provide(page);
+      } finally {
+        await finishRequestTracking();
+      }
+    } finally {
+      await context.close();
+    }
+  },
 });
-
-async function asGuest(browser: Browser, baseURL: string | undefined) {
-  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
-  return browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
-}
 
 function publicPreview(page: Page, title: string) {
   return page.getByRole('link', { name: `${title} — безкоштовний урок`, exact: true });
@@ -464,55 +471,43 @@ async function expectPreviewRecovery(page: Page, staleHref: string | null) {
 
 previewTest(
   'CC-1 (1) a guest opens the second module preview after sign-in',
-  async ({ browser, baseURL, previewFixture }) => {
+  async ({ guestPage: page, previewFixture }) => {
     const course = await previewFixture('guest');
-    const context = await asGuest(browser, baseURL);
-    try {
-      const page = await context.newPage();
-      await page.goto(course.path);
-      for (const title of [previewA, previewB]) {
-        await expect(
-          page
-            .getByRole('listitem')
-            .filter({ has: publicPreview(page, title) })
-            .last()
-            .getByText('Безкоштовно', { exact: true }),
-        ).toBeVisible();
-      }
-      await guestPreview(page, course, previewB, 2);
-      await previewLogin(page);
-      await expectLesson(page, course.lessonB, previewB);
-    } finally {
-      await context.close();
+    await page.goto(course.path);
+    for (const title of [previewA, previewB]) {
+      await expect(
+        page
+          .getByRole('listitem')
+          .filter({ has: publicPreview(page, title) })
+          .last()
+          .getByText('Безкоштовно', { exact: true }),
+      ).toBeVisible();
     }
+    await guestPreview(page, course, previewB, 2);
+    await previewLogin(page);
+    await expectLesson(page, course.lessonB, previewB);
   },
 );
 
 previewTest(
   'CC-1 (2) reordered previews recover in place, including browser Back',
-  async ({ browser, baseURL, previewFixture }) => {
+  async ({ guestPage: page, previewFixture }) => {
     const course = await previewFixture('swapped-login');
-    const context = await asGuest(browser, baseURL);
-    try {
-      const page = await context.newPage();
-      const staleHref = await guestPreview(page, course, previewA, 1);
-      await course.swap();
-      await previewLogin(page);
-      await expectPreviewRecovery(page, staleHref);
-      const a = page.getByRole('link', { name: `${previewA} · Перший модуль` });
-      await expect(page.getByRole('link', { name: `${previewB} · Другий модуль` })).toBeVisible();
-      await a.click();
-      await expectLesson(page, course.lessonA, previewA);
-      await page.evaluate(() => history.back());
-      await expectPreviewRecovery(page, staleHref);
-      await page.evaluate(() => history.back());
-      await expect(page).toHaveURL(
-        (url) => url.pathname === '/login' || url.pathname === course.path,
-      );
-      await expect(page.getByRole('heading', { name: previewHeading })).toHaveCount(0);
-    } finally {
-      await context.close();
-    }
+    const staleHref = await guestPreview(page, course, previewA, 1);
+    await course.swap();
+    await previewLogin(page);
+    await expectPreviewRecovery(page, staleHref);
+    const a = page.getByRole('link', { name: `${previewA} · Перший модуль` });
+    await expect(page.getByRole('link', { name: `${previewB} · Другий модуль` })).toBeVisible();
+    await a.click();
+    await expectLesson(page, course.lessonA, previewA);
+    await page.evaluate(() => history.back());
+    await expectPreviewRecovery(page, staleHref);
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/login' || url.pathname === course.path,
+    );
+    await expect(page.getByRole('heading', { name: previewHeading })).toHaveCount(0);
   },
 );
 
@@ -661,6 +656,19 @@ for (const viaBack of [false, true]) {
           const staleHref = await stale.getAttribute('href');
           await course.swap();
 
+          // Arm the details hold before recovery can commit.
+          let detailRequested = false;
+          let failDetails = outcome === '503';
+          await page.route(
+            (url) => url.pathname === course.detailAPI,
+            async (route) => {
+              detailRequested = true;
+              await details.untilReleased;
+              if (failDetails) await route.fulfill(unavailableResponse);
+              else await route.continue();
+            },
+          );
+
           // For immediate Back on a real archive, capture the fresh learning response before
           // archiving. The first public details read after recovery must see the archive.
           if (outcome === '404') {
@@ -684,18 +692,7 @@ for (const viaBack of [false, true]) {
             await stale.click();
           }
           await expectPreviewRecovery(page, staleHref);
-
-          let detailRequested = false;
-          let failDetails = outcome === '503';
-          await page.route(
-            (url) => url.pathname === course.detailAPI,
-            async (route) => {
-              detailRequested = true;
-              await details.untilReleased;
-              if (failDetails) await route.fulfill(unavailableResponse);
-              else await route.continue();
-            },
-          );
+          expect(detailRequested).toBe(false);
           if (viaBack) await page.evaluate(() => history.back());
           else await page.getByRole('link', { name: 'До сторінки курсу', exact: true }).click();
           await expect.poll(() => detailRequested).toBe(true);
@@ -806,24 +803,18 @@ previewTest(
 
 previewTest(
   'CC-1 (5) archiving during sign-in gives unavailable recovery',
-  async ({ browser, baseURL, previewFixture }) => {
+  async ({ guestPage: page, previewFixture }) => {
     const course = await previewFixture('archive-login');
-    const context = await asGuest(browser, baseURL);
-    try {
-      const page = await context.newPage();
-      const staleHref = await guestPreview(page, course, previewA, 1);
-      await course.archive();
-      await previewLogin(page);
-      await expect(page).toHaveURL((url) => url.pathname + url.search === staleHref);
-      await expect(page.getByRole('heading', { level: 1, name: previewUnavailable })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Перейти до каталогу' })).toHaveAttribute(
-        'href',
-        '/courses',
-      );
-      await expect(page.getByRole('heading', { name: 'Немає доступу до курсу' })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: previewA })).toHaveCount(0);
-    } finally {
-      await context.close();
-    }
+    const staleHref = await guestPreview(page, course, previewA, 1);
+    await course.archive();
+    await previewLogin(page);
+    await expect(page).toHaveURL((url) => url.pathname + url.search === staleHref);
+    await expect(page.getByRole('heading', { level: 1, name: previewUnavailable })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Перейти до каталогу' })).toHaveAttribute(
+      'href',
+      '/courses',
+    );
+    await expect(page.getByRole('heading', { name: 'Немає доступу до курсу' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: previewA })).toHaveCount(0);
   },
 );

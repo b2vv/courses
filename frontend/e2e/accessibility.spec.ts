@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import axe from 'axe-core';
-import { authFixtures, authStatePath, recordRequest, trackPageRequests } from './auth';
+import { authStatePath, trackPageRequests } from './auth';
+import { disposableStudentTest } from './disposable-student';
 declare global {
   interface Window {
     axe: typeof axe;
@@ -188,53 +189,42 @@ test('catalog remains usable on mobile, dark theme and 200% text zoom', async ({
   expect(overflowingElements).toEqual([]);
 });
 
-test('signed-in header controls are keyboard reachable with a visible focus ring', async ({
-  page,
-  baseURL,
-}) => {
-  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
-  const disposableSession = await page.request.post('/api/v1/auth/login', {
-    data: {
-      email: authFixtures.student.email,
-      password: authFixtures.student.password,
-    },
-    headers: { Origin: new URL(baseURL).origin },
-  });
-  await recordRequest('login');
-  expect(disposableSession.status()).toBe(200);
-
-  await page.goto('/');
-  const signOut = page.getByRole('button', { name: 'Вийти' });
-  const focusedLabels: string[] = [];
-  for (
-    let index = 0;
-    index < 12 && !(await signOut.evaluate((node) => node === document.activeElement));
-    index += 1
-  ) {
-    await page.keyboard.press('Tab');
-    focusedLabels.push(
-      await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''),
-    );
-  }
-  await expect(signOut).toBeFocused();
-  expect(focusedLabels).not.toContain('Студентка Курсу');
-  const focusRing = await signOut.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return {
-      background: getComputedStyle(document.body).backgroundColor,
-      color: style.outlineColor,
-      style: style.outlineStyle,
-      width: Number.parseFloat(style.outlineWidth),
-    };
-  });
-  expect(focusRing.style).not.toBe('none');
-  expect(focusRing.width).toBeGreaterThanOrEqual(3);
-  expect(focusRing.color).not.toBe('transparent');
-  expect(focusRing.color).not.toBe('rgba(0, 0, 0, 0)');
-  expect(focusRing.color).not.toBe(focusRing.background);
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('link', { name: 'Увійти' })).toBeVisible();
-});
+disposableStudentTest(
+  'signed-in header controls are keyboard reachable with a visible focus ring',
+  async ({ page, disposableStudent }) => {
+    await page.goto('/');
+    const signOut = page.getByRole('button', { name: 'Вийти' });
+    const focusedLabels: string[] = [];
+    for (
+      let index = 0;
+      index < 12 && !(await signOut.evaluate((node) => node === document.activeElement));
+      index += 1
+    ) {
+      await page.keyboard.press('Tab');
+      focusedLabels.push(
+        await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''),
+      );
+    }
+    await expect(signOut).toBeFocused();
+    expect(focusedLabels).not.toContain(disposableStudent);
+    const focusRing = await signOut.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return {
+        background: getComputedStyle(document.body).backgroundColor,
+        color: style.outlineColor,
+        style: style.outlineStyle,
+        width: Number.parseFloat(style.outlineWidth),
+      };
+    });
+    expect(focusRing.style).not.toBe('none');
+    expect(focusRing.width).toBeGreaterThanOrEqual(3);
+    expect(focusRing.color).not.toBe('transparent');
+    expect(focusRing.color).not.toBe('rgba(0, 0, 0, 0)');
+    expect(focusRing.color).not.toBe(focusRing.background);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('link', { name: 'Увійти' })).toBeVisible();
+  },
+);
 
 test.describe('with a stored admin session', () => {
   test.use({ storageState: authStatePath('admin') });

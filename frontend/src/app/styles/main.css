@@ -776,14 +776,15 @@ a.ui-button {
   margin: 0;
   font-weight: 750;
 }
-.course-cover-title a {
+.course-card .course-cover-title a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--control-min-size);
+  min-inline-size: var(--control-min-size);
   color: var(--color-text);
   text-decoration: none;
 }
-.course-cover-title a:hover {
+.course-card .course-cover-title a:hover {
   text-decoration: underline;
 }
 .course-card-footer {

@@ -208,10 +208,11 @@ async function expectNoHorizontalOverflow(region: Locator) {
 async function ccFixture() {
   const token = `ccvisual${randomUUID().slice(0, 8)}`;
   const title = 'Масштабування Спостережуваність Відмовостійкість';
-  const courses = [0, 1, 2, 3].map((index) => ({
+  const titles = [title, 'I', 'Курс 3', 'Курс 4'];
+  const courses = titles.map((title, index) => ({
     id: randomUUID(),
     slug: `${token}-${index}`,
-    title: index === 0 ? title : `Курс ${index + 1}`,
+    title,
   }));
   const [course] = courses;
   if (course === undefined) throw new Error('Expected the first CC fixture course');
@@ -257,9 +258,15 @@ for (const viewer of ['guest', 'student'] as const) {
         const cards = catalog.locator('.course-list > li');
         await expect(cards).toHaveCount(4);
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const shortTitleLink = cards
+          .getByRole('heading', { level: 2, name: 'I', exact: true })
+          .getByRole('link', { name: 'I', exact: true });
 
         for (const viewport of desktopViewports) {
           await page.setViewportSize(viewport);
+          const shortTitleBox = await bounds(shortTitleLink);
+          expect(shortTitleBox.width).toBeGreaterThanOrEqual(44);
+          expect(shortTitleBox.height).toBeGreaterThanOrEqual(44);
           const titleBox = await bounds(heading);
           const inputBox = await bounds(input);
           const sortBox = await bounds(sort);

@@ -25,7 +25,7 @@ import type {
   PlaybackSession as PlaybackSessionContract,
 } from '../src/adapters/api/generated/models';
 import { openLesson } from './course-editor';
-import { authStatePath, trackPageRequests } from './auth';
+import { authStatePath, recordRequest, trackPageRequests } from './auth';
 import { contractField } from './contract';
 
 const execute = promisify(execFile);
@@ -2397,6 +2397,7 @@ test.describe('T7 playback milestone', () => {
           data: { email: 'outsider@courseforge.local', password: 'courseforge-student-demo' },
           headers: { Origin: origin },
         });
+        await recordRequest('login');
         expect(loggedIn.status(), await loggedIn.text()).toBe(200);
         const refused = await otherContext.request.post('/api/v1/playback/sessions', {
           data: { lessonId: lessonID },

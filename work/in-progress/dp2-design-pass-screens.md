@@ -47,6 +47,10 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - CC-a (CC-2…CC-8, visual) `c2620316` (Codex): section spacing, decision box beside the title and search beside the catalog heading on ≥1024, neutral covers, «Детальніше: <course>», no value strip, ≤3 columns; new e2e layout measurements for guest and student. Targeted `catalog.spec` on the rebuilt e2e stack: 13/13 passed. Browser at 1440 and 390: as planned, no overflow at 390; observation — the catalog `h1` wraps to two lines at 1440 (within the plan's measurements), to settle with the review.
 - CC-b (CC-1, preview links): in progress (Codex).
 
+- CC independent review at `07e89514` (owner 2026-12-02: “Fix the three findings”). Repair checkpoint: keep the B19 ceilings and the three real CC guest sign-ins, count the playback outsider, and reuse existing guard form sign-ins for stored-state setup. Preserve isolated logout sessions and all route assertions. Arm the details interceptor before recovery and measure the one-character catalog title link. Verification is limited to the authorized frontend checks and Playwright collection where live fixtures invoke Docker.
+
+- CC review repair implemented in the working tree. `auth.setup`, `route-guards`, `accessibility`, `disposable-student`, `purchase`, and `playback` now allocate seven planned B19 login calls (three role sessions, three CC guest sign-ins, one verified outsider). The login-budget assertions are unchanged. `purchase` holds detail reads before recovery, with the 404 and 503 outcomes retained. `main.css` and `catalog.spec` add and measure a 44 × 44 px minimum one-character title link. Final format, typecheck, lint and diff checks passed. Rstest passed 1,751 tests. Playwright collected 24 purchase/catalog tests. Runtime B19, immediate Back and title geometry still need browser verification because the specs invoke Docker and the running Kiri image (`e4b1016e`) predates the CSS fix. Progress: `docs/design-pass/_wip-cc-fix2.md`.
+
 ## Next action
 Finish CC-b, browser pass, independent code review, ordered `make check` with the owner's consent, PR.
 
