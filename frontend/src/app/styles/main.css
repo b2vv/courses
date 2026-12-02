@@ -661,60 +661,78 @@ a.ui-button {
     gap: 1rem;
   }
 }
-.catalog-heading {
-  max-inline-size: 46rem;
-  margin-bottom: clamp(2rem, 5vw, 4rem);
+.catalog-view {
+  container: catalog / inline-size;
 }
-/* The one course counter sits under the description, next to what it counts (C2 #9). */
+.catalog-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  margin-block-end: var(--space-8);
+}
+.catalog-heading h1 {
+  margin: 0 0 var(--space-2);
+}
 .catalog-heading .catalog-count {
-  margin-block: var(--space-3) 0;
+  margin-block: var(--space-2) 0;
   color: var(--color-muted);
   font-weight: 650;
 }
 .catalog-search {
   display: flex;
-  align-items: flex-end;
-  gap: 1rem;
+  align-items: start;
+  gap: var(--space-3);
   flex-wrap: wrap;
-  padding-block: var(--space-4);
-  border-block: 1px solid var(--color-border);
-  margin-bottom: clamp(2rem, 5vw, 4rem);
 }
-.catalog-search > :first-child {
-  flex: 1;
-  min-width: min(100%, 16rem);
+.catalog-search > .ui-field,
+.catalog-search > .sort-field {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
 }
-.sort-field {
-  /* Keeps the option text readable beside the field, and takes the whole row when the form
-     is narrower than that (320px, 200% text) instead of pushing past its edge (C2 #3). */
-  min-inline-size: min(100%, 12rem);
-  max-inline-size: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  font-weight: 600;
+.catalog-search > .sort-field {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 650;
 }
-.sort-field select {
-  /* Never wider than the form: at 200% text the option text alone was 20px wider (C2 #3). */
-  max-inline-size: 100%;
-  min-height: 44px;
-  padding: 0.6rem 2rem 0.6rem 0.75rem;
+.catalog-search .sort-field select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control-min-size);
+  padding-block: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-background);
   color: var(--color-text);
   font: inherit;
+  font-weight: normal;
+}
+.catalog-search :is(.ui-input, select) {
+  padding-inline: min(var(--space-3), 3vw);
 }
 .catalog-search .ui-input,
 .catalog-search .ui-button {
   border-radius: var(--radius-pill);
 }
-.course-list {
+.catalog-search .ui-button {
+  align-self: end;
+}
+@media (min-width: 1024px) {
+  /* The em threshold lets the search move below the heading at enlarged text sizes. */
+  @container catalog (min-width: 59em) {
+    .catalog-header {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+}
+.catalog-view .course-list {
   display: grid;
-  /* Four across on a desktop column, as in the mockup; fewer as space shrinks. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: clamp(var(--space-6), 3vw, var(--space-8));
+  /* One track needs 300px where available; one third of the usable width caps the grid at three. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(300px, (100% - 2 * var(--space-4)) / 3)), 1fr)
+  );
+  gap: var(--space-4);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -743,101 +761,35 @@ a.ui-button {
 .course-card-copy {
   padding: var(--space-6) var(--space-6) 0;
 }
-.course-card h2 {
-  font-weight: 750;
-  font-size: 1.3rem;
-  margin: 0.5rem 0 0.75rem;
-}
-.course-card h2 a {
-  color: var(--color-text);
-  text-decoration: none;
-}
-.course-card h2 a:hover {
-  text-decoration: underline;
-}
 .course-card p {
   margin: 0;
   color: var(--color-muted);
 }
-.course-cover {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 11rem;
-  padding: var(--space-5) var(--space-6);
-  overflow: hidden;
-  background: linear-gradient(135deg, var(--color-cover-start), var(--color-cover-end));
-  color: var(--color-cover-text);
-  --cover-solid: var(--color-cover-end);
+.course-card .course-cover {
+  display: grid;
+  align-content: end;
+  min-block-size: 8rem;
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-surface);
 }
-.course-cover .course-glyph {
-  position: relative;
-  z-index: 1;
-  align-self: start;
-  color: var(--color-cover-text);
-  background: color-mix(in srgb, var(--color-background) 14%, transparent);
-  border-color: color-mix(in srgb, var(--color-cover-text) 38%, transparent);
-  font: 700 1rem var(--font-utility);
-  font-variant-numeric: tabular-nums;
-}
-/* A decorative ring, drawn as a pseudo-element: it deliberately overhangs the
-   cover's corner and is clipped by overflow:hidden. As a real element its box
-   reached past the viewport at 200% zoom on phones, which the overflow check
-   rightly counts; a pseudo-element paints the same without a box in the DOM. */
-.course-cover::after {
-  content: '';
-  position: absolute;
-  inline-size: 11rem;
-  block-size: 11rem;
-  inset-block-start: -4rem;
-  inset-inline-end: -2rem;
-  border: 2.5rem solid color-mix(in srgb, var(--color-cover-text) 12%, transparent);
-  border-radius: 50%;
-}
-.course-cover .course-cover-title {
-  /* The title sits on a solid band of the cover's own gradient end, flush with
-     the cover's edges. Text over a gradient cannot be contrast-checked (axe
-     reports it incomplete), and the lightest stops fail with white text — the
-     orange start #f97316 is 2.8:1. On the band white is 6.5:1 or better. */
-  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-5));
-  padding: var(--space-3) var(--space-6) var(--space-5);
-  background: var(--cover-solid);
-  font-size: 1.1rem;
+.course-card .course-cover-title {
+  margin: 0;
   font-weight: 750;
-  line-height: 1.3;
-  position: relative;
-  z-index: 1;
 }
-.course-cover .course-cover-title a {
-  color: var(--color-cover-text);
+.course-cover-title a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-min-size);
+  color: var(--color-text);
   text-decoration: none;
 }
-.course-cover .course-cover-title a:hover {
+.course-cover-title a:hover {
   text-decoration: underline;
-}
-.course-list > li:nth-child(4n + 2) .course-cover {
-  --cover-solid: var(--color-cover-blue-end);
-  background: linear-gradient(135deg, var(--color-cover-blue-start), var(--color-cover-blue-end));
-}
-.course-list > li:nth-child(4n + 3) .course-cover {
-  --cover-solid: var(--color-cover-green-end);
-  background: linear-gradient(135deg, var(--color-cover-green-start), var(--color-cover-green-end));
-}
-.course-list > li:nth-child(4n) .course-cover {
-  --cover-solid: var(--color-cover-orange-end);
-  background: linear-gradient(
-    135deg,
-    var(--color-cover-orange-start),
-    var(--color-cover-orange-end)
-  );
 }
 .course-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* Four narrow cards: price and action wrap as whole units rather than
-     breaking mid-word ("Безкошто|вно", "Відкр|ити"). */
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-4);
   margin-block-start: auto;
@@ -855,10 +807,6 @@ a.ui-button {
 .course-price {
   color: var(--color-text);
 }
-.course-price,
-.course-action {
-  white-space: nowrap;
-}
 .course-price {
   /* Body font with tabular figures, not the monospace utility font: the system
      monospace (SF Mono) has no Cyrillic, so "Безкоштовно" and "грн" fell back
@@ -872,13 +820,15 @@ a.ui-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  min-height: 44px;
+  max-inline-size: 100%;
+  min-block-size: var(--control-min-size);
   padding-inline: var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 /* Card-shaped placeholders for the list while it loads (C2 #10). */
@@ -896,7 +846,7 @@ a.ui-button {
 }
 .catalog-skeleton-cover {
   display: block;
-  block-size: 11rem;
+  block-size: 8rem;
   margin-inline: calc(-1 * var(--space-6));
   margin-block-end: var(--space-3);
   background: var(--color-surface);
@@ -1846,97 +1796,97 @@ a.ui-button {
     padding-inline-start: min(var(--space-4), 2.5vw);
   }
 }
-.detail-heading {
+.course-detail {
+  container: course-detail / inline-size;
+}
+.course-detail .detail-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  padding: var(--space-4) min(var(--space-6), 5vw);
   background: var(--color-hero-background);
   color: var(--color-hero-text);
   border-radius: var(--radius-card);
-  /* px, not rem: the hero's inner space is layout, not text; in rem it doubled at 200% text and
-     left a 230 px column on a phone (design-pass D5+TYPE item 5, owner 2026-11-22). */
-  padding: clamp(16px, 5vw, 64px);
-  margin-bottom: 3rem;
 }
 .detail-heading h1 {
-  max-width: 18ch;
+  max-inline-size: 18ch;
+  margin: var(--space-2) 0 0;
 }
-/* Enlarged text only: when the hero is narrow relative to its font (about 8em at 200% text on a
-   phone, 19em at 100%), a title word that still does not fit breaks at a syllable with a hyphen
-   instead of an arbitrary letter (`lang` is on <html>). At normal size no hyphens appear. */
-.detail-heading {
-  container-type: inline-size;
-}
-@container (max-width: 12em) {
+@container course-detail (max-width: 24em) {
   .detail-heading h1 {
     hyphens: auto;
   }
 }
-.detail-heading h1 {
-  margin-top: 2rem;
-}
-/* The rating line, or «Скоро буде» for a course without lessons, the same as the catalog card
-   (C3 #7): metadata, not a heading. */
 .detail-meta {
   margin: var(--space-3) 0 var(--space-2);
   color: var(--color-hero-muted);
 }
 .detail-heading .lede {
+  margin: 0;
   color: var(--color-hero-muted);
 }
-.detail-heading a {
+.detail-heading > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-min-size);
   color: var(--color-hero-text);
 }
 .detail-body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
-  gap: 4rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--color-border);
+  margin-block-start: var(--space-8);
 }
-/* The action box is first in the DOM (it follows the header on a phone, C3 #5); on a wide
-   screen it is placed in the right column beside the content. */
-.detail-body > .availability {
-  grid-column: 2;
-  grid-row: 1;
+@media (min-width: 1024px) {
+  @container course-detail (min-width: 59em) {
+    .course-detail :is(.detail-hero, .detail-body) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      column-gap: var(--space-6);
+    }
+    .course-detail .availability {
+      /* Share the title row below the back link's target. */
+      margin-block-start: calc(var(--control-min-size) + var(--space-2));
+    }
+  }
 }
 .detail-main {
-  grid-column: 1;
-  grid-row: 1;
   display: grid;
-  align-content: start;
-  /* Sections are told apart by space, not only by their headings (C3 #6). */
-  gap: 3rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--space-8);
 }
-.detail-main > section > h2 {
-  margin-top: 0;
+.course-detail .detail-main > section > h2 {
+  margin-block: 0 var(--space-4);
 }
-.description {
+.course-detail .description {
+  margin: 0;
   white-space: pre-line;
   font-size: 1.1rem;
 }
-.course-program {
+.course-detail .course-program {
   display: grid;
-  gap: 1rem;
-  padding-left: 1.5rem;
+  gap: var(--space-4);
+  margin: 0;
+  padding-inline-start: 0;
 }
-.course-program > li {
-  padding: 1rem 1.25rem;
+.course-detail .course-program > li {
+  padding: var(--space-4) var(--space-5);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
 }
-.course-program h3 {
-  margin: 0 0 0.5rem;
+.course-detail .course-program h3 {
+  margin: 0 0 var(--space-2);
 }
-.course-program ol {
-  padding-left: 1.5rem;
+.course-detail .course-program ol {
+  padding-inline-start: var(--space-6);
 }
 .availability {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
-  /* px, not rem, as in the header block: the inset is layout, and in rem it doubled at 200% text
-     and left the box too narrow for «Безкоштовно» and the action label (C3 #9). */
-  padding: clamp(16px, 4vw, 24px);
+  padding: var(--space-4) min(var(--space-6), 4vw);
   background: var(--color-surface);
+  color: var(--color-text);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   align-self: start;
@@ -1996,25 +1946,8 @@ a.ui-button {
   justify-self: start;
 }
 @media (max-width: 45rem) {
-  .detail-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-  }
-  .detail-body > .availability,
-  .detail-main {
-    grid-column: 1;
-    grid-row: auto;
-  }
-  /* No inner inset on narrow screens: the page already has one, and the second inset left the
-     search field 260px wide at 200% text (C2 #3). */
-  .catalog-search {
-    padding-inline: 0;
-  }
   .catalog-pagination {
     align-items: flex-start;
-  }
-  .sort-field {
-    flex: 1;
   }
 }
 

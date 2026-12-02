@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 /**
- * What learning here gives, shared by the home page and the catalog. Every
+ * What learning here gives. Every
  * claim is a feature that exists and is measured (practice-first lessons,
  * searchable transcripts, lesson discussions) — the mockup's "mentor code
  * review" and "lifetime access" are not offered, so they are not claimed.

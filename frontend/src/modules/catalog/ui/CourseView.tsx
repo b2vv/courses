@@ -62,23 +62,21 @@ export function CourseView({
   const comingSoon = lessonTotal(course) === 0;
   return (
     <article className="course-detail">
-      <div className="detail-heading">
-        <Link href="/courses">{t('course.all')}</Link>
-        <h1>{course.title}</h1>
-        {/* The same line the catalog card shows: coming soon without lessons, else the rating
-            (C3 #7). */}
-        <p className="detail-meta">
-          {comingSoon ? (
-            <span className="ui-pill ui-pill--neutral">{t('catalog.comingSoon')}</span>
-          ) : (
-            <RatingSummary rating={course.rating ?? null} />
-          )}
-        </p>
-        <p className="lede">{course.summary}</p>
-      </div>
-      {/* The action box comes first in reading order, so on a phone it follows the header
-          instead of ending the page; on a wide screen the grid puts it on the right (C3 #5). */}
-      <div className="detail-body">
+      <div className="detail-hero">
+        <div className="detail-heading">
+          <Link href="/courses">{t('course.all')}</Link>
+          <h1>{course.title}</h1>
+          {/* The same line the catalog card shows: coming soon without lessons, else the rating
+              (C3 #7). */}
+          <p className="detail-meta">
+            {comingSoon ? (
+              <span className="ui-pill ui-pill--neutral">{t('catalog.comingSoon')}</span>
+            ) : (
+              <RatingSummary rating={course.rating ?? null} />
+            )}
+          </p>
+          <p className="lede">{course.summary}</p>
+        </div>
         <CourseActionBox
           course={course}
           action={action}
@@ -91,6 +89,8 @@ export function CourseView({
           onRetryAccess={onRetryAccess}
           onReportLecturer={onReportLecturer}
         />
+      </div>
+      <div className="detail-body">
         <div className="detail-main">
           <section>
             <h2>{t('course.about')}</h2>
