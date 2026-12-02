@@ -72,7 +72,7 @@ VALUES(gen_random_uuid(),'instructor@image.test','Image user','instructor','$arg
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO courses(id,instructor_id,slug,title,summary,description,status,published_at,price_minor,currency)
-VALUES(gen_random_uuid(),$1,'image-course','Image course','Summary','Description','published',now(),NULL,NULL) RETURNING id::text`, ownerID).Scan(&courseID); err != nil {
+VALUES(gen_random_uuid(),$1,'image-course','Image course','Summary','Description','published',now(),50000,'UAH') RETURNING id::text`, ownerID).Scan(&courseID); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO course_modules(id,course_id,title,position) VALUES(gen_random_uuid(),$1,'Module',0) RETURNING id::text`, courseID).Scan(&moduleID); err != nil {
@@ -88,20 +88,22 @@ VALUES(gen_random_uuid(),$1,'image-course','Image course','Summary','Description
 	if err := repository.Insert(ctx, image); err != nil {
 		t.Fatal(err)
 	}
-	var nonMemberID, activeMemberID string
+	var nonMemberID, activeMemberID, blockedMemberID string
 	for _, user := range []struct {
 		email string
 		id    *string
 	}{
 		{"non-member@image.test", &nonMemberID},
 		{"active-member@image.test", &activeMemberID},
+		{"blocked-member@image.test", &blockedMemberID},
 	} {
 		if err := pool.QueryRow(ctx, `INSERT INTO users(id,email,display_name,role,password_hash)
 VALUES(gen_random_uuid(),$1,'Image learner','student','$argon2id$v=19$m=65536,t=3,p=2$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA') RETURNING id::text`, user.email).Scan(user.id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO course_grants(user_id,course_id,source,state) VALUES($1::text::uuid,$2::text::uuid,'admin','active')`, activeMemberID, courseID); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO course_grants(user_id,course_id,source,state)
+VALUES($1::text::uuid,$3::text::uuid,'admin','active'),($2::text::uuid,$3::text::uuid,'admin','blocked')`, activeMemberID, blockedMemberID, courseID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -127,13 +129,14 @@ VALUES(gen_random_uuid(),$1,'Image learner','student','$argon2id$v=19$m=65536,t=
 		{"owner", ownerID, access.MembershipNone, false, true},
 		{"non-member", nonMemberID, access.MembershipNone, false, false},
 		{"active member", activeMemberID, access.MembershipActive, true, true},
+		{"blocked member", blockedMemberID, access.MembershipBlocked, false, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := repository.LoadImageAccess(ctx, test.userID, image.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := domain.ImageAccess{OwnerID: ownerID, Published: true, Paid: false, Entitled: test.entitled, Membership: test.membership, Preview: false}
+			want := domain.ImageAccess{OwnerID: ownerID, Published: true, Paid: true, Entitled: test.entitled, Membership: test.membership, Preview: false}
 			if got != want {
 				t.Fatalf("LoadImageAccess = %+v; want %+v", got, want)
 			}
