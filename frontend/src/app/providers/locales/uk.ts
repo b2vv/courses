@@ -276,6 +276,7 @@ export const uk = {
       },
     },
     ratings: {
+      publicReviewsLink: 'Читати відгуки на сторінці курсу',
       yourHeading: 'Ваш відгук',
       edit: 'Змінити',
       delete: 'Видалити',

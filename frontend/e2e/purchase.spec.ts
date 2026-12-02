@@ -470,6 +470,33 @@ async function expectPreviewRecovery(page: Page, staleHref: string | null) {
 }
 
 previewTest(
+  'DP2-REV1 a signed-in non-member reads reviews on the course page from a paid preview',
+  async ({ page, previewFixture }) => {
+    const course = await previewFixture('nonmember-reviews');
+    const learningReviewsPath = `/api/v1/learn/courses/${course.id}/reviews`;
+    const learningReviewRequests: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === learningReviewsPath)
+        learningReviewRequests.push(request.url());
+    });
+
+    await page.goto(course.lessonA);
+    await expectLesson(page, course.lessonA, previewA);
+    const reviews = page.getByRole('region', { name: 'Відгуки', exact: true });
+    const link = reviews.getByRole('link', { name: 'Читати відгуки на сторінці курсу' });
+    await expect(link).toHaveAttribute('href', `${course.path}#reviews-heading`);
+    await expect(reviews.getByRole('alert')).toHaveCount(0);
+
+    await link.click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === course.path && url.hash === '#reviews-heading',
+    );
+    await expect(page.getByRole('heading', { name: 'Відгуки', exact: true })).toBeVisible();
+    expect(learningReviewRequests).toEqual([]);
+  },
+);
+
+previewTest(
   'CC-1 (1) a guest opens the second module preview after sign-in',
   async ({ guestPage: page, previewFixture }) => {
     const course = await previewFixture('guest');

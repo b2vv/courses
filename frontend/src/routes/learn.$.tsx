@@ -8,6 +8,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
+import { AuthoringQueryError } from '../app/composition/admin-queries';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
 import {
   LearnQueryError,
@@ -21,6 +22,7 @@ import {
   visibleLearningReviews,
 } from '../app/composition/learn-queries';
 import { parseCourseRoute, parseLessonRoute, previewLessonId } from '../app/router/learn-route';
+import { asBrandedId } from '../contracts/course';
 import {
   captionQuery,
   lessonInCourse,
@@ -95,6 +97,7 @@ export const Route = createFileRoute('/learn/$')({
             previewRecovery: { kind: 'unavailable' } satisfies PreviewRecovery,
           };
         }
+        if (error instanceof LearnQueryError && error.code === 'course_not_found') throw notFound();
         throw error;
       }
       if (!previewIntent && course.modules.every((module) => module.lessons.length === 0))
@@ -141,7 +144,10 @@ export const Route = createFileRoute('/learn/$')({
       context.learn.course(lessonRoute.slug),
       abortController.signal,
       { fresh: !reuse },
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof LearnQueryError && error.code === 'course_not_found') throw notFound();
+      throw error;
+    });
     const found = lessonInCourse(course, lessonRoute.lessonId);
     if (!found.ok) throw notFound();
     return { lessonRoute, lessonPageName: `${found.value.title} · ${course.title}` };
@@ -263,7 +269,8 @@ function OpenLesson({
   readonly course: LearningCourse;
   readonly lesson: LearningLesson;
 }) {
-  const { learn, identity, identityDependencies, acknowledgedDeletions } = Route.useRouteContext();
+  const { learn, identity, identityDependencies, acknowledgedDeletions, enrollment, teach } =
+    Route.useRouteContext();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -351,10 +358,51 @@ function OpenLesson({
     lesson.videoState !== 'ready' &&
     documentQuery.isSuccess &&
     !hasRenderableSections(documentQuery.data);
-  const viewerId = identity.status === 'signed-in' ? identity.user.id : 'anonymous';
+  const viewer = identity.status === 'signed-in' ? identity.user : null;
+  const viewerId = viewer?.id ?? 'anonymous';
   const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
   const ownReview = useQuery(learn.ownReview(course.id, viewerId));
-  const reviewsQuery = useInfiniteQuery(learn.reviews(course.id, viewerId));
+  // An open preview grants access to this lesson. The reviews endpoint checks the whole course.
+  const membership = useQuery({
+    ...enrollment.membership(course.id, viewerId),
+    enabled: viewer !== null && viewer.role !== 'admin',
+    refetchOnMount: 'always',
+  });
+  const membershipKnown = membership.isSuccess && membership.isFetchedAfterMount;
+  const canConsumeAsMember =
+    membershipKnown &&
+    (membership.data?.state === 'active' || membership.data?.state === 'blocked');
+  const checkOwner = viewer?.role === 'instructor' && !canConsumeAsMember;
+  const ownership = useQuery({
+    queryKey: ['learn', 'course-owner', course.id, viewerId] as const,
+    queryFn: async ({ signal }) => {
+      try {
+        await teach.readDetail(asBrandedId(course.id, 'course'), signal);
+        return true;
+      } catch (error) {
+        if (
+          error instanceof AuthoringQueryError &&
+          ['course_forbidden', 'forbidden', 'course_not_found'].includes(error.code)
+        )
+          return false;
+        throw error;
+      }
+    },
+    enabled: checkOwner,
+    refetchOnMount: 'always',
+  });
+  const ownershipKnown = ownership.isSuccess && ownership.isFetchedAfterMount;
+  const canReadReviews =
+    viewer?.role === 'admin' ||
+    canConsumeAsMember ||
+    (checkOwner && ownershipKnown && ownership.data === true);
+  const showPublicReviews = !canReadReviews && membershipKnown && (!checkOwner || ownershipKnown);
+  const reviewAccessError =
+    !canReadReviews && (membership.isError || (checkOwner && ownership.isError));
+  const reviewsQuery = useInfiniteQuery({
+    ...learn.reviews(course.id, viewerId),
+    enabled: canReadReviews,
+  });
   const putReview = useMutation(
     learn.putReview(queryClient, acknowledgedDeletions, viewerId, course.id),
   );
@@ -561,15 +609,27 @@ function OpenLesson({
         acknowledgement={reviewAcknowledgement}
         writePending={pendingReviews.length > 0}
         onRetryOwn={() => void ownReview.refetch()}
-        reviews={visibleLearningReviews(reviewsQuery.data, ownReview.data?.review?.id)}
-        reviewsError={reviewsQuery.isError && reviewsQuery.data === undefined}
-        reviewsRefreshError={reviewsQuery.isRefetchError}
-        hasMore={reviewsQuery.hasNextPage}
+        publicReviewsSlug={showPublicReviews ? course.slug : undefined}
+        reviews={
+          canReadReviews
+            ? visibleLearningReviews(reviewsQuery.data, ownReview.data?.review?.id)
+            : undefined
+        }
+        reviewsError={
+          reviewAccessError ||
+          (canReadReviews && reviewsQuery.isError && reviewsQuery.data === undefined)
+        }
+        reviewsRefreshError={canReadReviews && reviewsQuery.isRefetchError}
+        hasMore={canReadReviews && reviewsQuery.hasNextPage}
         loadingMore={reviewsQuery.isFetchingNextPage}
         paginationPending={reviewsQuery.fetchStatus !== 'idle' || reviewsQuery.isRefetchError}
         nextPageError={reviewsQuery.isFetchNextPageError}
         onMore={loadMoreReviews}
-        onRetry={() => void reviewsQuery.refetch()}
+        onRetry={() => {
+          if (canReadReviews) void reviewsQuery.refetch();
+          if (membership.isError) void membership.refetch();
+          if (checkOwner && ownership.isError) void ownership.refetch();
+        }}
         onRetryMore={loadMoreReviews}
         onSave={(stars, body) =>
           runReviewMutation(queryClient, viewerId, course.id, () =>

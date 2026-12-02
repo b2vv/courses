@@ -10,3 +10,8 @@ Status: planned; priority is the owner's call.
 - Decision (author, 2026-12-02): `course_not_found` from the learning course read renders the route's not-found page (the G0 404 «сторінку не знайдено» state), like a missing lesson in an existing course; `course_forbidden` keeps `LearnAccessDenied`; every other error keeps the retry state. Browser verified before the fix.
 - Check: unit on `LearnRouteFailure`/the loader for the three branches; e2e: a signed-in user opening `/learn/<unknown-slug>/<uuid>` sees the 404 page, not «Не вдалося перевірити сесію».
 - Impact: frontend `modules/identity/ui/ProtectedRouteStates.tsx` and/or `routes/learn.$.tsx`. READY.
+
+## Implementation evidence (2026-12-02, `dp2-tails`)
+- Implementation (Codex, from the author's brief; owner instruction is in the checkpoint above). The learning route maps a missing course to the same G0 404 used for a missing lesson. Access denial, dependency retry and stale preview-link recovery retain their existing states.
+- Unit proof: `frontend/src/routes/route-guards.test.tsx` verifies the 404, denied and retry branches on direct lesson URLs. The unknown-course case in `frontend/e2e/route-guards.spec.ts` uses the stored student session.
+- `npm run format`, `npm run typecheck`, `npm run lint` and `npm test` passed (1,760 tests). `npx playwright test --list` discovered the browser case. Browser execution remains pending (the brief excluded e2e runs).

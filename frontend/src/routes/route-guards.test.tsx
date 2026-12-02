@@ -971,6 +971,35 @@ test('R11 renders course access denial instead of a session failure', async () =
   expect(screen.queryByRole('heading', { name: 'Не вдалося перевірити сеанс' })).toBeNull();
 });
 
+test.each([
+  ['course_not_found', 'Сторінку не знайдено'],
+  ['course_forbidden', 'Немає доступу до курсу'],
+  ['dependency_unavailable', 'Не вдалося перевірити сеанс'],
+] as const)('DP2-NF1 maps %s on a direct lesson URL', async (code, heading) => {
+  const student = user('student');
+  answerWith(student);
+  const href = '/learn/unknown-course/30000000-0000-4000-8000-000000000001';
+  const router = createTestRouter(
+    href,
+    student,
+    'uk',
+    [],
+    {},
+    [],
+    {},
+    {
+      getCourse: async () => ({ ok: false, error: { code } }),
+    },
+  );
+
+  await router.load();
+  renderRouter(router);
+
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
+  const retry = screen.queryByRole('link', { name: 'Спробувати ще раз' });
+  expect(retry?.getAttribute('href') ?? null).toBe(code === 'dependency_unavailable' ? href : null);
+});
+
 test('K18 keeps the lesson usable when discussion loading fails', async () => {
   const student = user('student');
   const lessonId = '30000000-0000-4000-8000-000000000001';
@@ -2161,6 +2190,9 @@ async function captionRouteFixture({
   onCommit,
   portalHost,
   paid = false,
+  preview = false,
+  viewerRole = 'student',
+  courseAccess,
   locale = 'en',
 }: {
   videoState?: LearningCourse['modules'][number]['lessons'][number]['videoState'];
@@ -2178,10 +2210,13 @@ async function captionRouteFixture({
   onCommit?: () => void;
   portalHost?: HTMLElement;
   paid?: boolean;
+  preview?: boolean;
+  viewerRole?: Role;
+  courseAccess?: Pick<CourseAccessOverrides, 'membership' | 'readDetail'>;
   locale?: Locale;
 } = {}) {
   const lessonId = '30000000-0000-4000-8000-000000000001';
-  const student = { ...user('student'), emailVerified };
+  const student = { ...user(viewerRole), emailVerified };
   const course: LearningCourse = {
     id: '10000000-0000-4000-8000-000000000001',
     slug: 'caption-course',
@@ -2205,7 +2240,7 @@ async function captionRouteFixture({
             completed: false,
             clientSeq: 0,
             audioTracks: tracks,
-            isPreview: false,
+            isPreview: preview,
             locked,
           },
           {
@@ -2292,7 +2327,11 @@ async function captionRouteFixture({
     discussion,
     createMedia,
     purchaseStub,
-    reviewRepository === undefined ? {} : { reviews: reviewRepository },
+    {
+      membership: async () => ({ ok: true, value: { state: 'active' } }),
+      ...courseAccess,
+      ...(reviewRepository === undefined ? {} : { reviews: reviewRepository }),
+    },
     readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
@@ -2306,6 +2345,50 @@ async function captionRouteFixture({
   await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
+
+test.each([
+  ['student', null, false],
+  ['student', 'revoked', false],
+  ['student', 'active', true],
+  ['student', 'blocked', true],
+  ['instructor', null, true],
+  ['admin', null, true],
+] as const)(
+  'DP2-REV1 gates paid preview reviews for %s with membership %s',
+  async (role, state, allowed) => {
+    let reads = 0;
+    await captionRouteFixture({
+      videoState: null,
+      paid: true,
+      preview: true,
+      viewerRole: role,
+      courseAccess: {
+        membership: async () => ({ ok: true, value: { state } }),
+        readDetail: async () => adminTree(user('instructor')),
+      },
+      reviewRepository: {
+        listLearningReviews: async () => {
+          reads += 1;
+          return { ok: true, value: { rating: null, items: [], nextCursor: null } };
+        },
+      },
+    });
+
+    if (allowed) {
+      const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+      expect(await reviews.findByText('No other reviews yet')).toBeTruthy();
+      expect(reads).toBe(1);
+      expect(reviews.queryByRole('link', { name: 'Read reviews on the course page' })).toBeNull();
+    } else {
+      const link = await screen.findByRole('link', { name: 'Read reviews on the course page' });
+      const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+      expect(reviews.getByRole('link')).toBe(link);
+      expect(link.getAttribute('href')).toBe('/courses/caption-course#reviews-heading');
+      expect(reads).toBe(0);
+      expect(reviews.queryByRole('alert')).toBeNull();
+    }
+  },
+);
 
 test('LD-4 resets the seek channel on the first commit of another lesson', async () => {
   const lessonB = '30000000-0000-4000-8000-000000000002';
