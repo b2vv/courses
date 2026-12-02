@@ -20,3 +20,12 @@ Status: planned; priority is the owner's call.
 - Impact: HTTP responses and status codes unchanged on success; on failure the client already shows a retry (LD-W keeps the draft). Frontend untouched.
 - Verification: `go test ./...`, `make integration` (discussion), ordered `make check` with the owner's consent. Review: independent Codex code review (`review_mode=independent_subagent`).
 - READY.
+
+## Implementation evidence
+
+- Owner requested implementation on `dp2-srv1` with verification limited to build, vet, discussion unit and integration tests, and lint. Work is uncommitted.
+- All five sites use adapter-owned transactions for the response read or moderation audit. PostgreSQL regression cases exercise root and reply separately, and cover rollback and retry for the audited operations.
+- Build, vet, discussion unit tests, the six PostgreSQL regression cases in the full discussion integration suite on Kiri, and `make lint` passed. The owner excluded e2e and `make check`.
+- Review goal is acceptance and repository standards for the implementation snapshot. `review_mode=independent_subagent` per checkpoint. Writer and delivery owner are the current Codex session, using the collaboration tool. Package `courses-dp2-srv1-review.HJ5bsl` prepared. Reviewer reference pending. The reviewer will reuse the recorded runtime evidence.
+- Review package sent through the collaboration tool to `/root/srv1_review`. Pending action is the reviewer verdict on the frozen package.
+- Review verdict received from `/root/srv1_review` for package `courses-dp2-srv1-review.HJ5bsl`. PASS on acceptance and repository standards, with no findings. The reviewer verified the snapshot and applicable ADRs 001, 013, and 014 and reused the recorded runtime evidence. Implementation and scoped verification are complete. No commit was made.

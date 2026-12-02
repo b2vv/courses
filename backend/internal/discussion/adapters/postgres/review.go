@@ -174,12 +174,8 @@ func (repository *Repository) InsertReviewReport(ctx context.Context, reviewID, 
 	}
 	return nil
 }
-func (repository *Repository) DismissReviewReports(ctx context.Context, reviewID, actorID string, at time.Time) error {
-	_, err := repository.pool.Exec(ctx, `UPDATE discussion_review_reports SET dismissed_at=$3,dismissed_by=$2::text::uuid WHERE review_id=$1::text::uuid AND dismissed_at IS NULL`, reviewID, actorID, at)
-	if err != nil {
-		return persistenceError(err)
-	}
-	return nil
+func (repository *Repository) DismissReviewReports(ctx context.Context, reviewID, actorID string, at time.Time, audit ports.ModerationLogEntry) error {
+	return repository.execWithModerationLog(ctx, audit, `UPDATE discussion_review_reports SET dismissed_at=$3,dismissed_by=$2::text::uuid WHERE review_id=$1::text::uuid AND dismissed_at IS NULL`, reviewID, actorID, at)
 }
 
 func (repository *Repository) RemoveReview(ctx context.Context, reviewID, actorID, actorRole string, reason *string, at time.Time) error {

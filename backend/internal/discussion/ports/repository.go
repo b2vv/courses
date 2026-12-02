@@ -143,7 +143,7 @@ type ReviewRepository interface {
 	ListReviews(context.Context, string, string, int) (ReviewPage, error)
 	ReviewSummary(context.Context, string) (int, int, error)
 	InsertReviewReport(context.Context, string, string, time.Time) error
-	DismissReviewReports(context.Context, string, string, time.Time) error
+	DismissReviewReports(context.Context, string, string, time.Time, ModerationLogEntry) error
 	RemoveReview(context.Context, string, string, string, *string, time.Time) error
 	ListModerationQueue(context.Context, string, string, int) (ModerationQueuePage, error)
 }
@@ -152,9 +152,8 @@ type ModerationRepository interface {
 	CourseFacts(context.Context, string) (CourseFacts, error)
 	ListByCourse(context.Context, string, string, int) (CommentPage, error)
 	InsertReport(context.Context, domain.Report, time.Time) error
-	DismissReports(context.Context, string, string, time.Time) error
+	DismissReports(context.Context, string, string, time.Time, ModerationLogEntry) error
 	ListQueue(context.Context, string, string, int) (QueuePage, error)
-	WriteModerationLog(context.Context, ModerationLogEntry) error
 }
 
 type Repository interface {
@@ -167,5 +166,5 @@ type Repository interface {
 	InsertRoot(context.Context, domain.Comment) (CommentRecord, error)
 	InsertReply(context.Context, domain.Comment) (CommentRecord, error)
 	UpdateBody(context.Context, string, string, string, time.Time) (CommentRecord, error)
-	Remove(context.Context, string, string, time.Time) error
+	Remove(context.Context, string, string, time.Time, *ModerationLogEntry) error
 }

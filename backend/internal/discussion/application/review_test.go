@@ -34,6 +34,12 @@ type reviewFake struct {
 	lesson                   ports.LessonFacts
 	comment                  ports.CommentRecord
 	inserted                 int
+	replied                  int
+	commentReads             int
+	commentWriteResult       ports.CommentRecord
+	commentWriteErr          error
+	audit                    *ports.ModerationLogEntry
+	removeCalls              int
 }
 
 func (f *reviewFake) PublishedReviewCourse(context.Context, string) (string, error) {
@@ -93,9 +99,10 @@ func (f *reviewFake) ReviewSummary(context.Context, string) (int, int, error) {
 func (f *reviewFake) InsertReviewReport(context.Context, string, string, time.Time) error {
 	return f.reportErr
 }
-func (f *reviewFake) DismissReviewReports(context.Context, string, string, time.Time) error {
+func (f *reviewFake) DismissReviewReports(_ context.Context, _, _ string, _ time.Time, audit ports.ModerationLogEntry) error {
 	f.dismisses++
-	return nil
+	f.audit = &audit
+	return f.commentWriteErr
 }
 func (f *reviewFake) RemoveReview(context.Context, string, string, string, *string, time.Time) error {
 	f.removed++
@@ -114,12 +121,15 @@ func (f *reviewFake) CourseFacts(context.Context, string) (ports.CourseFacts, er
 func (f *reviewFake) ListByCourse(context.Context, string, string, int) (ports.CommentPage, error) {
 	return ports.CommentPage{}, nil
 }
-func (f *reviewFake) InsertReport(context.Context, domain.Report, time.Time) error    { return nil }
-func (f *reviewFake) DismissReports(context.Context, string, string, time.Time) error { return nil }
+func (f *reviewFake) InsertReport(context.Context, domain.Report, time.Time) error { return nil }
+func (f *reviewFake) DismissReports(_ context.Context, _, _ string, _ time.Time, audit ports.ModerationLogEntry) error {
+	f.dismisses++
+	f.audit = &audit
+	return f.commentWriteErr
+}
 func (f *reviewFake) ListQueue(context.Context, string, string, int) (ports.QueuePage, error) {
 	return ports.QueuePage{}, nil
 }
-func (f *reviewFake) WriteModerationLog(context.Context, ports.ModerationLogEntry) error { return nil }
 func (f *reviewFake) LessonFacts(context.Context, string, string) (ports.LessonFacts, error) {
 	return f.lesson, nil
 }
@@ -127,6 +137,7 @@ func (f *reviewFake) List(context.Context, string, string, int) (ports.CommentPa
 	return ports.CommentPage{}, nil
 }
 func (f *reviewFake) Get(context.Context, string, string) (ports.CommentRecord, error) {
+	f.commentReads++
 	if f.comment.Comment.ID != "" {
 		return f.comment, nil
 	}
@@ -134,15 +145,20 @@ func (f *reviewFake) Get(context.Context, string, string) (ports.CommentRecord, 
 }
 func (f *reviewFake) InsertRoot(context.Context, domain.Comment) (ports.CommentRecord, error) {
 	f.inserted++
-	return ports.CommentRecord{}, nil
+	return f.commentWriteResult, f.commentWriteErr
 }
 func (f *reviewFake) InsertReply(context.Context, domain.Comment) (ports.CommentRecord, error) {
-	return ports.CommentRecord{}, nil
+	f.replied++
+	return f.commentWriteResult, f.commentWriteErr
 }
 func (f *reviewFake) UpdateBody(context.Context, string, string, string, time.Time) (ports.CommentRecord, error) {
-	return ports.CommentRecord{}, nil
+	return f.commentWriteResult, f.commentWriteErr
 }
-func (f *reviewFake) Remove(context.Context, string, string, time.Time) error { return nil }
+func (f *reviewFake) Remove(_ context.Context, _, _ string, _ time.Time, audit *ports.ModerationLogEntry) error {
+	f.removeCalls++
+	f.audit = audit
+	return f.commentWriteErr
+}
 func (f *reviewFake) ReportSubject(context.Context, string, string) (string, access.Membership, bool, error) {
 	return "", access.MembershipNone, false, nil
 }
