@@ -40,8 +40,10 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - Ordered `make check` (owner: «Запускати ordered make check для PL», 2026-12-02, Kiri) on `2617605c`: **GATE_EXIT=0**, unit 1736, e2e 187 passed (25.0 min).
 - Evidence `docs/design-pass/evidence/PL.md`. Not checked: volume slider fill contrast (slider kept as is by PL-3).
 
+- **Merged** as PR #127, squash `4845f8fd` (owner: «Yes» to merge, 2026-12-02).
+
 ## Next action
-Open the PL PR; merge on the owner's word. Then slice CC (plan §19.4), same route.
+Slice CC (catalog and course page, plan §19.4): branch `design-pass-cc` from `main`, same route (Codex sub-slices, browser pass, independent code review, ordered `make check` with the owner's consent, PR).
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.

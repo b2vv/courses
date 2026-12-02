@@ -1,0 +1,6 @@
+# DP2-NF1 — a lesson URL of a missing course says «Could not check your session»
+
+Seen while implementing PL (2026-12-01), read from the code on `main` @ `4845f8fd`; not yet reproduced in a browser.
+`/learn/<slug>/<lessonId>` reads the learning course in the route loader (`frontend/src/routes/learn.$.tsx`, `ensureRouteQuery(... context.learn.course(slug))`). For an unknown slug the server answers 404 and the adapter maps it to `course_not_found` (`frontend/src/modules/playback/adapters/playback-repository.ts:62`). The route's `errorComponent` is `LearnRouteFailure` (`frontend/src/modules/identity/ui/ProtectedRouteStates.tsx`), which handles only `course_forbidden` and renders everything else as `ProtectedRouteFailure` — the session-check failure «Не вдалося перевірити сесію» with a retry. A missing course is not a session problem; a missing lesson in an existing course already throws `notFound()`.
+Fix direction (to decide in the task's checkpoint): map `course_not_found` to the route's not-found state (the 404 page from G0), keep the retry state for real dependency failures. Prove it with a unit test on `LearnRouteFailure`/the loader and an e2e visit to a non-existent course slug.
+Status: planned; priority is the owner's call.
