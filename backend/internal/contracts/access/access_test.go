@@ -75,7 +75,7 @@ func TestMembershipPredicates(t *testing.T) {
 					t.Run(name+"/"+role.name+"/preview="+strconv.FormatBool(preview)+"/published="+strconv.FormatBool(published), func(t *testing.T) {
 						t.Parallel()
 
-						course := access.Course{OwnerID: owner, Published: published, Membership: membership, Preview: preview}
+						course := access.Course{OwnerID: owner, Published: published, Paid: true, Membership: membership, Preview: preview}
 						// A preview lesson opens content only while the course is published; membership
 						// (active or blocked) opens it regardless of published state (archived member).
 						wantConsume := role.subject.Administrator || role.subject.UserID == owner || (published && preview) || membership == access.MembershipActive || membership == access.MembershipBlocked
@@ -86,6 +86,12 @@ func TestMembershipPredicates(t *testing.T) {
 						}
 						if got := access.CanCommunicate(role.subject, course); got != wantCommunicate {
 							t.Fatalf("CanCommunicate() = %v, want %v", got, wantCommunicate)
+						}
+						if got := access.CanView(role.subject, course); got != wantConsume {
+							t.Fatalf("CanView() = %v, want %v", got, wantConsume)
+						}
+						if got, want := access.PurchaseRequired(role.subject, course), published && !wantConsume; got != want {
+							t.Fatalf("PurchaseRequired() = %v, want %v", got, want)
 						}
 					})
 				}
@@ -144,6 +150,7 @@ func TestCanViewAndPurchaseRequiredUseTheSameCourseFacts(t *testing.T) {
 		{name: "free published", subject: access.Subject{UserID: "stranger"}, course: access.Course{OwnerID: "owner", Published: true}, wantView: true},
 		{name: "paid published", subject: access.Subject{UserID: "stranger"}, course: access.Course{OwnerID: "owner", Published: true, Paid: true}, wantPurchase: true},
 		{name: "entitled paid published", subject: access.Subject{UserID: "stranger"}, course: access.Course{OwnerID: "owner", Published: true, Paid: true, Entitled: true}, wantView: true},
+		{name: "revoked despite legacy entitlement", subject: access.Subject{UserID: "stranger"}, course: access.Course{OwnerID: "owner", Published: true, Paid: true, Entitled: true, Membership: access.MembershipRevoked}, wantPurchase: true},
 		{name: "preview paid published", subject: access.Subject{UserID: "stranger"}, course: access.Course{OwnerID: "owner", Published: true, Paid: true, Preview: true}, wantView: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -8,7 +8,9 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
+import { AuthoringQueryError } from '../app/composition/admin-queries';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
+import type { RootIdentity } from '../app/composition/root-identity';
 import {
   LearnQueryError,
   learningCourseQueryKey,
@@ -21,6 +23,7 @@ import {
   visibleLearningReviews,
 } from '../app/composition/learn-queries';
 import { parseCourseRoute, parseLessonRoute, previewLessonId } from '../app/router/learn-route';
+import { asBrandedId } from '../contracts/course';
 import {
   captionQuery,
   lessonInCourse,
@@ -95,6 +98,7 @@ export const Route = createFileRoute('/learn/$')({
             previewRecovery: { kind: 'unavailable' } satisfies PreviewRecovery,
           };
         }
+        if (error instanceof LearnQueryError && error.code === 'course_not_found') throw notFound();
         throw error;
       }
       if (!previewIntent && course.modules.every((module) => module.lessons.length === 0))
@@ -141,7 +145,10 @@ export const Route = createFileRoute('/learn/$')({
       context.learn.course(lessonRoute.slug),
       abortController.signal,
       { fresh: !reuse },
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof LearnQueryError && error.code === 'course_not_found') throw notFound();
+      throw error;
+    });
     const found = lessonInCourse(course, lessonRoute.lessonId);
     if (!found.ok) throw notFound();
     return { lessonRoute, lessonPageName: `${found.value.title} · ${course.title}` };
@@ -191,8 +198,11 @@ function LessonRoutePlayer({
   readonly slug: string;
   readonly lessonId: string;
 }) {
-  const { learn, identity } = Route.useRouteContext();
+  const { learn, identityDependencies } = Route.useRouteContext();
+  // The /learn guard refreshes this query after the root has taken its identity snapshot.
+  const { data: viewer } = useQuery({ ...identityDependencies.current(), refetchOnMount: false });
   const { data: course } = useSuspenseQuery(learn.course(slug));
+  if (viewer == null) return null;
   const found = lessonInCourse(course, lessonId);
   if (!found.ok) throw notFound();
   // A locked lesson mounts no player, transcript or discussion: their requests would be
@@ -205,7 +215,8 @@ function LessonRoutePlayer({
     );
   return (
     <OpenLesson
-      key={identity.status === 'signed-in' ? identity.user.id : 'anonymous'}
+      key={viewer.id}
+      identity={{ status: 'signed-in', user: viewer }}
       slug={slug}
       course={course}
       lesson={found.value}
@@ -255,20 +266,25 @@ function LockedLesson({ course }: { readonly course: LearningCourse }) {
 }
 
 function OpenLesson({
+  identity,
   slug,
   course,
   lesson,
 }: {
+  readonly identity: Extract<RootIdentity, { status: 'signed-in' }>;
   readonly slug: string;
   readonly course: LearningCourse;
   readonly lesson: LearningLesson;
 }) {
-  const { learn, identity, identityDependencies, acknowledgedDeletions } = Route.useRouteContext();
+  const { learn, identityDependencies, acknowledgedDeletions, enrollment, teach } =
+    Route.useRouteContext();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const startPurchase = useMutation(learn.purchase.start(queryClient));
   const resendVerification = useResendVerification(identityDependencies);
+  const viewer = identity.user;
+  const viewerId = viewer.id;
   const lessonId = lesson.id;
   const mount = useMemo(() => Symbol(`player:${lessonId}`), [lessonId]);
   const [captionState, setCaptionState] = useState<{
@@ -295,6 +311,15 @@ function OpenLesson({
     predictedLanguage: predictedAudioLanguage(lesson.audioTracks, readPreferences().audioLanguage),
   });
   const language = query.mode === 'exact' ? query.language : undefined;
+  const refreshAccess = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: learningCourseQueryKey(slug), exact: true }),
+      queryClient.invalidateQueries({
+        queryKey: enrollment.membership(course.id, viewerId).queryKey,
+        exact: true,
+      }),
+    ]);
+  }, [course.id, enrollment, queryClient, slug, viewerId]);
   const actions = useMemo(
     () => ({
       play: () => learn.playback.play(lessonId),
@@ -307,19 +332,9 @@ function OpenLesson({
         });
         return result;
       },
-      refresh: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: learningCourseQueryKey(slug),
-          exact: true,
-        });
-        await queryClient.refetchQueries({
-          queryKey: learningCourseQueryKey(slug),
-          exact: true,
-          type: 'active',
-        });
-      },
+      refresh: refreshAccess,
     }),
-    [course.id, learn, lessonId, queryClient, slug],
+    [course.id, learn, lessonId, queryClient, refreshAccess, slug],
   );
   // The transcript is not suspended on: a lesson must stay watchable when its transcript fails
   // to load. A11 says the refusal does not stop playback, so this query is allowed to be absent.
@@ -351,10 +366,49 @@ function OpenLesson({
     lesson.videoState !== 'ready' &&
     documentQuery.isSuccess &&
     !hasRenderableSections(documentQuery.data);
-  const viewerId = identity.status === 'signed-in' ? identity.user.id : 'anonymous';
   const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
   const ownReview = useQuery(learn.ownReview(course.id, viewerId));
-  const reviewsQuery = useInfiniteQuery(learn.reviews(course.id, viewerId));
+  // An open preview grants access to this lesson. The reviews endpoint checks the whole course.
+  const membership = useQuery({
+    ...enrollment.membership(course.id, viewerId),
+    enabled: viewer.role !== 'admin',
+    refetchOnMount: 'always',
+  });
+  const membershipKnown = membership.isSuccess && membership.isFetchedAfterMount;
+  const canConsumeAsMember =
+    membershipKnown &&
+    (membership.data?.state === 'active' || membership.data?.state === 'blocked');
+  const checkOwner = viewer.role === 'instructor' && !canConsumeAsMember;
+  const ownership = useQuery({
+    queryKey: ['learn', 'course-owner', course.id, viewerId] as const,
+    queryFn: async ({ signal }) => {
+      try {
+        await teach.readDetail(asBrandedId(course.id, 'course'), signal);
+        return true;
+      } catch (error) {
+        if (
+          error instanceof AuthoringQueryError &&
+          ['course_forbidden', 'forbidden', 'course_not_found'].includes(error.code)
+        )
+          return false;
+        throw error;
+      }
+    },
+    enabled: checkOwner,
+    refetchOnMount: 'always',
+  });
+  const ownershipKnown = ownership.isSuccess && ownership.isFetchedAfterMount;
+  const canReadReviews =
+    viewer.role === 'admin' ||
+    canConsumeAsMember ||
+    (checkOwner && ownershipKnown && ownership.data === true);
+  const showPublicReviews = !canReadReviews && membershipKnown && (!checkOwner || ownershipKnown);
+  const reviewAccessError =
+    !canReadReviews && (membership.isError || (checkOwner && ownership.isError));
+  const reviewsQuery = useInfiniteQuery({
+    ...learn.reviews(course.id, viewerId, refreshAccess),
+    enabled: canReadReviews,
+  });
   const putReview = useMutation(
     learn.putReview(queryClient, acknowledgedDeletions, viewerId, course.id),
   );
@@ -561,15 +615,27 @@ function OpenLesson({
         acknowledgement={reviewAcknowledgement}
         writePending={pendingReviews.length > 0}
         onRetryOwn={() => void ownReview.refetch()}
-        reviews={visibleLearningReviews(reviewsQuery.data, ownReview.data?.review?.id)}
-        reviewsError={reviewsQuery.isError && reviewsQuery.data === undefined}
-        reviewsRefreshError={reviewsQuery.isRefetchError}
-        hasMore={reviewsQuery.hasNextPage}
+        publicReviewsSlug={showPublicReviews ? course.slug : undefined}
+        reviews={
+          canReadReviews
+            ? visibleLearningReviews(reviewsQuery.data, ownReview.data?.review?.id)
+            : undefined
+        }
+        reviewsError={
+          reviewAccessError ||
+          (canReadReviews && reviewsQuery.isError && reviewsQuery.data === undefined)
+        }
+        reviewsRefreshError={canReadReviews && reviewsQuery.isRefetchError}
+        hasMore={canReadReviews && reviewsQuery.hasNextPage}
         loadingMore={reviewsQuery.isFetchingNextPage}
         paginationPending={reviewsQuery.fetchStatus !== 'idle' || reviewsQuery.isRefetchError}
         nextPageError={reviewsQuery.isFetchNextPageError}
         onMore={loadMoreReviews}
-        onRetry={() => void reviewsQuery.refetch()}
+        onRetry={() => {
+          if (canReadReviews) void reviewsQuery.refetch();
+          if (membership.isError) void membership.refetch();
+          if (checkOwner && ownership.isError) void ownership.refetch();
+        }}
         onRetryMore={loadMoreReviews}
         onSave={(stars, body) =>
           runReviewMutation(queryClient, viewerId, course.id, () =>

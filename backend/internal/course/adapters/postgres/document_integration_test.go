@@ -187,6 +187,9 @@ VALUES(gen_random_uuid(),$1,'document-course','Document course','Summary','Descr
 			if err != nil || facts.OwnerID != ownerID || facts.Status != domain.Published || !facts.Paid || facts.Entitled != entitled || facts.Membership != wantMembership || facts.Preview != preview || facts.CanConsumeBy(viewer) != consume || facts.CanBeEditedBy(viewer) {
 				t.Fatalf("viewer: %+v, %v; membership=%s entitled=%v preview=%v consume=%v", facts, err, wantMembership, entitled, preview, consume)
 			}
+			if got := facts.PurchaseRequiredBy(viewer); got != !consume {
+				t.Fatalf("PurchaseRequiredBy for membership=%q preview=%v: got %v, want %v", wantMembership, preview, got, !consume)
+			}
 		}
 		checkViewer(access.MembershipNone, false, false, false)
 		if _, err := pool.Exec(ctx, `INSERT INTO course_grants(user_id,course_id,source,state,granted_by) VALUES($1,$2,'admin','active',$3)`, viewerID, courseID, ownerID); err != nil {

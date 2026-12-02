@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OwnReview, PublicReviewPage } from '../../contracts/course';
 import { formatDate } from '../format-timestamp';
-import { Button, Dialog, RadioGroup, TextArea } from '../ui';
+import { Button, Dialog, Link, RadioGroup, TextArea } from '../ui';
 import { Reviews } from '../../modules/catalog';
 
 const maximumRunes = 2000;
@@ -20,6 +20,7 @@ export function ReviewBlock({
   onRetryOwn = () => {},
   acknowledgement,
   writePending = false,
+  publicReviewsSlug,
   reviews,
   reviewsError,
   reviewsRefreshError = false,
@@ -38,6 +39,7 @@ export function ReviewBlock({
   acknowledgement?: 'saved' | 'deleted' | undefined;
   writePending?: boolean;
   onRetryOwn?: (() => void) | undefined;
+  publicReviewsSlug?: string | undefined;
   reviews: PublicReviewPage | undefined;
   reviewsError: boolean;
   reviewsRefreshError?: boolean;
@@ -76,7 +78,16 @@ export function ReviewBlock({
     id: String(value),
     label: t('ratings.stars', { count: value }),
   }));
-  const reviewList = (
+  const reviewList = publicReviewsSlug ? (
+    <section aria-labelledby="reviews-heading" className="review-section">
+      <h2 id="reviews-heading">{t('ratings.heading')}</h2>
+      <p>
+        <Link href={`/courses/${publicReviewsSlug}#reviews-heading`}>
+          {t('ratings.publicReviewsLink')}
+        </Link>
+      </p>
+    </section>
+  ) : (
     <Reviews
       reviews={reviews}
       error={reviewsError}

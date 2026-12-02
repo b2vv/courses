@@ -971,6 +971,35 @@ test('R11 renders course access denial instead of a session failure', async () =
   expect(screen.queryByRole('heading', { name: 'Не вдалося перевірити сеанс' })).toBeNull();
 });
 
+test.each([
+  ['course_not_found', 'Сторінку не знайдено'],
+  ['course_forbidden', 'Немає доступу до курсу'],
+  ['dependency_unavailable', 'Не вдалося перевірити сеанс'],
+] as const)('DP2-NF1 maps %s on a direct lesson URL', async (code, heading) => {
+  const student = user('student');
+  answerWith(student);
+  const href = '/learn/unknown-course/30000000-0000-4000-8000-000000000001';
+  const router = createTestRouter(
+    href,
+    student,
+    'uk',
+    [],
+    {},
+    [],
+    {},
+    {
+      getCourse: async () => ({ ok: false, error: { code } }),
+    },
+  );
+
+  await router.load();
+  renderRouter(router);
+
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
+  const retry = screen.queryByRole('link', { name: 'Спробувати ще раз' });
+  expect(retry?.getAttribute('href') ?? null).toBe(code === 'dependency_unavailable' ? href : null);
+});
+
 test('K18 keeps the lesson usable when discussion loading fails', async () => {
   const student = user('student');
   const lessonId = '30000000-0000-4000-8000-000000000001';
@@ -2161,6 +2190,9 @@ async function captionRouteFixture({
   onCommit,
   portalHost,
   paid = false,
+  preview = false,
+  viewerRole = 'student',
+  courseAccess,
   locale = 'en',
 }: {
   videoState?: LearningCourse['modules'][number]['lessons'][number]['videoState'];
@@ -2178,10 +2210,13 @@ async function captionRouteFixture({
   onCommit?: () => void;
   portalHost?: HTMLElement;
   paid?: boolean;
+  preview?: boolean;
+  viewerRole?: Role;
+  courseAccess?: Pick<CourseAccessOverrides, 'membership' | 'readDetail'>;
   locale?: Locale;
 } = {}) {
   const lessonId = '30000000-0000-4000-8000-000000000001';
-  const student = { ...user('student'), emailVerified };
+  const student = { ...user(viewerRole), emailVerified };
   const course: LearningCourse = {
     id: '10000000-0000-4000-8000-000000000001',
     slug: 'caption-course',
@@ -2205,7 +2240,7 @@ async function captionRouteFixture({
             completed: false,
             clientSeq: 0,
             audioTracks: tracks,
-            isPreview: false,
+            isPreview: preview,
             locked,
           },
           {
@@ -2292,7 +2327,11 @@ async function captionRouteFixture({
     discussion,
     createMedia,
     purchaseStub,
-    reviewRepository === undefined ? {} : { reviews: reviewRepository },
+    {
+      membership: async () => ({ ok: true, value: { state: 'active' } }),
+      ...courseAccess,
+      ...(reviewRepository === undefined ? {} : { reviews: reviewRepository }),
+    },
     readDocument === undefined ? documentStub : { getLearnLessonDocument: readDocument },
   );
   await router.load();
@@ -2306,6 +2345,147 @@ async function captionRouteFixture({
   await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
+
+test.each([
+  ['student', null, false],
+  ['student', 'revoked', false],
+  ['student', 'active', true],
+  ['student', 'blocked', true],
+  ['instructor', null, true],
+  ['admin', null, true],
+] as const)(
+  'DP2-REV1 gates paid preview reviews for %s with membership %s',
+  async (role, state, allowed) => {
+    let reads = 0;
+    await captionRouteFixture({
+      videoState: null,
+      paid: true,
+      preview: true,
+      viewerRole: role,
+      courseAccess: {
+        membership: async () => ({ ok: true, value: { state } }),
+        readDetail: async () => adminTree(user('instructor')),
+      },
+      reviewRepository: {
+        listLearningReviews: async () => {
+          reads += 1;
+          return { ok: true, value: { rating: null, items: [], nextCursor: null } };
+        },
+      },
+    });
+
+    if (allowed) {
+      const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+      expect(await reviews.findByText('No other reviews yet')).toBeTruthy();
+      expect(reads).toBe(1);
+      expect(reviews.queryByRole('link', { name: 'Read reviews on the course page' })).toBeNull();
+    } else {
+      const link = await screen.findByRole('link', { name: 'Read reviews on the course page' });
+      const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+      expect(reviews.getByRole('link')).toBe(link);
+      expect(link.getAttribute('href')).toBe('/courses/caption-course#reviews-heading');
+      expect(reads).toBe(0);
+      expect(reviews.queryByRole('alert')).toBeNull();
+    }
+  },
+);
+
+test.each(['pagination', 'refetch'] as const)(
+  'DP2-REV1 re-reads access after a review %s refusal and shows the public link without a loop',
+  async (trigger) => {
+    const courseId = '10000000-0000-4000-8000-000000000001';
+    const viewerId = user('student').id;
+    const reviewKey = learningReviewsQueryKey(courseId, viewerId);
+    const courseKey = learningCourseQueryKey('caption-course');
+    const membershipRefresh = holdRequest();
+    const cursors: (string | null)[] = [];
+    let membershipReads = 0;
+    let revoked = false;
+    server.use(
+      http.get(`${apiOrigin()}/api/v1/learn/courses/${courseId}/reviews`, ({ request }) => {
+        cursors.push(new URL(request.url).searchParams.get('cursor'));
+        return revoked
+          ? HttpResponse.json(
+              { error: { code: 'course_forbidden', message: 'Forbidden', requestId: 'test' } },
+              { status: 403 },
+            )
+          : HttpResponse.json({ rating: null, items: [], nextCursor: 'next-page' });
+      }),
+    );
+    try {
+      const { router } = await captionRouteFixture({
+        videoState: null,
+        paid: true,
+        preview: true,
+        courseAccess: {
+          membership: async () => {
+            membershipReads += 1;
+            if (revoked) await membershipRefresh.promise;
+            return { ok: true, value: { state: revoked ? 'revoked' : 'active' } };
+          },
+        },
+        reviewRepository: { listLearningReviews: createApiCourseRepository().listLearningReviews },
+      });
+      const client = router.options.context.queryClient;
+      const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+      const more = await reviews.findByRole('button', { name: 'Show more' });
+      const courseReads = client.getQueryState(courseKey)?.dataUpdateCount ?? 0;
+      expect(membershipReads).toBe(1);
+      revoked = true;
+      if (trigger === 'pagination') await userEvent.setup().click(more);
+      else void client.invalidateQueries({ queryKey: reviewKey, exact: true });
+
+      await waitFor(() => expect(membershipReads).toBe(2));
+      expect(reviews.queryByRole('alert')).toBeNull();
+      await act(async () => membershipRefresh.resolve());
+      const link = await screen.findByRole('link', { name: 'Read reviews on the course page' });
+      expect(link.getAttribute('href')).toBe('/courses/caption-course#reviews-heading');
+      const fallback = within(screen.getByRole('region', { name: 'Reviews' }));
+      expect(fallback.queryByRole('alert')).toBeNull();
+      expect(fallback.queryByRole('button')).toBeNull();
+      await waitFor(() => expect(client.getQueryState(reviewKey)?.fetchStatus).toBe('idle'));
+      expect(client.getQueryState(courseKey)?.dataUpdateCount).toBe(courseReads + 1);
+
+      // A later cache invalidation still cannot refetch the disabled list.
+      await act(() => client.invalidateQueries({ queryKey: reviewKey, exact: true }));
+      expect(cursors).toEqual([null, trigger === 'pagination' ? 'next-page' : null]);
+      expect(membershipReads).toBe(2);
+    } finally {
+      membershipRefresh.resolve();
+    }
+  },
+);
+
+test.each(['dependency_unavailable', 'invalid_response'] as const)(
+  'DP2-REV1 lets the viewer retry a review list %s without re-reading membership',
+  async (code) => {
+    let membershipReads = 0;
+    let reviewReads = 0;
+    await captionRouteFixture({
+      videoState: null,
+      courseAccess: {
+        membership: async () => {
+          membershipReads += 1;
+          return { ok: true, value: { state: 'active' } };
+        },
+      },
+      reviewRepository: {
+        listLearningReviews: async () => {
+          reviewReads += 1;
+          return reviewReads === 1
+            ? { ok: false, error: { code } }
+            : { ok: true, value: { rating: null, items: [], nextCursor: null } };
+        },
+      },
+    });
+    const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+    await reviews.findByText('Could not load reviews');
+    await userEvent.setup().click(reviews.getByRole('button', { name: 'Try again' }));
+    await reviews.findByText('No other reviews yet');
+    expect(membershipReads).toBe(1);
+    expect(reviewReads).toBe(2);
+  },
+);
 
 test('LD-4 resets the seek channel on the first commit of another lesson', async () => {
   const lessonB = '30000000-0000-4000-8000-000000000002';
@@ -4963,6 +5143,69 @@ const ldOtherReview = {
   id: '75000000-0000-4000-8000-000000000002',
   body: 'Another learner review',
 };
+
+test('LD-11 (и) learning reviews use the session confirmed by the protected route on same-tab entry', async () => {
+  const viewerB = { ...user('student'), id: '40000000-0000-4000-8000-000000000004' };
+  const updatedA = { ...ldReview, body: 'Viewer A review updated on the server' };
+  const courseId = '10000000-0000-4000-8000-000000000001';
+  let currentViewer = user('student');
+  const membershipReads: string[] = [];
+  const { router } = await captionRouteFixture({
+    videoState: null,
+    courseAccess: {
+      membership: async () => {
+        membershipReads.push(currentViewer.id);
+        return { ok: true, value: { state: 'active' } };
+      },
+    },
+    reviewRepository: {
+      ownReview: async () => ({
+        ok: true,
+        value: {
+          eligibility: 'ok',
+          review: currentViewer.id === viewerB.id ? ldOtherReview : ldReview,
+        },
+      }),
+      listLearningReviews: async () => ({
+        ok: true,
+        value: {
+          rating: null,
+          nextCursor: null,
+          items: [
+            {
+              ...(currentViewer.id === viewerB.id ? updatedA : ldReview),
+              isOwn: currentViewer.id !== viewerB.id,
+            },
+            { ...ldOtherReview, isOwn: currentViewer.id === viewerB.id },
+          ],
+        },
+      }),
+    },
+  });
+  const client = router.options.context.queryClient;
+  const list = () => within(screen.getByRole('region', { name: 'Reviews' }));
+  await list().findByText(ldOtherReview.body);
+
+  await act(async () => {
+    await router.navigate({ to: '/courses' });
+    client.setQueryData(sessionQueryKey, null);
+  });
+  currentViewer = viewerB;
+  answerWith(viewerB);
+  await act(async () => {
+    await router.navigate({
+      to: '/learn/$',
+      params: { _splat: 'caption-course/30000000-0000-4000-8000-000000000001' },
+    });
+  });
+  const own = within(screen.getByRole('region', { name: 'Your review' }));
+  await own.findByText(ldOtherReview.body);
+  expect(client.getQueryData(sessionQueryKey)).toEqual(viewerB);
+  await list().findByText(updatedA.body);
+  expect(list().queryByText(ldOtherReview.body)).toBeNull();
+  expect(membershipReads).toContain(viewerB.id);
+  expect(client.getQueryData(learningReviewsQueryKey(courseId, viewerB.id))).toBeDefined();
+});
 
 test('LD-W offline transport failures keep the submitted comment and review drafts in their forms', async () => {
   const lessonId = '30000000-0000-4000-8000-000000000001';

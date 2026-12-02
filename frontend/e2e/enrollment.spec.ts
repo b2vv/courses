@@ -7,6 +7,7 @@ import type {
   CourseVideos,
   ErrorResponse,
   ErrorResponseError,
+  LessonDocumentUpdated,
   MediaUploadTicket,
   MediaVideo,
   MembershipState,
@@ -96,7 +97,12 @@ function errorCode(payload: unknown) {
 async function openAs(browser: Browser, baseURL: string, role: 'student' | 'instructor' | 'admin') {
   return browser.newContext({ baseURL, storageState: authStatePath(role) });
 }
-async function createFreeCourse(request: APIRequestContext, baseURL: string, suffix: string) {
+async function createCourse(
+  request: APIRequestContext,
+  baseURL: string,
+  suffix: string,
+  paid = false,
+) {
   const slug = `${runNamespace}-${suffix}`;
   const title = `Enrollment ${suffix} ${runNamespace}`;
   const lessonID = randomUUID();
@@ -104,7 +110,7 @@ async function createFreeCourse(request: APIRequestContext, baseURL: string, suf
     slug,
     title,
     summary: 'Run-scoped enrollment e2e course.',
-    description: 'A published free course for enrollment browser journeys.',
+    description: 'A published course for enrollment browser journeys.',
     instructorId: instructorID,
   };
   const created = await request.post('/api/v1/admin/courses', {
@@ -117,22 +123,35 @@ async function createFreeCourse(request: APIRequestContext, baseURL: string, suf
     throw new Error('Course response must carry id');
   cleanupCourseIDs.add(body.id);
   const initial = token(body, slug, lessonID, title);
+  const modules = [
+    {
+      id: randomUUID(),
+      title: `Модуль ${suffix}`,
+      lessons: [{ id: lessonID, title: `Урок ${suffix}` }],
+    },
+  ];
   const saved = await request.put(`/api/v1/admin/courses/${initial.id}`, {
     data: {
       expectedUpdatedAt: initial.updatedAt,
       course: draft,
-      modules: [
-        {
-          id: randomUUID(),
-          title: `Модуль ${suffix}`,
-          lessons: [{ id: lessonID, title: `Урок ${suffix}` }],
-        },
-      ],
+      modules,
     },
     headers: origin(baseURL),
   });
   expect(saved.status(), await saved.text()).toBe(200);
-  const stored = token((await saved.json()) as object, slug, lessonID, title);
+  let stored = token(responseObject(await saved.json()), slug, lessonID, title);
+  if (paid) {
+    const priced = await request.put(`/api/v1/admin/courses/${stored.id}`, {
+      data: {
+        expectedUpdatedAt: stored.updatedAt,
+        course: { ...draft, price: { minor: 50000, currency: 'UAH' } },
+        modules,
+      },
+      headers: origin(baseURL),
+    });
+    expect(priced.status(), await priced.text()).toBe(200);
+    stored = token(responseObject(await priced.json()), slug, lessonID, title);
+  }
   const status = await request.post(`/api/v1/admin/courses/${stored.id}/status`, {
     data: { expectedUpdatedAt: stored.updatedAt, status: 'published' },
     headers: origin(baseURL),
@@ -179,7 +198,7 @@ test('En04 En10 nginx media bytes require membership except for a published prev
   const admin = await openAs(browser, baseURL, 'admin');
   const student = await openAs(browser, baseURL, 'student');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'media-preview');
+    const course = await createCourse(admin.request, baseURL, 'media-preview');
     const editor = await admin.newPage();
     await editor.goto(`/admin/courses/${course.id}`);
     await editor.getByRole('tab', { name: /Lessons|Уроки/ }).click();
@@ -286,7 +305,7 @@ test('En01 free enrollment shows CTA, creates membership, and appears in My lear
   const admin = await openAs(browser, baseURL, 'admin');
   const student = await openAs(browser, baseURL, 'student');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'en01');
+    const course = await createCourse(admin.request, baseURL, 'en01');
     const page = await student.newPage();
     await page.goto(`/courses/${course.slug}`);
     await expect(page.getByRole('button', { name: 'Записатися' })).toBeVisible();
@@ -324,7 +343,7 @@ test('C3 a guest signs in from a course and returns to it; its author sees their
   const student = await openAs(browser, baseURL, 'student');
   const instructor = await openAs(browser, baseURL, 'instructor');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'c3');
+    const course = await createCourse(admin.request, baseURL, 'c3');
     // A guest gets the price and one sign-in action, never a write (C3 #1); on a phone the
     // action is on the first screen (C3 #5: this fixture, uk, 100% text, 390×844).
     const page = await guest.newPage();
@@ -369,7 +388,7 @@ test('Lo19 an administrator sees a free course but never the enrol call to actio
   if (baseURL === undefined) throw new Error('Playwright baseURL is required');
   const admin = await openAs(browser, baseURL, 'admin');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'lo19');
+    const course = await createCourse(admin.request, baseURL, 'lo19');
     const page = await admin.newPage();
     await page.goto(`/courses/${course.slug}`);
     // Exempt: the administrator sees the course and can start learning.
@@ -391,7 +410,7 @@ test('C3b an administrator starts learning inside the app; crossing to the admin
   if (baseURL === undefined) throw new Error('Playwright baseURL is required');
   const admin = await openAs(browser, baseURL, 'admin');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'c3b');
+    const course = await createCourse(admin.request, baseURL, 'c3b');
     const page = await admin.newPage();
     await page.goto(`/courses/${course.slug}`);
     let documents = 0;
@@ -440,7 +459,7 @@ test('En03 keeps course metadata public while a non-member free lesson is denied
   const admin = await openAs(browser, baseURL, 'admin');
   const student = await openAs(browser, baseURL, 'student');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'en03');
+    const course = await createCourse(admin.request, baseURL, 'en03');
     const page = await student.newPage();
     await page.goto(`/courses/${course.slug}`);
     await expect(page.getByText(course.title)).toBeVisible();
@@ -462,7 +481,7 @@ test('En05 En08 blocked member retains content, loses communication, and roster 
   const student = await openAs(browser, baseURL, 'student');
   const instructor = await openAs(browser, baseURL, 'instructor');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'en05');
+    const course = await createCourse(admin.request, baseURL, 'en05');
     await enroll(student.request, baseURL, course.id);
     const teach = await instructor.newPage();
     await teach.goto(`/teach/courses/${course.id}`);
@@ -499,6 +518,91 @@ test('En05 En08 blocked member retains content, loses communication, and roster 
   }
 });
 
+test('DP2-ACC1 a blocked paid member opens the lesson document but cannot comment', async ({
+  browser,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  const student = await openAs(browser, baseURL, 'student');
+  const instructor = await openAs(browser, baseURL, 'instructor');
+  try {
+    const course = await createCourse(admin.request, baseURL, 'blocked-paid', true);
+    const headers = origin(baseURL);
+    const material = 'Матеріал платного уроку для учасника';
+    const documentPath = `/api/v1/admin/lessons/${course.lessonID}/document`;
+    const saved = await admin.request.put(documentPath, {
+      data: {
+        expectedUpdatedAt: null,
+        document: {
+          schemaVersion: 1,
+          locale: 'uk',
+          sections: [
+            {
+              id: 'material',
+              type: 'text',
+              content: { blocks: [{ type: 'paragraph', spans: [{ text: material }] }] },
+            },
+          ],
+        },
+      },
+      headers,
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    const expectedUpdatedAt = contractField<LessonDocumentUpdated>(
+      responseObject(await saved.json()),
+      'updatedAt',
+    );
+    if (typeof expectedUpdatedAt !== 'string') throw new Error('Document save has no token');
+    const published = await admin.request.post(`${documentPath}/publish`, {
+      data: { expectedUpdatedAt },
+      headers,
+    });
+    expect(published.status(), await published.text()).toBe(200);
+
+    const page = await student.newPage();
+    await page.goto(`/learn/${course.slug}/${course.lessonID}`);
+    const buy = page.getByRole('button', { name: 'Купити курс' });
+    await expect(buy).toBeVisible();
+
+    const granted = await admin.request.post(`/api/v1/admin/courses/${course.id}/grants`, {
+      data: { userId: studentID, reason: 'DP2-ACC1 paid course access' },
+      headers,
+    });
+    expect(granted.status(), await granted.text()).toBe(201);
+    const blocked = await instructor.request.post(
+      `/api/v1/teach/courses/${course.id}/participants/${studentID}/block`,
+      { headers },
+    );
+    expect(blocked.status(), await blocked.text()).toBe(200);
+
+    await page.reload();
+    await expect(
+      page.getByRole('region', { name: 'Матеріали уроку' }).getByText(material),
+    ).toBeVisible();
+    await expect(buy).toHaveCount(0);
+
+    const commentsPath = `/api/v1/learn/lessons/${course.lessonID}/comments`;
+    const discussion = page.getByRole('region', { name: 'Обговорення' });
+    await discussion.getByRole('textbox', { name: 'Коментар' }).fill(`blocked ${runNamespace}`);
+    const [rejected] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === commentsPath &&
+          response.request().method() === 'POST',
+      ),
+      discussion.getByRole('button', { name: 'Опублікувати' }).click(),
+    ]);
+    expect(rejected.status()).toBe(403);
+    expect(errorCode(await rejected.json())).toBe('enrollment_blocked');
+    await expect(discussion.getByText(/Вас заблоковано в цьому курсі/)).toBeVisible();
+  } finally {
+    await instructor.close();
+    await student.close();
+    await admin.close();
+  }
+});
+
 test('En04 En15 revoke cuts learning access and re-enroll restores one roster row', async ({
   browser,
   baseURL,
@@ -507,7 +611,7 @@ test('En04 En15 revoke cuts learning access and re-enroll restores one roster ro
   const admin = await openAs(browser, baseURL, 'admin');
   const student = await openAs(browser, baseURL, 'student');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'en04');
+    const course = await createCourse(admin.request, baseURL, 'en04');
     await enroll(student.request, baseURL, course.id);
     const revoke = await admin.request.post(
       `/api/v1/admin/courses/${course.id}/participants/${studentID}/revoke`,
@@ -549,7 +653,7 @@ test('En07 En14 participant reports resolve in the admin queue and an instructor
   const student = await openAs(browser, baseURL, 'student');
   const instructor = await openAs(browser, baseURL, 'instructor');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'en07');
+    const course = await createCourse(admin.request, baseURL, 'en07');
     await enroll(student.request, baseURL, course.id);
     const studentPage = await student.newPage();
     await studentPage.goto(`/courses/${course.slug}`);
@@ -604,7 +708,7 @@ test('En16 blocked member keeps media bytes (CanConsume) but loses comments (Can
   const student = await openAs(browser, baseURL, 'student');
   const instructor = await openAs(browser, baseURL, 'instructor');
   try {
-    const course = await createFreeCourse(admin.request, baseURL, 'block-consume');
+    const course = await createCourse(admin.request, baseURL, 'block-consume');
     // Upload a lesson video and wait until it is ready (same production path as En04).
     const editor = await admin.newPage();
     await editor.goto(`/admin/courses/${course.id}`);

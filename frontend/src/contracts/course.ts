@@ -5,6 +5,7 @@ export type CatalogErrorCode =
   | 'invalid_query'
   | 'invalid_slug'
   | 'course_not_found'
+  | 'course_forbidden'
   | 'dependency_unavailable'
   | 'invalid_response'
   | 'request_timeout'

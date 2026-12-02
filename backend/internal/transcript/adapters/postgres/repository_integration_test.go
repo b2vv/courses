@@ -207,6 +207,14 @@ func TestTranscriptReadAgainstPostgreSQL(t *testing.T) {
 	})
 	t.Run("L3b reads every membership state without treating presence as entitlement", func(t *testing.T) {
 		const courseID = "10000000-0000-4000-8000-0000000000c1"
+		if _, err := pool.Exec(ctx, `UPDATE courses SET price_minor=50000,currency='UAH' WHERE id=$1`, courseID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := pool.Exec(ctx, `UPDATE courses SET price_minor=NULL,currency=NULL WHERE id=$1`, courseID); err != nil {
+				t.Error(err)
+			}
+		})
 		if _, err := pool.Exec(ctx, `INSERT INTO course_grants(user_id,course_id,source,state,granted_by) VALUES($1,$2,'admin','active',$3)`, strangerAccount, courseID, ownerAccount); err != nil {
 			t.Fatal(err)
 		}
@@ -219,6 +227,10 @@ func TestTranscriptReadAgainstPostgreSQL(t *testing.T) {
 			got, err := repository.GetLessonTranscript(ctx, strangerAccount, publishedLesson, "")
 			if err != nil || got.Course.Membership != want || got.Course.Entitled != (want == access.MembershipActive) {
 				t.Fatalf("course=%+v err=%v", got.Course, err)
+			}
+			viewer := domain.Actor{UserID: strangerAccount, EmailVerified: true}
+			if !got.Course.Paid || got.Course.Preview || got.Course.PurchaseRequiredBy(viewer) != (want == access.MembershipRevoked) {
+				t.Fatalf("unexpected purchase requirement for transcript course facts %+v", got.Course)
 			}
 		}
 		// Leave the student as an active member: the content-read subtests below exercise a

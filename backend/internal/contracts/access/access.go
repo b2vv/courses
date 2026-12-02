@@ -39,7 +39,7 @@ func CanView(subject Subject, course Course) bool {
 // regardless of published state, which is the archived-member case and matches the old
 // entitlement-via-accessExempt path.
 func CanConsume(subject Subject, course Course) bool {
-	return subject.Administrator || (subject.UserID != "" && subject.UserID == course.OwnerID) || (course.Published && course.Preview) || course.Membership == MembershipActive || course.Membership == MembershipBlocked
+	return subject.Administrator || (subject.UserID != "" && subject.UserID == course.OwnerID) || (course.Published && course.Preview) || hasContentMembership(course.Membership)
 }
 
 // CanCommunicate reports whether subject may communicate in a course.
@@ -53,5 +53,10 @@ func PurchaseRequired(subject Subject, course Course) bool {
 }
 
 func accessExempt(subject Subject, course Course) bool {
-	return subject.Administrator || (subject.UserID != "" && subject.UserID == course.OwnerID) || course.Entitled
+	return subject.Administrator || (subject.UserID != "" && subject.UserID == course.OwnerID) ||
+		hasContentMembership(course.Membership) || (course.Membership == MembershipNone && course.Entitled)
+}
+
+func hasContentMembership(membership Membership) bool {
+	return membership == MembershipActive || membership == MembershipBlocked
 }

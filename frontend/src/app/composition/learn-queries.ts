@@ -5,6 +5,7 @@ import type { AcknowledgedDeletions } from './acknowledged-deletions';
 import type { CourseRepository } from '../../modules/catalog';
 import type { PlaybackErrorCode } from '../../modules/playback';
 import type { PlaybackRepository } from '../../modules/playback';
+import { CatalogQueryError } from './catalog-queries';
 
 export class LearnQueryError extends Error {
   readonly code: PlaybackErrorCode;
@@ -147,13 +148,18 @@ export function createLearnQueries(playback: PlaybackRepository, courses: Course
           return result.value;
         },
       }),
-    reviews: (courseId: string, viewerId: string) =>
+    reviews: (courseId: string, viewerId: string, refreshAccess?: () => Promise<void>) =>
       infiniteQueryOptions({
         queryKey: learningReviewsQueryKey(courseId, viewerId),
         initialPageParam: undefined as string | undefined,
         queryFn: async ({ signal, pageParam }) => {
           const result = await courses.listLearningReviews(courseId, pageParam, signal);
-          if (!result.ok) throw new LearnQueryError(result.error.code as PlaybackErrorCode);
+          if (!result.ok) {
+            // Resolve stale access before the observer can display a list error.
+            if (result.error.code === 'course_forbidden' && !signal.aborted)
+              await refreshAccess?.();
+            throw new CatalogQueryError(result.error);
+          }
           return result.value;
         },
         getNextPageParam: (page) => page.nextCursor ?? undefined,

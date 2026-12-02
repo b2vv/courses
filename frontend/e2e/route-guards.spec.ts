@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { authFixtures as fixtures, authStatePath, trackPageRequests } from './auth';
 import { disposableStudentTest } from './disposable-student';
@@ -39,6 +40,17 @@ test('anonymous protected roots and nested addresses preserve their return URL',
 // The form submission and return-to assertions run when setup creates these stored sessions.
 test.describe('after the student returns from sign-in', () => {
   test.use({ storageState: authStatePath('student') });
+
+  test('DP2-NF1 a lesson URL for an unknown course shows the G0 404', async ({ page }) => {
+    const path = `/learn/dp2-nf1-${randomUUID()}/${randomUUID()}`;
+    await page.goto(path);
+
+    await expect(page).toHaveURL((url) => url.pathname === path);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Сторінку не знайдено' }),
+    ).toBeVisible();
+    await expect(page.getByText('Не вдалося перевірити сеанс')).toHaveCount(0);
+  });
 
   test('the student reaches the learning shell and the nested admin not-found answer', async ({
     page,

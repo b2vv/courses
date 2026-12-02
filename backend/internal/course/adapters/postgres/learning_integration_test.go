@@ -365,6 +365,19 @@ func TestLearningReaderAgainstPostgreSQL(t *testing.T) {
 		if fmt.Sprint(previews) != "[false true false]" || fmt.Sprint(locks) != "[true false true]" {
 			t.Fatalf("previews=%v locks=%v, want [false true false] and [true false true]", previews, locks)
 		}
+
+		if _, err := pool.Exec(ctx, `INSERT INTO course_grants(user_id,course_id,source,state,granted_by) VALUES($1,$2,'admin','blocked',$3)`, stranger, courseID, owner); err != nil {
+			t.Fatal(err)
+		}
+		course, err = repository.GetLearningCourse(ctx, stranger, "preview-on-second")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, lesson := range course.Modules[0].Lessons {
+			if course.PurchaseRequiredBy(viewer, lesson) {
+				t.Fatalf("blocked paid member was asked to purchase lesson %s", lesson.ID)
+			}
+		}
 	})
 
 	t.Run("B01 course without lessons", func(t *testing.T) {

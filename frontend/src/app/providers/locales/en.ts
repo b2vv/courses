@@ -276,6 +276,7 @@ export const en = {
       },
     },
     ratings: {
+      publicReviewsLink: 'Read reviews on the course page',
       yourHeading: 'Your review',
       edit: 'Edit',
       delete: 'Delete',
