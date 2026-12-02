@@ -28,6 +28,7 @@ function course(modules: LearningCourse['modules']): LearningCourse {
     summary: '',
     description: '',
     status: 'published',
+    updatedAt: '2026-09-01T00:00:00Z',
     price: null,
     modules,
     continueLessonId: null,

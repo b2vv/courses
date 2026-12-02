@@ -128,9 +128,13 @@ export function createApiCourseRepository(options: TransportOptions = {}): Cours
             ok: true,
             value: {
               ...course.value,
+              updatedAt: parsed.data.updatedAt,
               program: parsed.data.program.map((module) => ({
                 title: module.title,
-                lessons: module.lessons.map((lesson) => ({ title: lesson.title })),
+                lessons: module.lessons.map((lesson) => ({
+                  title: lesson.title,
+                  isPreview: lesson.isPreview ?? false,
+                })),
               })),
             },
           };

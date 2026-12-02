@@ -10,6 +10,7 @@ import {
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
 import {
+  LearnQueryError,
   learningCourseQueryKey,
   ownReviewQueryKey,
   refreshAfterHeartbeat,
@@ -19,7 +20,7 @@ import {
   savedOwnReviewKey,
   visibleLearningReviews,
 } from '../app/composition/learn-queries';
-import { parseCourseRoute, parseLessonRoute } from '../app/router/learn-route';
+import { parseCourseRoute, parseLessonRoute, previewLessonId } from '../app/router/learn-route';
 import {
   captionQuery,
   lessonInCourse,
@@ -52,6 +53,10 @@ import {
   EmailVerificationGate,
   shouldGateLessonPlayback,
 } from '../presentation/learn/EmailVerificationGate';
+import {
+  PreviewRecoveryPage,
+  type PreviewRecovery,
+} from '../presentation/learn/PreviewRecoveryPage';
 import { pageTitleHead } from '../app/composition/page-title';
 import { Link } from '../presentation/ui';
 import { useTranslation } from 'react-i18next';
@@ -60,32 +65,60 @@ const emptyPlaybackChannel = { positionMs: 0, seek: null };
 
 export const Route = createFileRoute('/learn/$')({
   ssr: false,
+  validateSearch: (search): { preview?: unknown; rev?: unknown } => ({
+    ...(Object.hasOwn(search, 'preview') && { preview: search.preview }),
+    ...(Object.hasOwn(search, 'rev') && { rev: search.rev }),
+  }),
   beforeLoad: async ({ context, params, location, abortController }) => {
     const courseSlug = parseCourseRoute(params._splat);
     if (courseSlug !== null) {
       // Fresh on every entry: «continue» moves as the viewer watches, and a move inside the app
       // keeps the cached course a full page load used to drop (C3b).
-      const course = await ensureRouteQuery(
-        context.queryClient,
-        context.learn.course(courseSlug),
-        abortController.signal,
-        { fresh: true },
-      );
-      if (
-        !course.modules.some((module) => module.lessons.length > 0) ||
-        course.continueLessonId === null
-      )
+      const search = new URLSearchParams(location.searchStr);
+      const previewIntent = search.has('preview') || search.has('rev');
+      let course: LearningCourse;
+      try {
+        course = await ensureRouteQuery(
+          context.queryClient,
+          context.learn.course(courseSlug),
+          abortController.signal,
+          { fresh: true },
+        );
+      } catch (error) {
+        if (
+          previewIntent &&
+          error instanceof LearnQueryError &&
+          (error.code === 'course_not_found' || error.code === 'course_forbidden')
+        ) {
+          return {
+            lessonRoute: null,
+            previewRecovery: { kind: 'unavailable' } satisfies PreviewRecovery,
+          };
+        }
+        throw error;
+      }
+      if (!previewIntent && course.modules.every((module) => module.lessons.length === 0))
         return { lessonRoute: null, course };
+      const lessonId = previewIntent ? previewLessonId(search, course) : course.continueLessonId;
+      if (lessonId === null) {
+        return previewIntent
+          ? {
+              lessonRoute: null,
+              previewRecovery: { kind: 'changed', course } satisfies PreviewRecovery,
+            }
+          : { lessonRoute: null, course };
+      }
       throw redirect({
         to: '/learn/$',
-        params: { _splat: `${course.slug}/${course.continueLessonId}` },
+        params: { _splat: `${course.slug}/${lessonId}` },
+        search: {},
         replace: true,
         // A one-use token: the lesson it leads to reuses the read just made, so the entry stays
         // at one course read (P03, `e2e/playback.spec.ts`).
         state: (previous) => ({
           ...previous,
           learningContinueRead: context.learn.continueReads.issue(
-            `/learn/${course.slug}/${course.continueLessonId}`,
+            `/learn/${course.slug}/${lessonId}`,
           ),
         }),
       });
@@ -126,7 +159,10 @@ export const Route = createFileRoute('/learn/$')({
 });
 
 function LessonRoute() {
-  const { lessonRoute, course } = Route.useRouteContext();
+  const { lessonRoute, course, previewRecovery } = Route.useRouteContext();
+  const { _splat } = Route.useParams();
+  if (previewRecovery !== undefined && _splat !== undefined)
+    return <PreviewRecoveryPage recovery={previewRecovery} slug={_splat} />;
   if (lessonRoute === null) {
     return course?.modules.every((module) => module.lessons.length === 0) ? (
       <LearnComingSoon title={course.title} />
@@ -550,7 +586,7 @@ function OpenLesson({
 
 declare module '@tanstack/history' {
   interface HistoryState {
-    /** The one-use token of the «continue» redirect of `/learn/<slug>` (C3b). */
+    /** The one-use token of a course-entry redirect of `/learn/<slug>` (C3b). */
     learningContinueRead?: string;
   }
 }

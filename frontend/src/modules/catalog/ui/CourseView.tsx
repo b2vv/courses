@@ -1,3 +1,4 @@
+import { Link as RouterLink } from '@tanstack/react-router';
 import type { CourseDetail } from '../../../contracts/course';
 import type { PublicReviewPage } from '../../../contracts/course';
 import type { EnrollmentErrorCode } from '../../enrollment';
@@ -96,25 +97,7 @@ export function CourseView({
             <h2>{t('course.about')}</h2>
             <p className="description">{course.description}</p>
           </section>
-          {course.program.length > 0 && (
-            <section className="program">
-              <h2>{t('course.program')}</h2>
-              <ol className="course-program">
-                {course.program.map((module, moduleIndex) => (
-                  <li key={`${module.title}-${moduleIndex}`}>
-                    <h3>{module.title}</h3>
-                    {module.lessons.length > 0 && (
-                      <ol>
-                        {module.lessons.map((lesson, lessonIndex) => (
-                          <li key={`${lesson.title}-${lessonIndex}`}>{lesson.title}</li>
-                        ))}
-                      </ol>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          {course.program.length > 0 && <CourseProgram course={course} />}
           <Reviews
             reviews={reviews}
             error={reviewsError}
@@ -131,6 +114,57 @@ export function CourseView({
         </div>
       </div>
     </article>
+  );
+}
+
+function CourseProgram({ course }: { readonly course: CourseDetail }) {
+  const { t } = useTranslation();
+  const moduleOffsets: number[] = [];
+  let offset = 0;
+  for (const module of course.program) {
+    moduleOffsets.push(offset);
+    offset += module.lessons.length;
+  }
+  return (
+    <section className="program">
+      <h2>{t('course.program')}</h2>
+      <ol className="course-program">
+        {course.program.map((module, moduleIndex) => (
+          <li key={`${module.title}-${moduleIndex}`}>
+            <h3>{module.title}</h3>
+            {module.lessons.length > 0 && (
+              <ol>
+                {module.lessons.map((lesson, lessonIndex) => {
+                  const number = (moduleOffsets[moduleIndex] ?? 0) + lessonIndex + 1;
+                  return (
+                    <li key={`${lesson.title}-${lessonIndex}`}>
+                      {lesson.isPreview ? (
+                        <>
+                          <RouterLink
+                            className="ui-link course-preview-link"
+                            to="/learn/$"
+                            params={{ _splat: course.slug }}
+                            search={{ preview: number, rev: course.updatedAt }}
+                            preload={false}
+                            aria-label={t('course.previewLesson', { title: lesson.title })}
+                          >
+                            {lesson.title}
+                          </RouterLink>
+                          {' · '}
+                          <span>{t('course.preview')}</span>
+                        </>
+                      ) : (
+                        lesson.title
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

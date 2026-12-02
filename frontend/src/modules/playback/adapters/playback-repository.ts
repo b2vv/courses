@@ -71,6 +71,7 @@ export function createApiPlaybackRepository(
         summary: parsed.data.summary,
         description: parsed.data.description,
         status: parsed.data.status,
+        updatedAt: parsed.data.updatedAt,
         price: parsed.data.price,
         modules: parsed.data.modules.map((module) => ({
           id: module.id,

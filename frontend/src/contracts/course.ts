@@ -67,12 +67,15 @@ export function reviewPercent(completedLessons: number, totalLessons: number): n
     ? 0
     : Math.floor((completedLessons * 100 + totalLessons / 2) / totalLessons);
 }
-export type ProgramLesson = { readonly title: string };
+export type ProgramLesson = { readonly title: string; readonly isPreview: boolean };
 export type ProgramModule = {
   readonly title: string;
   readonly lessons: readonly ProgramLesson[];
 };
-export type CourseDetail = PublishedCourse & { readonly program: readonly ProgramModule[] };
+export type CourseDetail = PublishedCourse & {
+  readonly updatedAt: string;
+  readonly program: readonly ProgramModule[];
+};
 export type CatalogQuery = {
   readonly q: string;
   readonly sort: 'recent' | 'title';

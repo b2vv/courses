@@ -1880,6 +1880,13 @@ a.ui-button {
 .course-detail .course-program ol {
   padding-inline-start: var(--space-6);
 }
+.course-preview-link,
+.preview-recovery .ui-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
 .availability {
   display: grid;
   justify-items: start;

@@ -229,6 +229,7 @@ SELECT
   COALESCE(modules.id::text, '')::text AS module_id,
   COALESCE(modules.title, '')::text AS module_title,
   COALESCE(lessons.title, '')::text AS lesson_title,
+  COALESCE(lessons.is_preview, false)::boolean AS lesson_is_preview,
   (lessons.id IS NOT NULL)::boolean AS lesson_present
 FROM courses
 LEFT JOIN LATERAL (
@@ -249,24 +250,25 @@ ORDER BY modules.position, modules.id, lessons.position, lessons.id
 `
 
 type GetPublishedCourseRow struct {
-	ID             pgtype.UUID
-	Slug           string
-	Title          string
-	Summary        string
-	Description    string
-	Status         string
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
-	PublishedAt    pgtype.Timestamptz
-	PriceMinor     pgtype.Int8
-	Currency       pgtype.Text
-	ReviewCount    int64
-	ReviewStarsSum int64
-	LessonCount    int64
-	ModuleID       string
-	ModuleTitle    string
-	LessonTitle    string
-	LessonPresent  bool
+	ID              pgtype.UUID
+	Slug            string
+	Title           string
+	Summary         string
+	Description     string
+	Status          string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	PublishedAt     pgtype.Timestamptz
+	PriceMinor      pgtype.Int8
+	Currency        pgtype.Text
+	ReviewCount     int64
+	ReviewStarsSum  int64
+	LessonCount     int64
+	ModuleID        string
+	ModuleTitle     string
+	LessonTitle     string
+	LessonIsPreview bool
+	LessonPresent   bool
 }
 
 func (q *Queries) GetPublishedCourse(ctx context.Context, slug string) ([]GetPublishedCourseRow, error) {
@@ -296,6 +298,7 @@ func (q *Queries) GetPublishedCourse(ctx context.Context, slug string) ([]GetPub
 			&i.ModuleID,
 			&i.ModuleTitle,
 			&i.LessonTitle,
+			&i.LessonIsPreview,
 			&i.LessonPresent,
 		); err != nil {
 			return nil, err

@@ -120,6 +120,8 @@ export const en = {
       failureHint: 'Check your connection and try again.',
       about: 'About the course',
       program: 'Course program',
+      preview: 'Free',
+      previewLesson: '{{title}} — free lesson',
       learningTitle: 'Ready to begin?',
       learningHint: 'We will open the first unfinished lesson in the course program.',
       startLearning: 'Start learning',
@@ -330,6 +332,13 @@ export const en = {
       lessons_other: '{{count}} lessons',
     },
     learn: {
+      previewRecovery: {
+        changed: 'The course program has changed',
+        unavailable: 'This course is no longer available',
+        empty: 'There are currently no free lessons in this course',
+        back: 'Back to the course page',
+        lesson: '{{title}} · {{module}}',
+      },
       lessonsComingSoon: 'Lessons for this course are still being prepared',
       title: 'Your learning',
       empty: 'Courses will appear here when learning access opens.',

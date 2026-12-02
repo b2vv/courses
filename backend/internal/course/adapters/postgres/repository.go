@@ -85,7 +85,7 @@ func (r *Repository) GetPublished(ctx context.Context, slug string) (domain.Cour
 			moduleID = row.ModuleID
 		}
 		if row.LessonPresent {
-			program[len(program)-1].Lessons = append(program[len(program)-1].Lessons, domain.ProgramLesson{Title: row.LessonTitle})
+			program[len(program)-1].Lessons = append(program[len(program)-1].Lessons, domain.ProgramLesson{Title: row.LessonTitle, IsPreview: row.LessonIsPreview})
 		}
 	}
 	return domain.CourseDetail{Course: course, Program: program}, nil

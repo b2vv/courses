@@ -48,6 +48,7 @@ const course: LearningCourse = {
   summary: 'Курс',
   description: 'Опис',
   status: 'published',
+  updatedAt: '2026-09-01T00:00:00Z',
   price: null,
   continueLessonId: lessonIds[1],
   modules: [

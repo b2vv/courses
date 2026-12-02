@@ -229,7 +229,7 @@ func (repository *adminRepository) GetPublished(_ context.Context, slug string) 
 			for _, module := range tree.Modules {
 				lessons := make([]domain.ProgramLesson, 0, len(module.Lessons))
 				for _, lesson := range module.Lessons {
-					lessons = append(lessons, domain.ProgramLesson{Title: lesson.Title})
+					lessons = append(lessons, domain.ProgramLesson{Title: lesson.Title, IsPreview: lesson.IsPreview})
 				}
 				program = append(program, domain.ProgramModule{Title: module.Title, Lessons: lessons})
 			}

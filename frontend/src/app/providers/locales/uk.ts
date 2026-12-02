@@ -123,6 +123,8 @@ export const uk = {
       failureHint: 'Перевірте з’єднання та спробуйте ще раз.',
       about: 'Про курс',
       program: 'Програма курсу',
+      preview: 'Безкоштовно',
+      previewLesson: '{{title}} — безкоштовний урок',
       learningTitle: 'Готові почати?',
       learningHint: 'Відкриємо перший незавершений урок за програмою курсу.',
       startLearning: 'Почати навчання',
@@ -334,6 +336,13 @@ export const uk = {
       lessons_other: '{{count}} уроку',
     },
     learn: {
+      previewRecovery: {
+        changed: 'Програма курсу змінилася',
+        unavailable: 'Курс більше недоступний',
+        empty: 'Зараз у курсі немає безкоштовних уроків',
+        back: 'До сторінки курсу',
+        lesson: '{{title}} · {{module}}',
+      },
       lessonsComingSoon: 'Уроки цього курсу ще готуються',
       title: 'Ваше навчання',
       empty: 'Курси з’являться тут після відкриття навчального доступу.',

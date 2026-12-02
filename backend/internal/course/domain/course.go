@@ -71,7 +71,8 @@ type Price struct {
 }
 
 type ProgramLesson struct {
-	Title string
+	Title     string
+	IsPreview bool
 }
 
 type ProgramModule struct {

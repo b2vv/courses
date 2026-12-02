@@ -62,6 +62,7 @@ SELECT
   COALESCE(modules.id::text, '')::text AS module_id,
   COALESCE(modules.title, '')::text AS module_title,
   COALESCE(lessons.title, '')::text AS lesson_title,
+  COALESCE(lessons.is_preview, false)::boolean AS lesson_is_preview,
   (lessons.id IS NOT NULL)::boolean AS lesson_present
 FROM courses
 LEFT JOIN LATERAL (

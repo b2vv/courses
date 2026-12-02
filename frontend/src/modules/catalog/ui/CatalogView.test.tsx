@@ -30,14 +30,18 @@ const architectureCourse: CourseDetail = {
   summary: 'Побудуйте API з чіткими межами модулів.',
   description: 'Працюємо з портами та адаптерами.\nЗавершуємо наскрізним тестом API.',
   publishedAt: '2026-09-01T09:00:00Z',
+  updatedAt: '2026-09-01T09:00:00Z',
   price: null,
   paid: false,
   program: [
     {
       title: 'Межі модулів',
-      lessons: [{ title: 'Порти' }, { title: 'Адаптери' }],
+      lessons: [
+        { title: 'Порти', isPreview: false },
+        { title: 'Адаптери', isPreview: false },
+      ],
     },
-    { title: 'Перевірка', lessons: [{ title: 'Контрактний тест' }] },
+    { title: 'Перевірка', lessons: [{ title: 'Контрактний тест', isPreview: false }] },
   ],
 };
 

@@ -12,11 +12,20 @@ const course: CourseDetail = {
   summary: 'Побудуйте API з чіткими межами модулів.',
   description: 'Порти й адаптери.',
   publishedAt: '2026-09-01T09:00:00Z',
+  updatedAt: '2026-09-01T09:00:00Z',
   price: null,
   paid: false,
   rating: null,
   lessonCount: 3,
-  program: [{ title: 'Межі модулів', lessons: [{ title: 'Порти' }, { title: 'Адаптери' }] }],
+  program: [
+    {
+      title: 'Межі модулів',
+      lessons: [
+        { title: 'Порти', isPreview: false },
+        { title: 'Адаптери', isPreview: false },
+      ],
+    },
+  ],
 };
 
 function review(index: number, overrides: Partial<PublicReviewPage['items'][number]> = {}) {

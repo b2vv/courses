@@ -49,7 +49,8 @@ type priceDTO struct {
 	Currency string `json:"currency"`
 }
 type programLessonDTO struct {
-	Title string `json:"title"`
+	Title     string `json:"title"`
+	IsPreview bool   `json:"isPreview"`
 }
 type programModuleDTO struct {
 	Title   string             `json:"title"`
@@ -171,7 +172,7 @@ func mapCourseDetail(course domain.CourseDetail) courseDetailDTO {
 	for _, module := range course.Program {
 		lessons := make([]programLessonDTO, 0, len(module.Lessons))
 		for _, lesson := range module.Lessons {
-			lessons = append(lessons, programLessonDTO{Title: lesson.Title})
+			lessons = append(lessons, programLessonDTO{Title: lesson.Title, IsPreview: lesson.IsPreview})
 		}
 		program = append(program, programModuleDTO{Title: module.Title, Lessons: lessons})
 	}

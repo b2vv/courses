@@ -11,21 +11,24 @@ import { namedPageTitle, pageTitle } from '../app/composition/page-title';
 import { asBrandedId } from '../contracts/course';
 
 export const Route = createFileRoute('/courses/$slug')({
-  loader: async ({ context, params, abortController }) => {
-    try {
-      return await ensureRouteQuery(
-        context.queryClient,
-        context.catalog.detail(params.slug),
-        abortController.signal,
-      );
-    } catch (error) {
-      if (
-        error instanceof CatalogQueryError &&
-        ['course_not_found', 'invalid_slug'].includes(error.code)
-      )
-        throw notFound();
-      throw error;
-    }
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async ({ context, params, abortController }) => {
+      try {
+        return await ensureRouteQuery(
+          context.queryClient,
+          context.catalog.detail(params.slug),
+          abortController.signal,
+        );
+      } catch (error) {
+        if (
+          error instanceof CatalogQueryError &&
+          ['course_not_found', 'invalid_slug'].includes(error.code)
+        )
+          throw notFound();
+        throw error;
+      }
+    },
   },
   head: ({ loaderData, match }) => ({
     meta: [

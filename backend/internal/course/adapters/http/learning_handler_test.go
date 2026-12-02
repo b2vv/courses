@@ -240,10 +240,22 @@ func TestR21AnonymousPublicCourseProgramStillExposesNoLessonIDs(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	for _, module := range body.Program {
-		for _, lesson := range module.Lessons {
-			if _, leaked := lesson["id"]; leaked || len(lesson) != 1 || lesson["title"] == nil {
-				t.Fatalf("public lesson leaked fields: %s", response.Body.String())
+	want := [][]bool{{true, false}, {false, true}}
+	if len(body.Program) != len(want) {
+		t.Fatalf("unexpected public program: %s", response.Body.String())
+	}
+	for i, module := range body.Program {
+		if len(module.Lessons) != len(want[i]) {
+			t.Fatalf("unexpected public lessons: %s", response.Body.String())
+		}
+		for j, lesson := range module.Lessons {
+			wantPreview := "false"
+			if want[i][j] {
+				wantPreview = "true"
+			}
+			if _, leaked := lesson["id"]; leaked || len(lesson) != 2 || lesson["title"] == nil ||
+				string(lesson["isPreview"]) != wantPreview {
+				t.Fatalf("public lesson should expose only title and isPreview=%s: %s", wantPreview, response.Body.String())
 			}
 		}
 	}

@@ -23,7 +23,9 @@ const programTitleSchema = z
   .min(1)
   .max(200)
   .refine((title) => title.trim().length > 0);
-const programLessonSchema = z.object({ title: programTitleSchema }).strict();
+const programLessonSchema = z
+  .object({ title: programTitleSchema, isPreview: z.boolean().optional() })
+  .strict();
 const programModuleSchema = z
   .object({
     title: programTitleSchema,
