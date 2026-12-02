@@ -2390,6 +2390,103 @@ test.each([
   },
 );
 
+test.each(['pagination', 'refetch'] as const)(
+  'DP2-REV1 re-reads access after a review %s refusal and shows the public link without a loop',
+  async (trigger) => {
+    const courseId = '10000000-0000-4000-8000-000000000001';
+    const viewerId = user('student').id;
+    const reviewKey = learningReviewsQueryKey(courseId, viewerId);
+    const courseKey = learningCourseQueryKey('caption-course');
+    const membershipRefresh = holdRequest();
+    const cursors: (string | null)[] = [];
+    let membershipReads = 0;
+    let revoked = false;
+    server.use(
+      http.get(`${apiOrigin()}/api/v1/learn/courses/${courseId}/reviews`, ({ request }) => {
+        cursors.push(new URL(request.url).searchParams.get('cursor'));
+        return revoked
+          ? HttpResponse.json(
+              { error: { code: 'course_forbidden', message: 'Forbidden', requestId: 'test' } },
+              { status: 403 },
+            )
+          : HttpResponse.json({ rating: null, items: [], nextCursor: 'next-page' });
+      }),
+    );
+    try {
+      const { router } = await captionRouteFixture({
+        videoState: null,
+        paid: true,
+        preview: true,
+        courseAccess: {
+          membership: async () => {
+            membershipReads += 1;
+            if (revoked) await membershipRefresh.promise;
+            return { ok: true, value: { state: revoked ? 'revoked' : 'active' } };
+          },
+        },
+        reviewRepository: { listLearningReviews: createApiCourseRepository().listLearningReviews },
+      });
+      const client = router.options.context.queryClient;
+      const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+      const more = await reviews.findByRole('button', { name: 'Show more' });
+      const courseReads = client.getQueryState(courseKey)?.dataUpdateCount ?? 0;
+      expect(membershipReads).toBe(1);
+      revoked = true;
+      if (trigger === 'pagination') await userEvent.setup().click(more);
+      else void client.invalidateQueries({ queryKey: reviewKey, exact: true });
+
+      await waitFor(() => expect(membershipReads).toBe(2));
+      expect(reviews.queryByRole('alert')).toBeNull();
+      await act(async () => membershipRefresh.resolve());
+      const link = await screen.findByRole('link', { name: 'Read reviews on the course page' });
+      expect(link.getAttribute('href')).toBe('/courses/caption-course#reviews-heading');
+      const fallback = within(screen.getByRole('region', { name: 'Reviews' }));
+      expect(fallback.queryByRole('alert')).toBeNull();
+      expect(fallback.queryByRole('button')).toBeNull();
+      await waitFor(() => expect(client.getQueryState(reviewKey)?.fetchStatus).toBe('idle'));
+      expect(client.getQueryState(courseKey)?.dataUpdateCount).toBe(courseReads + 1);
+
+      // A later cache invalidation still cannot refetch the disabled list.
+      await act(() => client.invalidateQueries({ queryKey: reviewKey, exact: true }));
+      expect(cursors).toEqual([null, trigger === 'pagination' ? 'next-page' : null]);
+      expect(membershipReads).toBe(2);
+    } finally {
+      membershipRefresh.resolve();
+    }
+  },
+);
+
+test.each(['dependency_unavailable', 'invalid_response'] as const)(
+  'DP2-REV1 lets the viewer retry a review list %s without re-reading membership',
+  async (code) => {
+    let membershipReads = 0;
+    let reviewReads = 0;
+    await captionRouteFixture({
+      videoState: null,
+      courseAccess: {
+        membership: async () => {
+          membershipReads += 1;
+          return { ok: true, value: { state: 'active' } };
+        },
+      },
+      reviewRepository: {
+        listLearningReviews: async () => {
+          reviewReads += 1;
+          return reviewReads === 1
+            ? { ok: false, error: { code } }
+            : { ok: true, value: { rating: null, items: [], nextCursor: null } };
+        },
+      },
+    });
+    const reviews = within(screen.getByRole('region', { name: 'Reviews' }));
+    await reviews.findByText('Could not load reviews');
+    await userEvent.setup().click(reviews.getByRole('button', { name: 'Try again' }));
+    await reviews.findByText('No other reviews yet');
+    expect(membershipReads).toBe(1);
+    expect(reviewReads).toBe(2);
+  },
+);
+
 test('LD-4 resets the seek channel on the first commit of another lesson', async () => {
   const lessonB = '30000000-0000-4000-8000-000000000002';
   const page: DiscussionPage = {

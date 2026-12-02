@@ -276,6 +276,8 @@ function OpenLesson({
   const navigate = useNavigate();
   const startPurchase = useMutation(learn.purchase.start(queryClient));
   const resendVerification = useResendVerification(identityDependencies);
+  const viewer = identity.status === 'signed-in' ? identity.user : null;
+  const viewerId = viewer?.id ?? 'anonymous';
   const lessonId = lesson.id;
   const mount = useMemo(() => Symbol(`player:${lessonId}`), [lessonId]);
   const [captionState, setCaptionState] = useState<{
@@ -302,6 +304,15 @@ function OpenLesson({
     predictedLanguage: predictedAudioLanguage(lesson.audioTracks, readPreferences().audioLanguage),
   });
   const language = query.mode === 'exact' ? query.language : undefined;
+  const refreshAccess = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: learningCourseQueryKey(slug), exact: true }),
+      queryClient.invalidateQueries({
+        queryKey: enrollment.membership(course.id, viewerId).queryKey,
+        exact: true,
+      }),
+    ]);
+  }, [course.id, enrollment, queryClient, slug, viewerId]);
   const actions = useMemo(
     () => ({
       play: () => learn.playback.play(lessonId),
@@ -314,19 +325,9 @@ function OpenLesson({
         });
         return result;
       },
-      refresh: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: learningCourseQueryKey(slug),
-          exact: true,
-        });
-        await queryClient.refetchQueries({
-          queryKey: learningCourseQueryKey(slug),
-          exact: true,
-          type: 'active',
-        });
-      },
+      refresh: refreshAccess,
     }),
-    [course.id, learn, lessonId, queryClient, slug],
+    [course.id, learn, lessonId, queryClient, refreshAccess, slug],
   );
   // The transcript is not suspended on: a lesson must stay watchable when its transcript fails
   // to load. A11 says the refusal does not stop playback, so this query is allowed to be absent.
@@ -358,8 +359,6 @@ function OpenLesson({
     lesson.videoState !== 'ready' &&
     documentQuery.isSuccess &&
     !hasRenderableSections(documentQuery.data);
-  const viewer = identity.status === 'signed-in' ? identity.user : null;
-  const viewerId = viewer?.id ?? 'anonymous';
   const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
   const ownReview = useQuery(learn.ownReview(course.id, viewerId));
   // An open preview grants access to this lesson. The reviews endpoint checks the whole course.
@@ -400,7 +399,7 @@ function OpenLesson({
   const reviewAccessError =
     !canReadReviews && (membership.isError || (checkOwner && ownership.isError));
   const reviewsQuery = useInfiniteQuery({
-    ...learn.reviews(course.id, viewerId),
+    ...learn.reviews(course.id, viewerId, refreshAccess),
     enabled: canReadReviews,
   });
   const putReview = useMutation(
