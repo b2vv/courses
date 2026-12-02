@@ -33,8 +33,15 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 
 - **Merged** as PR #126, squash `6a55790e` (owner: «Merge», 2026-12-01).
 
+### PL (player look, §19.3) — branch `design-pass-pl`
+- Code `34c24bad` (Codex): controls inside the dark frame, time row above, 44×44 icon controls, 72 px play overlay. Test `PL states` `412fbe8f`: six states, sizes, background, focus geometry.
+- Owner 2026-12-01: «Вирівняти праворуч» — phone tools row right-aligned.
+- Independent Codex code review: R1 BLOCK (seek rail played/empty 1.05:1; missing 320 px @ 200 % focus check; buffering not proven; fullscreen could skip; heartbeat unroute) → fixed `76c1b095` → **R2 PASS**; R2 minor (contrast helper ignored alpha) fixed `2617605c`.
+- Ordered `make check` (owner: «Запускати ordered make check для PL», 2026-12-02, Kiri) on `2617605c`: **GATE_EXIT=0**, unit 1736, e2e 187 passed (25.0 min).
+- Evidence `docs/design-pass/evidence/PL.md`. Not checked: volume slider fill contrast (slider kept as is by PL-3).
+
 ## Next action
-Slice PL (player look, plan §19.3): branch `design-pass-pl` from `main`, same route (Codex sub-slices, browser pass, independent code review, ordered `make check` with the owner's consent, PR). Then CC.
+Open the PL PR; merge on the owner's word. Then slice CC (plan §19.4), same route.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.

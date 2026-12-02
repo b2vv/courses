@@ -7,6 +7,7 @@ import {
   test,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
   type Request,
   type Response,
@@ -546,6 +547,88 @@ async function videoEnded(page: Page): Promise<boolean> {
   });
 }
 
+async function expectUnclippedPlayerFocus(control: Locator, message: string) {
+  await expect(control, message).toBeFocused();
+  const failures = await control.evaluate((node) => {
+    // React Aria focuses a visually hidden input but paints the visible ring on its label.
+    const target = node.closest('.ui-choice') ?? node;
+    const style = getComputedStyle(target);
+    const width = Number.parseFloat(style.outlineWidth);
+    if (style.outlineStyle === 'none' || width <= 0) return ['missing outline'];
+
+    const extent = width + Number.parseFloat(style.outlineOffset);
+    const rect = target.getBoundingClientRect();
+    const ring = {
+      left: rect.left - extent,
+      top: rect.top - extent,
+      right: rect.right + extent,
+      bottom: rect.bottom + extent,
+    };
+    const failures: string[] = [];
+    if (
+      ring.left < 0 ||
+      ring.top < 0 ||
+      ring.right > document.documentElement.clientWidth ||
+      ring.bottom > document.documentElement.clientHeight
+    )
+      failures.push(`outside viewport: ${JSON.stringify(ring)}`);
+
+    // Test the scrollport on each clipping axis, including the nearest clipping ancestor.
+    for (
+      let ancestor = target.parentElement;
+      // The root element is the viewport scroller; the viewport check above already covers it.
+      ancestor !== null && ancestor !== document.documentElement;
+      ancestor = ancestor.parentElement
+    ) {
+      const { overflowX, overflowY } = getComputedStyle(ancestor);
+      const box = ancestor.getBoundingClientRect();
+      const left = box.left + ancestor.clientLeft;
+      const top = box.top + ancestor.clientTop;
+      if (
+        (/^(hidden|clip|auto|scroll)$/.test(overflowX) &&
+          (ring.left < left || ring.right > left + ancestor.clientWidth)) ||
+        (/^(hidden|clip|auto|scroll)$/.test(overflowY) &&
+          (ring.top < top || ring.bottom > top + ancestor.clientHeight))
+      )
+        failures.push(`clipped by ${ancestor.tagName}.${ancestor.className}`);
+    }
+    return failures;
+  });
+  expect.soft(failures, message).toEqual([]);
+}
+
+// Non-text contrast (WCAG 1.4.11) between the seek rail's adjacent fills, read from computed paint.
+async function railContrast(stage: Locator) {
+  return stage.evaluate((root) => {
+    const rgb = (selector: string) => {
+      const node = root.querySelector(selector);
+      if (node === null) throw new Error(`Missing ${selector}`);
+      const value = getComputedStyle(node).backgroundColor;
+      // An opaque fill only: a translucent one composites with what is under it, which this
+      // ratio does not model, so it would overstate the contrast.
+      const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
+      if (srgb !== null) return srgb.slice(1, 4).map(Number);
+      const legacy = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
+      if (legacy !== null) return legacy.slice(1, 4).map((part) => Number(part) / 255);
+      throw new Error(`Unsupported or translucent colour ${value} on ${selector}`);
+    };
+    const luminance = (channels: number[]) => {
+      const [r = 0, g = 0, b = 0] = channels.map((c) =>
+        c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => {
+      const [high, low] = [luminance(rgb(a)), luminance(rgb(b))].sort((x, y) => y - x);
+      return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
+    };
+    return {
+      playedOnBuffered: ratio('.lesson-player-played', '.lesson-player-buffered'),
+      playedOnRail: ratio('.lesson-player-played', '.lesson-player-rail'),
+    };
+  });
+}
+
 async function setPosition(page: Page, seconds: number) {
   await page.getByRole('slider', { name: 'Позиція відтворення' }).evaluate((node, value) => {
     if (!(node instanceof HTMLInputElement)) throw new Error('Playback position is not an input');
@@ -801,6 +884,202 @@ test.describe('T7 playback milestone', () => {
     test.beforeEach(resetLessonProgress);
 
     test.use({ storageState: authStatePath('student') });
+
+    test('PL states', async ({ page }, testInfo) => {
+      const desktop = { width: 1440, height: 900 };
+      await page.setViewportSize(desktop);
+      // Reduced motion keeps the end card on screen without an autoplay countdown.
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      await page.goto(`/learn/${namespace}/${lessonID}`);
+
+      const stage = page.locator('.lesson-player-stage');
+      const frame = stage.locator('.lesson-player-frame');
+      const controls = stage.locator('.lesson-player-controlbar');
+      const overlay = frame.locator('.lesson-player-bigplay');
+      const spinner = frame.locator('.lesson-player-spinner');
+      const play = controls.getByRole('button', { name: 'Відтворити', exact: true });
+      const pause = controls.getByRole('button', { name: 'Пауза', exact: true });
+      const volume = controls.getByRole('button', { name: /^(Вимкнути|Увімкнути) звук$/ });
+      const settings = controls.getByRole('button', { name: 'Налаштування' });
+      const pip = controls.getByRole('button', { name: 'Картинка в картинці', exact: true });
+      const fullscreen = controls.getByRole('button', { name: 'На весь екран', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Налаштування' });
+      const capture = (name: string) =>
+        page.screenshot({ path: testInfo.outputPath(`pl-${name}.png`) });
+      const expectSize = async (locator: Locator, size: number) => {
+        await expect(locator).toBeVisible();
+        const box = await locator.boundingBox();
+        if (box === null) throw new Error(`Missing layout box for ${locator}`);
+        expect.soft(Math.abs(box.width - size), `${locator} width`).toBeLessThanOrEqual(1);
+        expect.soft(Math.abs(box.height - size), `${locator} height`).toBeLessThanOrEqual(1);
+      };
+
+      await stage.scrollIntoViewIfNeeded();
+      for (const button of [play, volume, settings, pip, fullscreen]) await expectSize(button, 44);
+      await expectSize(overlay, 72);
+      const background = await frame.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await expect.soft(controls).toHaveCSS('background-color', background);
+      await capture('paused');
+
+      await play.click();
+      await expectSize(pause, 44);
+      await expect.poll(() => videoTime(page)).toBeGreaterThan(0);
+      await capture('playing');
+
+      // Hold every real HLS segment, then seek to a position the buffer does not cover: the player
+      // can only stall. Proven three ways before the capture: 240 s is outside video.buffered at the
+      // seek, readyState stays below HAVE_FUTURE_DATA, and currentTime does not advance.
+      const segments = /\/media\/p\/.*\.m4s(?:\?|$)/;
+      let releaseSegments = () => {};
+      const gate = new Promise<void>((resolve) => {
+        releaseSegments = resolve;
+      });
+      await page.route(segments, async (route) => {
+        await gate;
+        // hls.js aborts superseded segment loads; an aborted route is already handled.
+        await route.continue().catch(() => {});
+      });
+      const media = frame.locator('video');
+      const mediaState = () =>
+        media.evaluate((node) => {
+          if (!(node instanceof HTMLVideoElement)) throw new Error('Video element is unavailable');
+          let buffered240 = false;
+          for (let index = 0; index < node.buffered.length; index += 1)
+            if (node.buffered.start(index) <= 240 && node.buffered.end(index) > 240)
+              buffered240 = true;
+          return { buffered240, readyState: node.readyState, time: node.currentTime };
+        });
+      try {
+        expect((await mediaState()).buffered240, '240 s must be unbuffered before the seek').toBe(
+          false,
+        );
+        await setPosition(page, 240);
+        await expect(spinner).toBeVisible();
+        const stalled = await mediaState();
+        await page.waitForTimeout(1_500);
+        const stillStalled = await mediaState();
+        expect(stalled.readyState).toBeLessThan(3);
+        expect(stillStalled.readyState).toBeLessThan(3);
+        expect(stillStalled.time - stalled.time).toBeLessThan(0.1);
+        await expect(spinner).toBeVisible();
+        await capture('buffering');
+      } finally {
+        releaseSegments();
+        await page.unroute(segments);
+      }
+      await expect.poll(() => videoTime(page)).toBeGreaterThan(240);
+      await expect(spinner).toBeHidden();
+
+      await settings.click();
+      await expect(dialog).toBeVisible();
+      await capture('settings');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+
+      // The fullscreen capture is required: a refused or unavailable request fails the test.
+      await fullscreen.click();
+      await expect(page.locator('.lesson-player-frame:fullscreen')).toBeAttached();
+      await capture('fullscreen');
+      await page.evaluate(() => document.exitFullscreen());
+      await expect(fullscreen).toBeVisible();
+
+      await pauseAndRecord(page);
+      const layouts = [
+        { viewport: { width: 320, height: 700 }, zoom: false },
+        { viewport: { width: 320, height: 700 }, zoom: true },
+        { viewport: desktop, zoom: true },
+      ];
+      const controlOrder = [
+        controls.getByRole('slider', { name: 'Позиція відтворення' }),
+        play,
+        volume,
+        controls.getByRole('slider', { name: 'Гучність' }),
+        settings,
+        pip,
+        fullscreen,
+      ];
+      for (const { viewport, zoom } of layouts) {
+        await page.setViewportSize(viewport);
+        const zoomStyle = zoom
+          ? await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+          : null;
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+          const label = `${viewport.width}px, ${zoom ? '200%' : '100%'} text, ${colorScheme}`;
+          await stage.scrollIntoViewIfNeeded();
+          await capture(`${viewport.width}${zoom ? '-200' : ''}-${colorScheme}`);
+          const rail = await railContrast(stage);
+          expect
+            .soft(rail.playedOnBuffered, `${colorScheme}: played vs buffered`)
+            .toBeGreaterThanOrEqual(3);
+          expect
+            .soft(rail.playedOnRail, `${colorScheme}: played vs empty rail`)
+            .toBeGreaterThanOrEqual(3);
+          await stage.focus();
+          for (const control of controlOrder) {
+            await page.keyboard.press('Tab');
+            await expectUnclippedPlayerFocus(control, `${label}: ${control}`);
+            if (control !== settings) continue;
+
+            await page.keyboard.press('Enter');
+            await expect(dialog).toBeVisible();
+            // Each radio group has one Tab stop, the checked option. Its peers use arrow keys.
+            const menuStops = [
+              dialog
+                .getByRole('radiogroup', { name: 'Швидкість' })
+                .getByRole('radio', { checked: true }),
+              dialog
+                .getByRole('radiogroup', { name: 'Якість' })
+                .getByRole('radio', { checked: true }),
+            ];
+            for (const option of menuStops) {
+              await page.keyboard.press('Tab');
+              await expectUnclippedPlayerFocus(option, `${label}: ${option}`);
+            }
+            await page.keyboard.press('Escape');
+            await expect(dialog).toBeHidden();
+            await expect(settings).toBeFocused();
+          }
+        }
+        await zoomStyle?.evaluate((node) => {
+          node.parentNode?.removeChild(node);
+        });
+      }
+
+      // The baseline classes between phone and desktop (shared viewport contract).
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      for (const width of [390, 768, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        await stage.scrollIntoViewIfNeeded();
+        await capture(`${width}-light`);
+      }
+
+      // The end card offers «Далі» only when the next lesson has a ready video: lesson 3 → lesson 4.
+      await page.setViewportSize(desktop);
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      // Watching lesson 3 to its end would mark it watched, and B40 asserts it is not. The capture
+      // needs only the screen, so its heartbeats are answered locally and never reach the server.
+      const heartbeats = '**/api/v1/playback/heartbeat';
+      await page.route(heartbeats, (route) => route.fulfill({ status: 204 }));
+      await page.goto(`/learn/${namespace}/${thirdLessonID}`);
+      await stage.scrollIntoViewIfNeeded();
+      await play.click();
+      await expect(pause).toBeVisible();
+      const duration = await frame.locator('video').evaluate((node) => {
+        if (!(node instanceof HTMLVideoElement)) throw new Error('Video element is unavailable');
+        return node.duration;
+      });
+      expect(duration).toBeGreaterThan(120);
+      await setPosition(page, duration - 4);
+      await expect.poll(() => videoEnded(page), { timeout: 20_000 }).toBe(true);
+      const upNext = frame.getByRole('group', { name: 'Наступний урок' });
+      await expect(upNext.getByText(`Fourth lesson ${namespace}`, { exact: true })).toBeVisible();
+      await expect(upNext.getByRole('button', { name: 'Відтворити зараз' })).toBeVisible();
+      await stage.scrollIntoViewIfNeeded();
+      await capture('ended');
+      // The intercept stays until the page closes: an unload or visibility heartbeat sent after an
+      // unroute would still reach the server with lesson 3's end position.
+    });
 
     test('P01 P09 P10 plays real HLS, selects a rung and seeks into unloaded media', async ({
       page,

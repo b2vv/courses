@@ -361,6 +361,8 @@ test.describe('with a stored student session', () => {
       surface: getComputedStyle(element).backgroundColor,
     }));
     expect(lightAppearance.colorScheme).toBe('light');
+    const videoFrame = page.locator('.lesson-player-frame');
+    await expect(videoFrame).toHaveCSS('background-color', lightAppearance.surface);
 
     await tabThroughControls(page, controls, [seek, play, settings]);
     const auditedVideoState = await page.locator('video').evaluate((video) => {
@@ -386,7 +388,8 @@ test.describe('with a stored student session', () => {
       surface: getComputedStyle(element).backgroundColor,
     }));
     expect(darkAppearance.colorScheme).toBe('dark');
-    expect(darkAppearance.surface).not.toBe(lightAppearance.surface);
+    expect(darkAppearance.surface).toBe(lightAppearance.surface);
+    await expect(videoFrame).toHaveCSS('background-color', darkAppearance.surface);
     await tabThroughControls(page, controls, [seek, play, settings]);
     const darkContrast = await axeAudit(page, 'contrast');
     expect(darkContrast.violations).toEqual([]);

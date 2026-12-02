@@ -20,6 +20,10 @@
   --color-info: #1746a2;
   --color-overlay: #15233699;
   --color-media-frame: #05070a;
+  /* Player accent on the always-dark media frame, the same in both themes: the light-theme
+     primary is too dark there (played rail 1.05:1 against the empty rail). On --color-media-frame
+     #c2b3ff is 11.1:1; against the buffered fill below it is 3.56:1. */
+  --color-player-accent: #c2b3ff;
   --color-hero-background: #101827;
   --color-hero-text: #ffffff;
   --color-hero-muted: #c1c5d0;
