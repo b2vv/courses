@@ -42,8 +42,13 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 
 - **Merged** as PR #127, squash `4845f8fd` (owner: «Yes» to merge, 2026-12-02).
 
+### CC (catalog and course page, §19.4) — branch `design-pass-cc`
+- Owner 2026-12-02: «Fix comment, next slice CC» (SRV1 done first, #128).
+- CC-a (CC-2…CC-8, visual) `c2620316` (Codex): section spacing, decision box beside the title and search beside the catalog heading on ≥1024, neutral covers, «Детальніше: <course>», no value strip, ≤3 columns; new e2e layout measurements for guest and student. Targeted `catalog.spec` on the rebuilt e2e stack: 13/13 passed. Browser at 1440 and 390: as planned, no overflow at 390; observation — the catalog `h1` wraps to two lines at 1440 (within the plan's measurements), to settle with the review.
+- CC-b (CC-1, preview links): in progress (Codex).
+
 ## Next action
-Slice CC (catalog and course page, plan §19.4): branch `design-pass-cc` from `main`, same route (Codex sub-slices, browser pass, independent code review, ordered `make check` with the owner's consent, PR).
+Finish CC-b, browser pass, independent code review, ordered `make check` with the owner's consent, PR.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
