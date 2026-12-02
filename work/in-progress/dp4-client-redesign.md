@@ -3,7 +3,7 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **waiting owner** (phase 1 done, 2026-12-02). Next action: the owner answers Q0–Q3 in [`dp4-direction.md`](../../docs/design-pass/dp4-direction.md) §7; on «так» to Q0 — pre-code checkpoint for slice R0 here, then code on a branch from `main`. Owner: the repository owner.
+Status: **R0 — pre-code checkpoint** (2026-12-02). Next action: independent plan critique of R0 (Codex), then code on branch `dp4-r0-tokens-shell`. Q1–Q3 still open (they bind R1/R2, not R0). Owner: the repository owner.
 
 ## Phase 1 — direction (2026-12-02)
 
@@ -14,3 +14,34 @@ Status: **waiting owner** (phase 1 done, 2026-12-02). Next action: the owner ans
 - Data: audit fixture under the plan §9 (2026-11-30) precedent, via admin API + SQL for three foreign reviews: published paid course `dp4-audit-mx61xdyc` (id `d5ed1cef…`), granted to the test student, 4 comments, 3 reviews, 3 `@example.test` review authors. Three failed earlier runs left drafts `dp4-audit-mx61wqa4`, `-mx61wtol`, `-mx61xa5f` (draft, not public; `draft→archived` answers 409, so they stay). The published course is kept for the phase-2 before/after captures and is archived at the end of R3 (or now, if the owner says so).
 - Not checked: the sketches are static HTML — no 200 %, 320, keyboard or contrast checks on them; the home, learning, order and account screens have no sketch (direction in text only, §3). The player "before" is the PL slice capture of 2026-12-01, not a fresh one (the stack has no ready video).
 - Questions to the owner: Q0 direction, Q1 home cover, Q2 reviews under a lesson, Q3 «⋯» menu for edit/delete.
+
+## Decisions
+
+- **2026-12-02, owner** («Так, напрям ок» on Q0): the «робочий зошит» direction of [`dp4-direction.md`](../../docs/design-pass/dp4-direction.md) is approved as the basis for slices R0–R3. Closes: dark course hero, grey boxed panels and the 34-step type set as the target look. Check: this line + direction §2. Q1 (home cover), Q2 (reviews under a lesson), Q3 («⋯» menu) remain open; they bind R1 and R2 only.
+- **2026-12-02, author:** phone `h1` becomes 32 px (`--text-3xl`) instead of the TYPE slice's ~30 px (owner 2026-11-22, «~30 px h1 … at 390»): +2 px, within that decision's «~». Check: R0 capture at 390 and 320.
+- **2026-12-02, author:** R0 does not change the language switcher's pressed fill. A fill-less pressed state needs its own contrast design (WCAG 1.4.11); out of R0. Check: header captures unchanged there.
+
+## R0 — tokens and shell: pre-code checkpoint (2026-12-02)
+
+**Scope and acceptance.** Source: direction §2.1 (tokens), §2.3 rows «Хедер», «Футер», §6 R0. Observable outcome:
+- R0-1 `tokens.css` gains the type scale `--text-xs…--text-4xl`, `--leading-*`, `--weight-regular/medium/bold`, `--space-10/12/16`, rhythm roles `--gap-stack/--gap-block/--gap-section`, layout `--page-max` (72rem, = today's `.shell`), `--measure` 42rem, `--rail` 20rem, colours `--color-primary-soft` and `--color-star` (light and dark). New tokens only; no existing token value changes except R0-3.
+- R0-2 On the client surface every page `h1` is `--text-3xl` (32 px) and `h2` is `--text-xl` (21 px), unless a screen rule already sets its own size (home hero, lesson heading, outline, availability — those move in R1–R2). Scoped `[data-surface='client']`, so `/admin` and `/teach` keep today's heading sizes.
+- R0-3 Client `--radius-control` 12 px → 8 px (`tokens.client.css`). Pill-shaped buttons (`--radius-pill`) are untouched until R1.
+- R0-4 Header (wide layout): row 84 → 64 px; the wordmark mark is a flat ink tile (`--color-text` / `--color-background`), no gradient, no glow; primary-nav links lose the grey pill, the current page and hover get a 2 px primary underline; weight 550. «Увійти» stays the one filled control (G0 #3). Compact layout, menu card, container thresholds (68em/24em/16em), DOM and accessible names unchanged.
+- R0-5 Footer: one band, hairline top border, no grey fill; brand + tagline left, «Навчання» links right on one row ≥ 768 px, stacked below. DOM, link names and the `footerLearning` landmark unchanged.
+- R0-6 Main content block padding `clamp(2rem, 7vw, 5rem)` → `--space-10` top, `--space-16` bottom, so the first screen starts 40 px under the header on all widths.
+
+Non-goals: per-screen font-size literals (34 values) other than the global `h1/h2`; button weights; cards, programme, reviews, player, discussion, outline; home hero; removing `--color-hero-*` / `--color-accent` (still used by home and course until R1); admin/teach; any DOM, route, query or accessible-name change.
+
+**Grilling.** Known: tokens and global rules are shared state (AGENTS.md, plan §1). Assumed (author): no e2e asserts header height, footer layout, `h1` px size or control radius — search below. Alternatives considered: (a) migrate all 34 literals in R0 — rejected, it would touch every screen in one diff and duplicate R1–R3; (b) change global `h1/h2` unscoped — rejected, it would shrink admin `h2` (out of scope). Owner questions needed for R0: none beyond Q0 (answered); Q1–Q3 do not touch R0 files' behaviour.
+
+**Dependencies and writers.** Root `/Users/strelia/projects/courses`, base `main` @ `59d63f57`, branch `dp4-r0-tokens-shell`, one writer (this session). Untracked inventory before code: only `_wip-*.md` review/working notes under `docs/{design-pass,security,discussion,enrollment}/` and `docs/design-pass/_gate-ld/` from other sessions — not inputs of R0, never staged. No predecessor output needed (DP2 merged #127–#130).
+
+**Scoped impact** (direct search, CRG not used: the change is CSS + one TSX file untouched, a CSS graph gives nothing grep does not):
+- Files: `frontend/src/app/styles/tokens.css`, `tokens.client.css`, `main.css` (rules `h1`/`h2` l.53–74, `.header-inner` l.88, `.client-wordmark*` l.117–141, `.client-primary-nav*` l.159–172, `.main-content` l.387, `.site-footer`/`.footer-*` l.419–449 and their phone overrides l.2168–2195). `__root.tsx` read, not changed.
+- Tests: `grep -rln "footer-grid|footer-brand|client-wordmark|site-footer|header-inner" src e2e` → only `__root.tsx` (no test). Layout assertions that R0 moves: `catalog.spec.ts:151` (decision box bottom ≤ 844 at 390 — R0 only moves it up), `catalog.spec.ts:165–185` desktop/narrow overlap checks, `accessibility.spec.ts:238–247` (admin and sign-out boxes at 200 %, compact header), `ratings.spec.ts:992`, `enrollment.spec.ts:357` (sign-in box), purchase/learning/discussion 44 px checks — heights of controls unchanged by R0.
+- Limits: visual regressions on screens whose own rules depend on the global `h1` size (catalog heading, course hero, status pages, account, order) are checked by capture, not by test.
+
+**Planning review.** Global CSS = risky under plan §1 and AGENTS.md: independent plan critique by Codex (`codex exec`, independent_subagent route) on this block before code; findings and verdict recorded below. Post-code: browser evidence (4 viewports + 320 + 200 % + light/dark + keyboard), `interface-review`, ordered `make check` with the owner's consent, independent Codex code review.
+
+**Readiness:** BLOCKED on the plan critique verdict (owner of the next step: this session).
