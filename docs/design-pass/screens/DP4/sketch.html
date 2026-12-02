@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DP4 sketch</title>
+<style>
+@font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url('../../../../frontend/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2') format('woff2'); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url('../../../../frontend/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url('../../../../frontend/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+20A0-20C0; }
+
+/* ===== Proposed DP4 tokens (sketch) ===== */
+:root {
+  --color-background:#ffffff; --color-surface:#f6f7f9; --color-text:#111827; --color-muted:#5e646e;
+  --color-border:#7d828c; --color-hairline:#e6e8ec; --color-primary:#5d4df4; --color-primary-hover:#4a38e0;
+  --color-primary-soft:#efedfe; --color-on-primary:#fff; --color-media-frame:#05070a; --color-player-accent:#c2b3ff;
+  --color-success:#146844; --color-star:#b45309;
+  /* type scale: 1.2 ratio, fixed steps (rem → 200% text safe) */
+  --text-xs:.75rem; --text-sm:.875rem; --text-md:1rem; --text-lg:1.125rem; --text-xl:1.3125rem;
+  --text-2xl:1.625rem; --text-3xl:2rem; --text-4xl:2.5rem;
+  --leading-tight:1.15; --leading-snug:1.3; --leading-body:1.6;
+  --weight-regular:400; --weight-medium:550; --weight-bold:700;
+  /* spacing: 4px base + rhythm roles */
+  --space-1:.25rem; --space-2:.5rem; --space-3:.75rem; --space-4:1rem; --space-5:1.25rem; --space-6:1.5rem;
+  --space-8:2rem; --space-10:2.5rem; --space-12:3rem; --space-16:4rem;
+  --gap-stack:var(--space-3); --gap-block:var(--space-6); --gap-section:var(--space-12);
+  --radius-control:.5rem; --radius-card:.75rem; --radius-pill:999px;
+  --page-max:75rem; --measure:42rem; --rail:20rem;
+  --font-body:'Inter Variable', system-ui, sans-serif;
+}
+:root[data-theme='dark'] {
+  --color-background:#111c2c; --color-surface:#1c2b3f; --color-text:#f0f4fa; --color-muted:#b1bfd1;
+  --color-border:#6f839e; --color-hairline:#26364c; --color-primary:#c2b3ff; --color-primary-hover:#dfd5ff;
+  --color-primary-soft:#2a2f55; --color-on-primary:#102648; --color-success:#7edeaf; --color-star:#f6c983;
+}
+* { box-sizing:border-box; }
+body { margin:0; font-family:var(--font-body); font-size:var(--text-md); line-height:var(--leading-body); color:var(--color-text); background:var(--color-background); font-feature-settings:'cv11','ss03'; }
+h1,h2,h3 { margin:0; font-weight:var(--weight-bold); letter-spacing:-.02em; line-height:var(--leading-tight); }
+h1 { font-size:var(--text-3xl); } h2 { font-size:var(--text-xl); line-height:var(--leading-snug); } h3 { font-size:var(--text-lg); letter-spacing:-.01em; }
+p { margin:0; }
+a { color:var(--color-primary); text-underline-offset:.18em; }
+.num { font-variant-numeric:tabular-nums; }
+.muted { color:var(--color-muted); }
+.small { font-size:var(--text-sm); }
+
+/* shell */
+.header { border-bottom:1px solid var(--color-hairline); }
+.header-in { max-width:var(--page-max); margin:0 auto; padding:0 var(--space-6); display:flex; align-items:center; gap:var(--space-8); min-height:4rem; }
+.wordmark { display:flex; align-items:center; gap:var(--space-2); font-weight:var(--weight-bold); font-size:var(--text-lg); color:var(--color-text); text-decoration:none; letter-spacing:-.02em; min-height:2.75rem; }
+.wordmark i { inline-size:1.75rem; block-size:1.75rem; border-radius:.5rem; background:var(--color-text); color:var(--color-background); display:grid; place-items:center; font-style:normal; font-size:.7rem; font-weight:700; }
+.nav { display:flex; gap:var(--space-1); }
+.nav a { color:var(--color-muted); text-decoration:none; padding:0 var(--space-3); min-height:2.75rem; display:flex; align-items:center; font-weight:var(--weight-medium); font-size:var(--text-sm); border-radius:var(--radius-control); }
+.nav a[aria-current] { color:var(--color-text); box-shadow:inset 0 -2px 0 var(--color-primary); border-radius:0; }
+.header-end { margin-left:auto; display:flex; align-items:center; gap:var(--space-2); font-size:var(--text-sm); }
+.lang { display:flex; border:1px solid var(--color-hairline); border-radius:var(--radius-control); overflow:hidden; }
+.lang span { padding:0 var(--space-2); min-height:2.75rem; min-width:2.75rem; display:grid; place-items:center; font-size:var(--text-xs); font-weight:600; color:var(--color-muted); }
+.lang span.on { color:var(--color-text); background:var(--color-surface); }
+.avatar { inline-size:2rem; block-size:2rem; border-radius:50%; background:var(--color-primary-soft); color:var(--color-primary); display:grid; place-items:center; font-size:var(--text-xs); font-weight:700; flex:none; }
+.footer { border-top:1px solid var(--color-hairline); margin-top:var(--space-16); }
+.footer-in { max-width:var(--page-max); margin:0 auto; padding:var(--space-6); display:flex; gap:var(--space-8); align-items:center; font-size:var(--text-sm); color:var(--color-muted); }
+.footer-in a { color:var(--color-muted); text-decoration:none; }
+.page { max-width:var(--page-max); margin:0 auto; padding:var(--space-10) var(--space-6) 0; }
+
+/* buttons */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:2.75rem; padding:0 var(--space-5); border-radius:var(--radius-control); font:inherit; font-weight:600; font-size:var(--text-md); border:1px solid transparent; text-decoration:none; cursor:pointer; }
+.btn-primary { background:var(--color-primary); color:var(--color-on-primary); }
+.btn-secondary { background:var(--color-background); color:var(--color-text); border-color:var(--color-border); }
+.btn-ghost { background:transparent; color:var(--color-muted); padding:0 var(--space-3); font-weight:var(--weight-medium); font-size:var(--text-sm); }
+.btn-block { width:100%; }
+.chip { display:inline-flex; align-items:center; gap:var(--space-1); padding:.125rem var(--space-2); border-radius:var(--radius-pill); font-size:var(--text-xs); font-weight:600; background:var(--color-primary-soft); color:var(--color-primary); }
+.chip-neutral { background:var(--color-surface); color:var(--color-muted); }
+.stars { color:var(--color-star); letter-spacing:.05em; }
+
+/* two-column page grid */
+.grid { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--space-12); align-items:start; }
+.main { max-width:var(--measure); display:grid; gap:var(--gap-section); }
+.section { display:grid; gap:var(--gap-block); }
+.section-head { display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-4); }
+.grid-course { grid-template-areas:"head rail" "body rail"; row-gap:var(--space-10); } .grid-course .course-head { grid-area:head; }
+.rail { position:sticky; top:var(--space-6); display:grid; gap:var(--space-4); }
+.card { border:1px solid var(--color-hairline); border-radius:var(--radius-card); background:var(--color-background); }
+.list { list-style:none; margin:0; padding:0; }
+.list > li { border-top:1px solid var(--color-hairline); }
+.list > li:last-child { border-bottom:1px solid var(--color-hairline); }
+
+/* ===== course page ===== */
+.crumbs { font-size:var(--text-sm); color:var(--color-muted); display:flex; gap:var(--space-2); }
+.crumbs a { color:var(--color-muted); }
+.course-head { display:grid; gap:var(--space-4); }
+.course-head h1 { font-size:var(--text-4xl); max-width:20ch; }
+.lead { font-size:var(--text-lg); color:var(--color-muted); max-width:var(--measure); }
+.meta { display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-5); font-size:var(--text-sm); color:var(--color-muted); }
+.meta b { color:var(--color-text); font-weight:600; }
+.decide { padding:var(--space-6); display:grid; gap:var(--space-4); box-shadow:0 1px 2px #05070a0d, 0 .75rem 1.75rem #05070a0f; }
+.price { font-size:var(--text-3xl); font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1; }
+.decide ul { margin:0; padding:0; list-style:none; display:grid; gap:var(--space-2); font-size:var(--text-sm); color:var(--color-muted); }
+.decide li::before { content:'✓'; color:var(--color-success); margin-right:var(--space-2); font-weight:700; }
+.module { padding:var(--space-4) 0; }
+.module-head { display:flex; gap:var(--space-3); align-items:baseline; font-weight:600; }
+.module-head .idx { color:var(--color-muted); font-size:var(--text-sm); font-variant-numeric:tabular-nums; min-width:1.5rem; }
+.module-head .cnt { margin-left:auto; font-weight:400; font-size:var(--text-sm); color:var(--color-muted); }
+.lessons { list-style:none; margin:var(--space-2) 0 0; padding:0 0 0 2.25rem; display:grid; }
+.lessons li { display:grid; grid-template-columns:1.75rem 1fr; gap:var(--space-3); align-items:baseline; padding-block:var(--space-2); color:var(--color-text); }
+.lessons .n { color:var(--color-muted); font-size:var(--text-sm); font-variant-numeric:tabular-nums; min-width:1.75rem; }
+.rating-sum { display:grid; grid-template-columns:auto; gap:var(--space-2); align-items:center; padding:var(--space-5); background:var(--color-surface); border-radius:var(--radius-card); }
+.rating-big { font-size:var(--text-4xl); font-weight:700; line-height:1; letter-spacing:-.03em; }
+.bars { display:grid; gap:var(--space-1); font-size:var(--text-xs); color:var(--color-muted); }
+.bar { display:grid; grid-template-columns:1.5rem 1fr 1.5rem; gap:var(--space-2); align-items:center; }
+.bar i { block-size:.375rem; border-radius:999px; background:var(--color-hairline); position:relative; overflow:hidden; }
+.bar i::after { content:''; position:absolute; inset:0 auto 0 0; width:var(--w); background:var(--color-star); }
+.review { padding:var(--space-5) 0; display:grid; gap:var(--space-2); }
+.review-head { display:flex; gap:var(--space-3); align-items:center; flex-wrap:wrap; }
+.review-head .who { font-weight:600; }
+.review-foot { display:flex; gap:var(--space-4); align-items:center; font-size:var(--text-sm); color:var(--color-muted); }
+.review-foot .act { margin-left:auto; }
+
+/* ===== lesson page ===== */
+.lesson-head { display:grid; gap:var(--space-2); }
+.lesson-head h1 { font-size:var(--text-3xl); }
+.player { aspect-ratio:16/9; background:radial-gradient(120% 90% at 30% 20%, #1d2636, #05070a 70%); border-radius:var(--radius-card); position:relative; overflow:hidden; color:#fff; }
+.player .title-scrim { position:absolute; inset:0 0 auto; padding:var(--space-4) var(--space-5); font-size:var(--text-sm); color:#c9ced8; }
+.player .big { position:absolute; inset:0; margin:auto; inline-size:4.5rem; block-size:4.5rem; border-radius:50%; background:#ffffffeb; color:#05070a; display:grid; place-items:center; font-size:1.5rem; padding-left:.25rem; }
+.chrome { position:absolute; inset:auto 0 0; padding:var(--space-8) var(--space-3) var(--space-2); background:linear-gradient(transparent, #05070ad9); }
+.rail-track { margin:0 var(--space-2) var(--space-1); block-size:.25rem; border-radius:999px; background:#ffffff40; position:relative; }
+.rail-track::before { content:''; position:absolute; inset:0 auto 0 0; width:37%; background:var(--color-player-accent); border-radius:inherit; }
+.rail-track::after { content:''; position:absolute; left:37%; top:50%; inline-size:.875rem; block-size:.875rem; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
+.rail-track .buf { position:absolute; inset:0 auto 0 0; width:55%; background:#ffffff59; border-radius:inherit; }
+.ctrls { display:flex; align-items:center; gap:var(--space-1); font-size:var(--text-sm); }
+.ctrls b { inline-size:2.75rem; block-size:2.75rem; display:grid; place-items:center; font-weight:400; border-radius:var(--radius-control); }
+.ctrls .time { font-variant-numeric:tabular-nums; color:#dfe3ea; padding:0 var(--space-2); }
+.ctrls .sp { flex:1; }
+.ctrls .pill { padding:.125rem var(--space-2); border:1px solid #ffffff59; border-radius:.375rem; font-size:var(--text-xs); font-weight:600; }
+.lesson-bar { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) 0; border-bottom:1px solid var(--color-hairline); font-size:var(--text-sm); }
+.lesson-bar .grow { flex:1; }
+.prose p + p { margin-top:var(--space-4); }
+.composer { display:grid; grid-template-columns:auto 1fr; gap:var(--space-3); }
+.field { border:1px solid var(--color-border); border-radius:var(--radius-card); background:var(--color-background); overflow:hidden; }
+.field .ta { padding:var(--space-3) var(--space-4); min-height:4.5rem; color:var(--color-muted); }
+.field .tools { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-top:1px solid var(--color-hairline); background:var(--color-surface); font-size:var(--text-sm); color:var(--color-muted); }
+.field .tools .grow { flex:1; }
+.thread { list-style:none; margin:0; padding:0; display:grid; }
+.comment { display:grid; grid-template-columns:auto 1fr; gap:var(--space-3); padding:var(--space-5) 0; border-top:1px solid var(--color-hairline); }
+.comment-body { display:grid; gap:var(--space-1); }
+.comment-head { display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap; font-size:var(--text-sm); }
+.comment-head .who { font-weight:600; font-size:var(--text-md); }
+.comment-acts { display:flex; gap:var(--space-1); margin-top:var(--space-1); margin-left:calc(-1 * var(--space-3)); }
+.replies { list-style:none; margin:var(--space-2) 0 0; padding:0 0 0 var(--space-4); border-left:2px solid var(--color-hairline); display:grid; }
+.replies .comment { border-top:0; padding:var(--space-3) 0; }
+.outline { padding:var(--space-2) 0; }
+.outline h2 { font-size:var(--text-md); padding:var(--space-3) var(--space-5); display:flex; justify-content:space-between; align-items:baseline; }
+.progress { block-size:.25rem; margin:0 var(--space-5) var(--space-3); background:var(--color-hairline); border-radius:999px; position:relative; }
+.progress::after { content:''; position:absolute; inset:0 auto 0 0; width:12%; background:var(--color-success); border-radius:inherit; }
+.omod { padding:var(--space-3) var(--space-5) var(--space-1); font-size:var(--text-xs); font-weight:600; color:var(--color-muted); text-transform:none; letter-spacing:.01em; }
+.olesson { display:flex; gap:var(--space-3); align-items:flex-start; padding:var(--space-2) var(--space-5); min-height:2.75rem; font-size:var(--text-sm); }
+.olesson .st { inline-size:1.125rem; block-size:1.125rem; border-radius:50%; border:1.5px solid var(--color-border); flex:none; margin-top:.15rem; }
+.olesson.cur { background:var(--color-primary-soft); font-weight:600; box-shadow:inset 3px 0 0 var(--color-primary); }
+.olesson.cur .st { border-color:var(--color-primary); background:radial-gradient(var(--color-primary) 40%, transparent 45%); }
+
+/* ===== catalog ===== */
+.cat-head { display:flex; align-items:end; justify-content:space-between; gap:var(--space-8); flex-wrap:wrap; padding-bottom:var(--space-8); }
+.cat-head .t { display:grid; gap:var(--space-2); }
+.search { display:flex; gap:var(--space-2); }
+.input { min-height:2.75rem; border:1px solid var(--color-border); border-radius:var(--radius-control); padding:0 var(--space-4); display:flex; align-items:center; color:var(--color-muted); background:var(--color-background); }
+.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(17rem,1fr)); gap:var(--space-6); list-style:none; margin:0; padding:0; }
+.ccard { display:grid; grid-template-rows:auto auto 1fr auto; gap:var(--space-3); padding:var(--space-6); }
+.ccard .topic { display:flex; gap:var(--space-2); }
+.ccard h2 { font-size:var(--text-xl); }
+.ccard h2 a { color:var(--color-text); text-decoration:none; }
+.ccard p { color:var(--color-muted); font-size:var(--text-sm); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.ccard .foot { display:flex; align-items:center; gap:var(--space-3); padding-top:var(--space-4); border-top:1px solid var(--color-hairline); }
+.ccard .foot .p { font-weight:700; font-variant-numeric:tabular-nums; }
+.ccard .foot .more { margin-left:auto; font-weight:600; font-size:var(--text-sm); }
+
+/* phone */
+@media (max-width:48rem) {
+  .grid { grid-template-columns:1fr; gap:var(--space-8); }
+  .grid-course { grid-template-areas:"head" "rail" "body"; }
+  .rail { position:static; }
+  .course-head h1 { font-size:var(--text-3xl); }
+  .lesson-head h1 { font-size:var(--text-2xl); }
+  .header-in { gap:var(--space-3); padding:0 var(--space-4); }
+  .nav, .hide-phone { display:none; }
+  .page { padding:var(--space-6) var(--space-4) 0; }
+  .player { border-radius:0; margin:0 calc(-1 * var(--space-4)); }
+  .cat-head { padding-bottom:var(--space-6); }
+  .search { width:100%; } .search .input { flex:1; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+const screen = q.get('s') || 'course';
+const header = (cur, student) => `
+<header class="header"><div class="header-in">
+  <a class="wordmark" href="#"><i>&lt;/&gt;</i>CourseForge</a>
+  <nav class="nav"><a href="#" ${cur==='cat'?'aria-current="page"':''}>Каталог</a>${student?`<a href="#" ${cur==='learn'?'aria-current="page"':''}>Моє навчання</a>`:''}</nav>
+  <div class="header-end">
+    ${student ? `<span class="avatar" title="Студентка Курсу">СК</span><a class="btn btn-ghost hide-phone">Акаунт</a>` : `<a class="btn btn-secondary" style="font-size:var(--text-sm)">Увійти</a>`}
+    <div class="lang hide-phone"><span class="on">UA</span><span>EN</span></div>
+    <button class="btn btn-secondary" style="display:none">Меню</button>
+  </div>
+</div></header>`;
+const footer = `<footer class="footer"><div class="footer-in"><span>© CourseForge — знання, які стають практикою</span><a href="#">Каталог</a><a href="#">Моє навчання</a></div></footer>`;
+const review = (i, n, s, d, b) => `<li class="review"><div class="review-head"><span class="avatar">${i}</span><span class="who">${n}</span><span class="stars" aria-label="${s} з 5">${'★'.repeat(s)}<span style="opacity:.3">${'★'.repeat(5-s)}</span></span><span class="muted small">${d}</span></div><p>${b}</p><div class="review-foot"><span class="chip chip-neutral">Пройшла курс</span><a class="act btn-ghost" style="padding:0">Поскаржитись</a></div></li>`;
+
+const course = () => `${header('cat', false)}
+<main class="page">
+  <div class="grid grid-course">
+  <div class="course-head">
+    <nav class="crumbs"><a href="#">Каталог</a><span>/</span><span>Go</span></nav>
+    <h1>Go: конкурентність без болю</h1>
+    <p class="lead">Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.</p>
+    <div class="meta"><span><span class="stars">★</span> <b>4,7</b> · 3 відгуки</span><span><b>8</b> уроків у 3 модулях</span><span>Викладач Курсу</span><span class="chip">Перший урок безкоштовно</span></div>
+  </div>
+    <div class="main" style="grid-area:body">
+      <section class="section"><h2>Про курс</h2><p>Курс для розробників, які вже пишуть на Go і хочуть упевнено працювати з конкурентністю. Ви розберете модель пам’яті, канали й select, пакет context, патерни worker pool і pipeline, а також навчитеся знаходити гонки даних за допомогою race detector.</p></section>
+      <section class="section"><div class="section-head"><h2>Програма курсу</h2><span class="muted small">3 модулі · 8 уроків</span></div>
+        <ol class="list">
+          <li class="module"><div class="module-head"><span class="idx">01</span>Основи конкурентності<span class="cnt">3 уроки</span></div>
+            <ol class="lessons"><li><span class="n">1.1</span><span><a href="#">Горутини і планувальник Go</a> <span class="chip">Безкоштовно</span></span></li><li><span class="n">1.2</span>Канали: буферизовані й небуферизовані</li><li><span class="n">1.3</span>select і таймаути</li></ol></li>
+          <li class="module"><div class="module-head"><span class="idx">02</span>Контекст і скасування<span class="cnt">2 уроки</span></div>
+            <ol class="lessons"><li><span class="n">2.1</span>Пакет context на практиці</li><li><span class="n">2.2</span>Graceful shutdown HTTP-сервера</li></ol></li>
+          <li class="module"><div class="module-head"><span class="idx">03</span>Патерни<span class="cnt">3 уроки</span></div>
+            <ol class="lessons"><li><span class="n">3.1</span>Worker pool</li><li><span class="n">3.2</span>Pipeline і fan-out/fan-in</li><li><span class="n">3.3</span>Пошук гонок даних з -race</li></ol></li>
+        </ol></section>
+      <section class="section"><h2>Відгуки</h2>
+        <div class="rating-sum"><div style="display:flex;gap:var(--space-4);align-items:center"><div class="rating-big num">4,7</div><div><div class="stars">★★★★★</div><div class="muted small">середня з 3 відгуків</div></div></div></div>
+        <ul class="list">${review('ОК','Олена Ковальчук',5,'1 груд. 2026','Найкраще пояснення context, яке я бачив. Після курсу переписав shutdown у двох сервісах.')}${review('АМ','Андрій Мельник',4,'30 лист. 2026','Дуже практично, особливо worker pool. Хотілося б більше про профілювання.')}</ul>
+      </section>
+    </div>
+    <aside class="rail" style="grid-area:rail"><div class="card decide">
+      <div class="price">1 890 ₴</div>
+      <a class="btn btn-primary btn-block">Увійти, щоб купити</a>
+      <a class="btn btn-secondary btn-block">Безкоштовний урок</a>
+      <ul><li>8 уроків у 3 модулях</li><li>Перший урок можна переглянути до покупки</li></ul>
+    </div></aside>
+  </div>
+</main>${footer}`;
+
+const comment = (i, n, role, d, b, acts, replies='') => `<li class="comment"><span class="avatar">${i}</span><div class="comment-body"><div class="comment-head"><span class="who">${n}</span>${role?`<span class="chip">${role}</span>`:''}<span class="muted">${d}</span></div><p>${b}</p><div class="comment-acts">${acts}</div>${replies}</div></li>`;
+const lesson = () => `${header('learn', true)}
+<main class="page">
+  <div class="grid">
+    <div class="main" style="max-width:none; gap:var(--space-8)">
+      <div class="lesson-head"><nav class="crumbs"><a href="#">Go: конкурентність без болю</a><span>/</span><span>Урок 1.1 з 8</span></nav><h1>Горутини і планувальник Go</h1></div>
+      <div>
+        <div class="player"><div class="big">▶</div>
+          <div class="chrome"><div class="rail-track"><span class="buf"></span></div>
+          <div class="ctrls"><b>❚❚</b><b>⟲10</b><b>🔊</b><span class="time">4:12 / 11:30</span><span class="sp"></span><b><span class="pill">CC</span></b><b><span class="pill">1×</span></b><b>⚙</b><b>⧉</b><b>⛶</b></div></div></div>
+        <div class="lesson-bar"><a class="btn btn-ghost" style="padding-left:0">← Попередній</a><span class="grow"></span><span class="muted">Переглянуто 37 %</span><a class="btn btn-secondary">Наступний: Канали →</a></div>
+      </div>
+      <div style="display:grid; gap:var(--gap-section); max-width:var(--measure)">
+      <section class="section"><h2>Матеріали уроку</h2><div class="prose"><p>Горутина — це легкий потік виконання, яким керує рантайм Go, а не операційна система. Стек горутини починається з кількох кілобайтів і росте за потреби.</p><p>Планувальник Go розподіляє горутини між потоками ОС за моделлю G-M-P. Подивимося, коли горутина поступається процесором і як GOMAXPROCS впливає на паралелізм.</p></div></section>
+      <section class="section"><div class="section-head"><h2>Обговорення</h2><span class="muted small">4 коментарі</span></div>
+        <div class="composer"><span class="avatar">СК</span><div class="field"><div class="ta">Запитайте або поділіться думкою про цей урок</div><div class="tools"><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox"> Прив’язати до 4:12</label><span class="grow"></span><button class="btn btn-primary" style="min-height:2.75rem">Опублікувати</button></div></div></div>
+        <ul class="thread">
+          ${comment('СК','Студентка Курсу','','2 груд.','Чому runtime.Gosched() майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.','<a class="btn btn-ghost">Відповісти</a><a class="btn btn-ghost">⋯</a>',
+            `<ul class="replies">${comment('ВК','Викладач Курсу','Викладач','2 груд.','Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.','<a class="btn btn-ghost">Відповісти</a><a class="btn btn-ghost">⋯</a>')}${comment('СК','Студентка Курсу','','2 груд.','Дякую! А як подивитися, скільки потоків ОС реально використовує програма?','<a class="btn btn-ghost">⋯</a>')}</ul>`)}
+          ${comment('СК','Студентка Курсу','','2 груд. · <a href="#">▶ 3:05</a>','Порада: GODEBUG=schedtrace=1000 друкує стан планувальника щосекунди — дуже наочно.','<a class="btn btn-ghost">Відповісти</a><a class="btn btn-ghost">⋯</a>')}
+        </ul></section>
+      </div>
+    </div>
+    <aside class="rail"><nav class="card outline"><h2>Зміст курсу <span class="muted small num">1 / 8</span></h2><div class="progress"></div>
+      <div class="omod">01 · Основи конкурентності</div>
+      <div class="olesson cur"><span class="st"></span>Горутини і планувальник Go</div>
+      <div class="olesson"><span class="st"></span>Канали: буферизовані й небуферизовані</div>
+      <div class="olesson"><span class="st"></span>select і таймаути</div>
+      <div class="omod">02 · Контекст і скасування</div>
+      <div class="olesson"><span class="st"></span>Пакет context на практиці</div>
+      <div class="olesson"><span class="st"></span>Graceful shutdown HTTP-сервера</div>
+      <div class="omod">03 · Патерни</div>
+      <div class="olesson"><span class="st"></span>Worker pool</div>
+      <div class="olesson"><span class="st"></span>Pipeline і fan-out/fan-in</div>
+      <div class="olesson"><span class="st"></span>Пошук гонок даних з -race</div>
+    </nav></aside>
+  </div>
+</main>${footer}`;
+
+const ccard = (topic, t, s, price, meta) => `<li class="card ccard"><h2><a href="#">${t}</a></h2><p>${s}</p><div class="foot"><span class="p">${price}</span><span class="muted small">${meta}</span><a class="more" href="#">Детальніше</a></div></li>`;
+const catalog = () => `${header('cat', false)}
+<main class="page">
+  <div class="cat-head"><div class="t"><h1>Каталог курсів</h1><p class="muted">Оберіть тему для наступного кроку у розробці · <span class="num">4 курси</span></p></div>
+    <div class="search"><span class="input" style="min-width:18rem">Назва або тема</span><span class="input">Спочатку нові ▾</span><span class="btn btn-primary">Знайти</span></div></div>
+  <ul class="cards">
+    ${ccard('Go','Go: конкурентність без болю','Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.','1 890 ₴','★ 4,7 · 8 уроків')}
+    ${ccard('Go','Go: фундамент надійного бекенду','Побудуйте HTTP API з чіткими межами домену, PostgreSQL і перевірками.','Безкоштовно','Скоро буде')}
+    ${ccard('React','React: доступні інтерфейси','Створюйте зрозумілі інтерфейси з React, TypeScript і клавіатурною навігацією.','Безкоштовно','Скоро буде')}
+    ${ccard('Архітектура','Системний дизайн на практиці','Навчіться обирати прості архітектурні рішення й перевіряти їхні обмеження.','Безкоштовно','Скоро буде')}
+  </ul>
+</main>${footer}`;
+document.getElementById('root').innerHTML = { course, lesson, catalog }[screen]();
+</script>
+</body>
+</html>
