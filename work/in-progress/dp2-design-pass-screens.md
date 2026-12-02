@@ -56,8 +56,10 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - Ordered `make check` (owner: «Так, запускай», 2026-12-02, Kiri) on `625820df`: **GATE_EXIT=0**, unit 1751, e2e 199 passed (28.3 min), B19 total=7, maximum consecutive=1.
 - Not checked: the catalog `h1` wraps to two lines at 1440 (within the plan's measurements, left as is); light theme of CC screens seen only through e2e measurements.
 
+- **Merged** as PR #129, squash `d43b8bdc` (owner: «Yep» to merge, 2026-12-02). §19 slices LD, PL, CC are all merged.
+
 ## Next action
-Open the CC PR; merge on the owner's word. Then DP4 (`work/tasks/dp4-client-redesign.md`) or the owner's pick from DP2-REV1, DP2-NF1, E2E-B19.
+§19 is done. Next by the plan: DP4 (`../tasks/dp4-client-redesign.md`), or the owner's pick among DP2-REV1 (non-member reviews error), DP2-NF1 (missing course shows a session error), E2E-B19 (login ledger gap), DP2-ACC1.
 
 ## Related
 - [`../tasks/dp4-client-redesign.md`](../tasks/dp4-client-redesign.md) starts after CC.
