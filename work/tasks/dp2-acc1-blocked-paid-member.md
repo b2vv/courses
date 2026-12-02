@@ -12,3 +12,5 @@ Status: planned; priority is the owner's call.
 - Decision (author, 2026-12-02, closes «per-adapter fix»): fix it once in the contract — the purchase/view exemption counts a blocked membership as owned, the same membership facts `CanConsume` uses (ADR 013: pure contract, modules map their own facts). Blocking still removes communication only (`CanCommunicate`, enrollment report §4); revoke still removes everything.
 - Check: contract unit table for active/blocked/revoked/none × paid preview/non-preview; course/transcript/document/image tests that a blocked paid member is not purchase-required; e2e: a blocked member of a paid course opens a paid lesson (video/document), not the purchase screen, and still cannot comment.
 - Impact: `backend/internal/contracts/access`, possibly tests in the four modules; frontend none. READY.
+
+- Independent Codex review of `dp2-tails` (`docs/design-pass/_wip-review-tails-code*.md`): R1 — REV1 BLOCK (revoked viewer 403 on «More reviews»), NF1/ACC1/B19 PASS; fix `656a463e`; **R2 — all four PASS**. Non-blocking R2 note: media-404 recovery on the lesson now also waits for the membership re-read (up to ~5 s if that request stalls).

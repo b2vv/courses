@@ -53,3 +53,5 @@ are static. Browser e2e and the ordered Make gate were not run (excluded by the 
 
 ## Owner decision (2026-12-02)
 - «Ліміт 21, ≤3 поспіль» — B19 amended to ≤21 total, ≤3 consecutive (`docs/admin/plan.md` B19 row, `frontend/e2e/auth.teardown.ts`). Check: the ordered gate's teardown prints the true count.
+
+- Independent Codex review of `dp2-tails` (`docs/design-pass/_wip-review-tails-code*.md`): R1 — REV1 BLOCK (revoked viewer 403 on «More reviews»), NF1/ACC1/B19 PASS; fix `656a463e`; **R2 — all four PASS**. Non-blocking R2 note: media-404 recovery on the lesson now also waits for the membership re-read (up to ~5 s if that request stalls).
