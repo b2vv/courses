@@ -1,0 +1,2289 @@
+{
+ "H guest /courses": [
+  "H1 71.2px/700 «Каталог курсів»",
+  "H2.course-cover-title 25.44px/750 «Go: конкурентність без б»",
+  "H2.course-cover-title 25.44px/750 «Go: фундамент надійного »",
+  "H2.course-cover-title 25.44px/750 «React: доступні інтерфей»",
+  "H2.course-cover-title 25.44px/750 «Системний дизайн на прак»"
+ ],
+ "btnRadius guest /courses": {
+  "borderRadius": "999px"
+ },
+ "H guest /courses/dp4-audit-mx61xdyc": [
+  "H1 71.2px/700 «Go: конкурентність без б»",
+  "H2 18.4px/700 «Готові почати?»",
+  "H2 25.44px/700 «Про курс»",
+  "H2 25.44px/700 «Програма курсу»",
+  "H2 25.44px/700 «Відгуки»"
+ ],
+ "btnRadius guest /courses/dp4-audit-mx61xdyc": {
+  "borderRadius": "12px"
+ },
+ "H guest /courses/no-such-course-dp4": [
+  "H1 71.2px/700 «Курс не знайдено»"
+ ],
+ "btnRadius guest /courses/no-such-course-dp4": {
+  "borderRadius": "12px"
+ },
+ "H guest /no-such-page-dp4": [
+  "H1 71.2px/700 «Сторінку не знайдено»"
+ ],
+ "btnRadius guest /no-such-page-dp4": {
+  "borderRadius": "12px"
+ },
+ "H guest /login": [
+  "H1 71.2px/700 «Вхід у кабінет»"
+ ],
+ "btnRadius guest /login": {
+  "borderRadius": "12px"
+ },
+ "H guest /": [
+  "H1 75.52px/700 «Навички, які працюють у »",
+  "H2.ui-visually-hidden 25.44px/700 «Що дає навчання»"
+ ],
+ "btnRadius guest /": null,
+ "H student /learn": [
+  "H1 71.2px/700 «Моє навчання»",
+  "H2 25.44px/700 «Go: конкурентність без б»",
+  "H2 25.44px/700 «Go: фундамент надійного »",
+  "H2 25.44px/700 «React: доступні інтерфей»",
+  "H2 25.44px/700 «Системний дизайн на прак»"
+ ],
+ "btnRadius student /learn": {
+  "borderRadius": "12px"
+ },
+ "H student /settings/account": [
+  "H1 71.2px/700 «Налаштування акаунта»",
+  "H2 25.44px/700 «Змінити пароль»",
+  "H2 25.44px/700 «Змінити електронну пошту»",
+  "H2 25.44px/700 «Двофакторна автентифікац»"
+ ],
+ "btnRadius student /settings/account": {
+  "borderRadius": "12px"
+ },
+ "H student /learn/dp4-audit-mx61xdyc/83245626-73f4-4961-8d38-edeaba926fab": [
+  "H1 33.6px/700 «Горутини і планувальник »",
+  "H2 25.44px/700 «Відео уроку»",
+  "H2 25.44px/700 «Транскрипт»",
+  "H2 25.44px/700 «Обговорення»",
+  "H2 25.44px/700 «Ваш відгук»",
+  "H2 25.44px/700 «Відгуки»",
+  "H2 21.6px/700 «Зміст курсу»"
+ ],
+ "btnRadius student /learn/dp4-audit-mx61xdyc/83245626-73f4-4961-8d38-edeaba926fab": {
+  "borderRadius": "12px"
+ },
+ "H student /admin/courses": [
+  "H1 71.2px/700 «Сторінку не знайдено»"
+ ],
+ "btnRadius student /admin/courses": {
+  "borderRadius": "12px"
+ },
+ "H admin /admin": [
+  "H1 38.4px/700 «Курси»"
+ ],
+ "btnRadius admin /admin": {
+  "borderRadius": "10px"
+ },
+ "H instructor /teach": [],
+ "btnRadius instructor /teach": null,
+ "G guest 1440": {
+  "header": [
+   0,
+   0,
+   1440,
+   85
+  ],
+  "wide": "flex",
+  "loginBeside": "inline-flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "20.8px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   1823,
+   1440,
+   204
+  ],
+  "footerBrand": [
+   144,
+   1888,
+   384,
+   75
+  ],
+  "footerLinks": [
+   720,
+   1888,
+   248,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 1440,
+   "docW": 1440,
+   "over": []
+  }
+ },
+ "G student 1440": {
+  "header": [
+   0,
+   0,
+   1440,
+   85
+  ],
+  "wide": "flex",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "20.8px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   1955,
+   1440,
+   256
+  ],
+  "footerBrand": [
+   144,
+   2020,
+   384,
+   127
+  ],
+  "footerLinks": [
+   720,
+   2020,
+   248,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 1440,
+   "docW": 1440,
+   "over": []
+  }
+ },
+ "G guest 1089": {
+  "header": [
+   0,
+   0,
+   1089,
+   85
+  ],
+  "wide": "flex",
+  "loginBeside": "inline-flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "20.8px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   1801,
+   1089,
+   204
+  ],
+  "footerBrand": [
+   24,
+   1866,
+   384,
+   75
+  ],
+  "footerLinks": [
+   545,
+   1866,
+   228,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 1089,
+   "docW": 1089,
+   "over": []
+  }
+ },
+ "G student 1089": {
+  "header": [
+   0,
+   0,
+   1089,
+   85
+  ],
+  "wide": "flex",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "20.8px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   1933,
+   1089,
+   256
+  ],
+  "footerBrand": [
+   24,
+   1998,
+   384,
+   127
+  ],
+  "footerLinks": [
+   545,
+   1998,
+   228,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 1089,
+   "docW": 1089,
+   "over": []
+  }
+ },
+ "G guest 1088": {
+  "header": [
+   0,
+   0,
+   1088,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   1781,
+   1088,
+   204
+  ],
+  "footerBrand": [
+   24,
+   1846,
+   384,
+   75
+  ],
+  "footerLinks": [
+   544,
+   1846,
+   227,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 1088,
+   "docW": 1088,
+   "over": []
+  }
+ },
+ "G student 1088": {
+  "header": [
+   0,
+   0,
+   1088,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   1913,
+   1088,
+   256
+  ],
+  "footerBrand": [
+   24,
+   1978,
+   384,
+   127
+  ],
+  "footerLinks": [
+   544,
+   1978,
+   227,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 1088,
+   "docW": 1088,
+   "over": []
+  }
+ },
+ "G guest 1024": {
+  "header": [
+   0,
+   0,
+   1024,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   1764,
+   1024,
+   199
+  ],
+  "footerBrand": [
+   24,
+   1827,
+   384,
+   75
+  ],
+  "footerLinks": [
+   512,
+   1827,
+   213,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 1024,
+   "docW": 1024,
+   "over": []
+  }
+ },
+ "G student 1024": {
+  "header": [
+   0,
+   0,
+   1024,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   1896,
+   1024,
+   251
+  ],
+  "footerBrand": [
+   24,
+   1959,
+   384,
+   127
+  ],
+  "footerLinks": [
+   512,
+   1959,
+   213,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 1024,
+   "docW": 1024,
+   "over": []
+  }
+ },
+ "G guest 768": {
+  "header": [
+   0,
+   0,
+   768,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   1872,
+   768,
+   281
+  ],
+  "footerBrand": [
+   24,
+   1919,
+   384,
+   67
+  ],
+  "footerLinks": [
+   24,
+   2032,
+   337,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 768,
+   "docW": 768,
+   "over": []
+  }
+ },
+ "G student 768": {
+  "header": [
+   0,
+   0,
+   768,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   2029,
+   768,
+   333
+  ],
+  "footerBrand": [
+   24,
+   2076,
+   384,
+   67
+  ],
+  "footerLinks": [
+   24,
+   2189,
+   337,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 768,
+   "docW": 768,
+   "over": []
+  }
+ },
+ "G guest 513@200": {
+  "header": [
+   0,
+   0,
+   513,
+   157
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   5389,
+   513,
+   467
+  ],
+  "footerBrand": [
+   32,
+   5470,
+   449,
+   134
+  ],
+  "footerLinks": [
+   32,
+   5668,
+   193,
+   108
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46
+  ],
+  "overflow": {
+   "W": 513,
+   "docW": 513,
+   "over": []
+  }
+ },
+ "G student 513@200": {
+  "header": [
+   0,
+   0,
+   513,
+   157
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   5702,
+   513,
+   575
+  ],
+  "footerBrand": [
+   32,
+   5783,
+   449,
+   134
+  ],
+  "footerLinks": [
+   32,
+   5981,
+   193,
+   216
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46,
+   92
+  ],
+  "overflow": {
+   "W": 513,
+   "docW": 513,
+   "over": []
+  }
+ },
+ "G guest 512@200": {
+  "header": [
+   0,
+   0,
+   512,
+   109
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "none",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   5341,
+   512,
+   467
+  ],
+  "footerBrand": [
+   32,
+   5422,
+   448,
+   134
+  ],
+  "footerLinks": [
+   32,
+   5620,
+   192,
+   108
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46
+  ],
+  "overflow": {
+   "W": 512,
+   "docW": 512,
+   "over": []
+  }
+ },
+ "G student 512@200": {
+  "header": [
+   0,
+   0,
+   512,
+   109
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "none",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   5654,
+   512,
+   575
+  ],
+  "footerBrand": [
+   32,
+   5735,
+   448,
+   134
+  ],
+  "footerLinks": [
+   32,
+   5933,
+   192,
+   216
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46,
+   92
+  ],
+  "overflow": {
+   "W": 512,
+   "docW": 512,
+   "over": []
+  }
+ },
+ "G guest 390": {
+  "header": [
+   0,
+   0,
+   390,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   2153,
+   390,
+   255
+  ],
+  "footerBrand": [
+   16,
+   2194,
+   358,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2293,
+   358,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 390,
+   "docW": 390,
+   "over": []
+  }
+ },
+ "G student 390": {
+  "header": [
+   0,
+   0,
+   390,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   2310,
+   390,
+   307
+  ],
+  "footerBrand": [
+   16,
+   2351,
+   358,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2450,
+   358,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 390,
+   "docW": 390,
+   "over": []
+  }
+ },
+ "G guest 390@200": {
+  "header": [
+   0,
+   0,
+   390,
+   109
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "none",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   6602,
+   390,
+   579
+  ],
+  "footerBrand": [
+   32,
+   6683,
+   326,
+   246
+  ],
+  "footerLinks": [
+   32,
+   6993,
+   326,
+   108
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46
+  ],
+  "overflow": {
+   "W": 390,
+   "docW": 413,
+   "over": [
+    "li@413",
+    "li@413",
+    "li@413"
+   ]
+  }
+ },
+ "G student 390@200": {
+  "header": [
+   0,
+   0,
+   390,
+   109
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "none",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   6918,
+   390,
+   641
+  ],
+  "footerBrand": [
+   32,
+   6999,
+   326,
+   246
+  ],
+  "footerLinks": [
+   32,
+   7309,
+   326,
+   170
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46,
+   46
+  ],
+  "overflow": {
+   "W": 390,
+   "docW": 413,
+   "over": [
+    "li@413",
+    "li@413",
+    "li@413"
+   ]
+  }
+ },
+ "G guest 385": {
+  "header": [
+   0,
+   0,
+   385,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   2153,
+   385,
+   255
+  ],
+  "footerBrand": [
+   16,
+   2194,
+   353,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2293,
+   353,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 385,
+   "docW": 385,
+   "over": []
+  }
+ },
+ "G student 385": {
+  "header": [
+   0,
+   0,
+   385,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   2310,
+   385,
+   307
+  ],
+  "footerBrand": [
+   16,
+   2351,
+   353,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2450,
+   353,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 385,
+   "docW": 385,
+   "over": []
+  }
+ },
+ "G guest 384": {
+  "header": [
+   0,
+   0,
+   384,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   2153,
+   384,
+   255
+  ],
+  "footerBrand": [
+   16,
+   2194,
+   352,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2293,
+   352,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 384,
+   "docW": 384,
+   "over": []
+  }
+ },
+ "G student 384": {
+  "header": [
+   0,
+   0,
+   384,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   2310,
+   384,
+   307
+  ],
+  "footerBrand": [
+   16,
+   2351,
+   352,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2450,
+   352,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 384,
+   "docW": 384,
+   "over": []
+  }
+ },
+ "G guest 320": {
+  "header": [
+   0,
+   0,
+   320,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   2329,
+   320,
+   255
+  ],
+  "footerBrand": [
+   16,
+   2370,
+   288,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2469,
+   288,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 320,
+   "docW": 320,
+   "over": []
+  }
+ },
+ "G student 320": {
+  "header": [
+   0,
+   0,
+   320,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   2486,
+   320,
+   307
+  ],
+  "footerBrand": [
+   16,
+   2527,
+   288,
+   67
+  ],
+  "footerLinks": [
+   16,
+   2626,
+   288,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 320,
+   "docW": 320,
+   "over": []
+  }
+ },
+ "G guest 320@200": {
+  "header": [
+   0,
+   0,
+   320,
+   157
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "none",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   7690,
+   320,
+   625
+  ],
+  "footerBrand": [
+   32,
+   7771,
+   256,
+   292
+  ],
+  "footerLinks": [
+   32,
+   8128,
+   256,
+   108
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46
+  ],
+  "overflow": {
+   "W": 320,
+   "docW": 413,
+   "over": [
+    "li@413",
+    "h3@372",
+    "ol@372",
+    "li@372",
+    "a.ui-link.course-preview-link@372",
+    "span@346",
+    "li@372",
+    "li@372",
+    "li@413",
+    "h3@372",
+    "ol@372",
+    "li@372"
+   ]
+  }
+ },
+ "G student 320@200": {
+  "header": [
+   0,
+   0,
+   320,
+   157
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "none",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   8248,
+   320,
+   688
+  ],
+  "footerBrand": [
+   32,
+   8329,
+   256,
+   292
+  ],
+  "footerLinks": [
+   32,
+   8686,
+   256,
+   170
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46,
+   46
+  ],
+  "overflow": {
+   "W": 320,
+   "docW": 413,
+   "over": [
+    "li@413",
+    "h3@372",
+    "ol@372",
+    "li@372",
+    "a.ui-link.course-preview-link@372",
+    "span@346",
+    "li@372",
+    "li@372",
+    "li@413",
+    "h3@372",
+    "ol@372",
+    "li@372"
+   ]
+  }
+ },
+ "G guest 767": {
+  "header": [
+   0,
+   0,
+   767,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "flex",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   1872,
+   767,
+   281
+  ],
+  "footerBrand": [
+   24,
+   1919,
+   384,
+   67
+  ],
+  "footerLinks": [
+   24,
+   2032,
+   336,
+   75
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44
+  ],
+  "overflow": {
+   "W": 767,
+   "docW": 767,
+   "over": []
+  }
+ },
+ "G student 767": {
+  "header": [
+   0,
+   0,
+   767,
+   65
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "18px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 5.6px 16px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "16px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   2029,
+   767,
+   333
+  ],
+  "footerBrand": [
+   24,
+   2076,
+   384,
+   67
+  ],
+  "footerLinks": [
+   24,
+   2189,
+   336,
+   127
+  ],
+  "footerType": {
+   "fontSize": "14.4px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "24px"
+  },
+  "footerLinkH": [
+   44,
+   44
+  ],
+  "overflow": {
+   "W": 767,
+   "docW": 767,
+   "over": []
+  }
+ },
+ "G guest 768@200": {
+  "header": [
+   0,
+   0,
+   768,
+   109
+  ],
+  "wide": "none",
+  "loginBeside": "none",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   }
+  ],
+  "footer": [
+   0,
+   4314,
+   768,
+   467
+  ],
+  "footerBrand": [
+   48,
+   4395,
+   672,
+   134
+  ],
+  "footerLinks": [
+   48,
+   4594,
+   304,
+   108
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46
+  ],
+  "overflow": {
+   "W": 768,
+   "docW": 768,
+   "over": []
+  }
+ },
+ "G student 768@200": {
+  "header": [
+   0,
+   0,
+   768,
+   109
+  ],
+  "wide": "none",
+  "loginBeside": "absent",
+  "wordmarkText": "block",
+  "wordmark": {
+   "fontSize": "36px",
+   "fontWeight": "750"
+  },
+  "mark": {
+   "backgroundImage": "none",
+   "backgroundColor": "rgb(93, 77, 244)",
+   "boxShadow": "color(srgb 0.364706 0.301961 0.956863 / 0.18) 0px 11.2px 32px 0px",
+   "color": "rgb(255, 255, 255)"
+  },
+  "nav": [
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(17, 24, 39)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgb(246, 247, 249)"
+   },
+   {
+    "fontSize": "32px",
+    "fontWeight": "600",
+    "borderBottomColor": "rgb(94, 100, 110)",
+    "borderBottomWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   }
+  ],
+  "footer": [
+   0,
+   4627,
+   768,
+   529
+  ],
+  "footerBrand": [
+   48,
+   4708,
+   672,
+   134
+  ],
+  "footerLinks": [
+   48,
+   4907,
+   304,
+   170
+  ],
+  "footerType": {
+   "fontSize": "28.8px",
+   "backgroundColor": "rgb(246, 247, 249)"
+  },
+  "footerWordmark": {
+   "fontSize": "48px"
+  },
+  "footerLinkH": [
+   46,
+   46
+  ],
+  "overflow": {
+   "W": 768,
+   "docW": 768,
+   "over": []
+  }
+ },
+ "O /courses 390@200": {
+  "W": 390,
+  "docW": 390,
+  "over": []
+ },
+ "O /courses 320@200": {
+  "W": 320,
+  "docW": 320,
+  "over": []
+ },
+ "O / 390@200": {
+  "W": 390,
+  "docW": 390,
+  "over": []
+ },
+ "O / 320@200": {
+  "W": 320,
+  "docW": 372,
+  "over": [
+   "span@372"
+  ]
+ },
+ "O /login 390@200": {
+  "W": 390,
+  "docW": 390,
+  "over": []
+ },
+ "O /login 320@200": {
+  "W": 320,
+  "docW": 320,
+  "over": []
+ },
+ "O /courses/go-backend-foundations 390@200": {
+  "W": 390,
+  "docW": 390,
+  "over": []
+ },
+ "O /courses/go-backend-foundations 320@200": {
+  "W": 320,
+  "docW": 320,
+  "over": []
+ },
+ "N hover fc=none": [
+  {
+   "borderBottomColor": "rgb(17, 24, 39)",
+   "borderBottomWidth": "0px",
+   "textDecorationLine": "none",
+   "backgroundColor": "rgb(246, 247, 249)",
+   "outlineStyle": "none"
+  },
+  {
+   "borderBottomColor": "rgb(17, 24, 39)",
+   "borderBottomWidth": "0px",
+   "textDecorationLine": "none",
+   "backgroundColor": "rgb(246, 247, 249)",
+   "outlineStyle": "none"
+  }
+ ],
+ "N focus fc=none": [
+  {
+   "borderBottomColor": "rgb(17, 24, 39)",
+   "outlineStyle": "none",
+   "outlineWidth": "3px"
+  },
+  {
+   "borderBottomColor": "rgb(17, 24, 39)",
+   "outlineStyle": "solid",
+   "outlineWidth": "3px"
+  }
+ ],
+ "N hover fc=active": [
+  {
+   "borderBottomColor": "rgb(0, 0, 159)",
+   "borderBottomWidth": "0px",
+   "textDecorationLine": "none",
+   "backgroundColor": "rgb(255, 255, 255)",
+   "outlineStyle": "none"
+  },
+  {
+   "borderBottomColor": "rgb(0, 0, 159)",
+   "borderBottomWidth": "0px",
+   "textDecorationLine": "none",
+   "backgroundColor": "rgb(255, 255, 255)",
+   "outlineStyle": "none"
+  }
+ ],
+ "N focus fc=active": [
+  {
+   "borderBottomColor": "rgb(0, 0, 159)",
+   "outlineStyle": "none",
+   "outlineWidth": "3px"
+  },
+  {
+   "borderBottomColor": "rgb(0, 0, 159)",
+   "outlineStyle": "solid",
+   "outlineWidth": "3px"
+  }
+ ],
+ "D admin delete": {
+  "h1": {
+   "fontSize": "38.4px"
+  },
+  "dialogH2": {
+   "fontSize": "24px",
+   "color": "rgb(230, 232, 236)"
+  },
+  "dialogBtn": {
+   "borderRadius": "10px",
+   "backgroundColor": "color(srgb 0.898039 0.411765 0.372549 / 0.14)"
+  },
+  "bodySurface": "admin"
+ },
+ "D teach report": {
+  "h1": {
+   "fontSize": "38.4px"
+  },
+  "dialogH2": {
+   "fontSize": "24px",
+   "color": "rgb(230, 232, 236)"
+  },
+  "dialogBtn": {
+   "borderRadius": "10px",
+   "backgroundColor": "rgba(0, 0, 0, 0)"
+  }
+ },
+ "X signout light": {
+  "sentinel": 1,
+  "bodySurface": null,
+  "menuH2": {
+   "fontSize": "18px"
+  },
+  "menuBtn": {
+   "borderRadius": "6px",
+   "backgroundColor": "rgb(255, 255, 255)",
+   "color": "rgb(17, 24, 39)"
+  },
+  "inShellBtn": {
+   "borderRadius": "12px"
+  }
+ },
+ "X signout dark": {
+  "sentinel": 1,
+  "bodySurface": null,
+  "menuH2": {
+   "fontSize": "18px"
+  },
+  "menuBtn": {
+   "borderRadius": "6px",
+   "backgroundColor": "rgb(17, 28, 44)",
+   "color": "rgb(240, 244, 250)"
+  },
+  "inShellBtn": {
+   "borderRadius": "12px"
+  }
+ }
+}
