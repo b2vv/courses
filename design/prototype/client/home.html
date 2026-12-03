@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CourseForge — навчання через практику</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Головна</span>
+  <nav aria-label="Стани екрана"><a href="home.html" aria-current="page">Головна</a><a href="home--notice.html">Після реєстрації (?notice=verify-email)</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
+    <details class="header-menu">
+      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
+      <div class="header-menu-panel" role="group" aria-label="Меню">
+        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+        <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+      </div>
+    </details>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+<section class="home-hero" aria-labelledby="home-h">
+  <div class="home-copy">
+    <span class="chip chip-outline">Практичне навчання для розробників</span>
+    <h1 id="home-h">Навички, які працюють у <em>production</em></h1>
+    <p class="lede">Від першого рішення до надійної системи. Поглиблюйте знання архітектури, бекенду та інтерфейсів на практиці.</p>
+    <div class="actions"><a class="btn btn-primary" href="catalog.html">Переглянути курси</a><a class="btn btn-secondary" href="#values">Як влаштоване навчання</a></div>
+    <dl class="facts" aria-label="Формат навчання"><div><dt>Підхід</dt><dd>Навчання через практику</dd></div><div><dt>Темп</dt><dd>Самостійний</dd></div></dl>
+  </div>
+  <div class="home-art" aria-hidden="true">
+    <div class="card home-art-card"><span class="muted small">Урок 1.1</span><b>Горутини і планувальник Go</b><span class="progress"><span style="inline-size:38%"></span></span><span class="muted small">Демо-ілюстрація, не дані</span></div>
+  </div>
+</section>
+<section class="values" id="values" aria-labelledby="values-h">
+  <h2 id="values-h" class="sr-only">Що дає навчання</h2>
+  <ul class="values-grid">
+    <li><b>Практика</b><span class="muted">Рішення, які можна застосувати у роботі.</span></li>
+    <li><b>Транскрипти</b><span class="muted">Текст уроку з пошуком і часовими мітками.</span></li>
+    <li><b>Обговорення</b><span class="muted">Запитання й відповіді поруч із уроком.</span></li>
+  </ul>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a></nav>
+  </div>
+</footer>
+
+</body>
+</html>

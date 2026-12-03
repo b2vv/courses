@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Writes the static prototype pages (DP4).
+
+The committed .html files are the deliverable and open directly from disk; this script only keeps
+the shared shell, the state switcher and repeated components identical across ~100 pages.
+Run: python3 design/prototype/tools/build.py  (Python 3.9+, standard library only).
+Sources: tools/src/*.main.html (hand-written page bodies) and the page table below.
+Content and copy follow SCREENS.md; names, courses and numbers are demo data.
+"""
+from __future__ import annotations
+
+import html
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SRC = ROOT / 'tools' / 'src'
+PAGES: list[dict] = []  # every written page, for the map
+
+THEME_BTN = ("<button type=\"button\" onclick=\"var r=document.documentElement;"
+             "r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';\">Світла / темна</button>")
+ICON = {
+    'menu': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    'check': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    'x': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    'alert': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
+    'info': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>',
+    'search': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
+    'lock': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+    'mail': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg>',
+    'book': '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>',
+}
+
+
+def esc(s: str) -> str:
+    return html.escape(s, quote=True)
+
+
+def rel(frm: str, to: str) -> str:
+    """Relative link from page path `frm` (e.g. 'client/x.html') to `to` ('learn/y.html#a')."""
+    depth = frm.count('/')
+    return '../' * depth + to
+
+
+# ---------------------------------------------------------------- client shell
+USERS = {
+    'guest': None,
+    'student': ('Олена Ковальчук', 'ОК'),
+    'instructor': ('Віктор Коваленко', 'ВК'),
+    'admin': ('Ірина Адмін', 'ІА'),
+}
+
+
+def client_header(path: str, viewer: str, current: str) -> str:
+    L = lambda p: rel(path, p)
+    nav = [('client/catalog.html', 'Каталог', 'catalog')]
+    if viewer != 'guest':
+        nav.append(('learn/my-learning.html', 'Моє навчання', 'learn'))
+    nav_html = ''.join(
+        f'<a href="{L(h)}"{" aria-current=\"page\"" if key == current else ""}>{t}</a>' for h, t, key in nav)
+    lang = ('<fieldset class="lang-switch"><legend>Language / Мова</legend>'
+            '<button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>')
+    if viewer == 'guest':
+        ident = f'<a class="btn btn-primary" href="{L("client/login.html")}">Увійти</a>'
+        ident_menu = f'<a class="btn btn-primary btn-block" href="{L("client/login.html")}">Увійти</a>'
+        beside = f'<a class="btn btn-quiet compact-login" href="{L("client/login.html")}">Увійти</a>'
+    else:
+        name = USERS[viewer][0]
+        extra = ''
+        if viewer == 'admin':
+            extra = f'<a class="btn btn-quiet" href="{L("admin/courses.html")}">В адмінку</a>'
+        if viewer == 'instructor':
+            extra = f'<a class="btn btn-quiet" href="{L("teach/workspace.html")}">Кабінет викладача</a>'
+        ident = (f'<span class="identity-name">{name}</span>'
+                 f'<a class="btn btn-quiet" href="{L("client/account.html")}">Акаунт</a>{extra}'
+                 f'<a class="btn btn-quiet" href="{L("client/catalog.html")}">Вийти</a>')
+        ident_menu = (f'<span class="identity-name">{name}</span>'
+                      f'<a class="btn btn-secondary" href="{L("client/account.html")}">Акаунт</a>'
+                      + extra.replace('btn-quiet', 'btn-secondary') +
+                      f'<a class="btn btn-secondary" href="{L("client/catalog.html")}">Вийти</a>')
+        beside = ''
+    return f'''<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="{L('client/home.html')}" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація">{nav_html}</nav>
+    <div class="header-end header-wide">{ident}{lang}</div>
+    {beside}
+    <details class="header-menu">
+      <summary class="btn btn-secondary">{ICON['menu']}Меню</summary>
+      <div class="header-menu-panel" role="group" aria-label="Меню">
+        <nav aria-label="Основна навігація">{nav_html}</nav>
+        {ident_menu}
+        {lang}
+      </div>
+    </details>
+  </div>
+</header>'''
+
+
+def client_footer(path: str, viewer: str) -> str:
+    L = lambda p: rel(path, p)
+    learn = f'<a href="{L("learn/my-learning.html")}">Моє навчання</a>' if viewer != 'guest' else ''
+    return f'''<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="{L('client/home.html')}"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="{L('client/catalog.html')}">Каталог</a>{learn}</nav>
+  </div>
+</footer>'''
+
+
+def banner_unverified() -> str:
+    return f'''<div class="shell">
+  <aside class="banner" aria-label="Підтвердження пошти">
+    {ICON['mail']}
+    <p>Підтвердіть пошту, щоб отримати доступ до відтворення уроків.</p>
+    <span class="banner-actions"><button class="btn btn-secondary" type="button">Надіслати лист знову</button><button class="btn btn-quiet" type="button">Закрити</button></span>
+  </aside>
+</div>'''
+
+
+def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_file: str) -> str:
+    links = ''.join(
+        f'<a href="{pathlib.PurePosixPath(f).name}"{" aria-current=\"page\"" if f == current_file else ""}>{esc(lbl)}</a>'
+        for f, lbl in states)
+    nav = f'<nav aria-label="Стани екрана">{links}</nav>' if len(states) > 1 else ''
+    return f'''<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="{rel(path, 'index.html')}">← Карта екранів</a>
+  <span class="proto-screen">{esc(screen)}</span>
+  {nav}
+  {THEME_BTN}
+</div>'''
+
+
+def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[str, str]],
+          surface: str = 'client', viewer: str = 'guest', current: str = '', banner: bool = False,
+          after_main: str = '', area: str = 'client', group: str = '') -> None:
+    css = rel(path, 'styles/prototype.css')
+    if surface == 'client':
+        chrome_top = client_header(path, viewer, current) + (banner_unverified() if banner else '')
+        main = f'<main id="main" class="site-main shell page-container" tabindex="-1">\n{body}\n</main>'
+        chrome_bottom = client_footer(path, viewer)
+        html_attr = ''
+        body_cls = ''
+    else:
+        chrome_top, main, chrome_bottom = admin_shell(path, viewer, current, body)
+        html_attr = ' data-theme="dark" data-surface="admin"'
+        body_cls = ' class="admin-body"'
+    page = f'''<!doctype html>
+<html lang="uk"{html_attr}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}</title>
+<link rel="stylesheet" href="{css}">
+</head>
+<body{body_cls}>
+{proto_bar(path, screen, states, path)}
+<a class="skip-link" href="#main">До основного вмісту</a>
+{chrome_top}
+{main}
+{chrome_bottom}
+{after_main}
+</body>
+</html>
+'''
+    out = ROOT / path
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page)
+    PAGES.append({'path': path, 'screen': screen, 'state': dict(states).get(path, ''), 'area': area, 'group': group or screen})
+
+
+def screen(base: str, screen_name: str, variants: list, title: str = '', **kw) -> None:
+    """variants: (suffix or '', state label, body[, overrides]). Writes base.html and base--suffix.html."""
+    files = [(f'{base}.html' if not v[0] else f'{base}--{v[0]}.html', v[1]) for v in variants]
+    for v, (f, _) in zip(variants, files):
+        extra = v[3] if len(v) > 3 else {}
+        t = extra.pop('title', None) or f'{title or screen_name} — CourseForge'
+        write(f, t, v[2], screen=screen_name, states=files, **{**kw, **extra})
+
+
+# ---------------------------------------------------------------- components
+def status_page(path, h1, hint, actions, label='', alert=False):
+    role = ' role="alert"' if alert else ''
+    lab = f'<p class="status-label">{label}</p>' if label else ''
+    return f'''<section class="status-page"{role}>
+  {lab}<h1>{h1}</h1>
+  <p class="lede">{hint}</p>
+  <div class="actions">{actions}</div>
+</section>'''
+
+
+def a_btn(path, href, text, kind='primary'):
+    return f'<a class="btn btn-{kind}" href="{rel(path, href) if not href.startswith("#") else href}">{text}</a>'
+
+
+def empty_state(title, text, action='', icon='book', h='h2'):
+    return f'''<div class="state" role="status">
+  <span class="state-icon">{ICON[icon]}</span>
+  <{h}>{title}</{h}>
+  <p class="muted">{text}</p>
+  {action}
+</div>'''
+
+
+def error_state(title, text, action='', h='h2'):
+    return f'''<div class="state state-error" role="alert">
+  <span class="state-icon">{ICON['alert']}</span>
+  <{h}>{title}</{h}>
+  <p class="muted">{text}</p>
+  {action}
+</div>'''
+
+
+def skeleton(label, lines=3):
+    bars = ''.join(f'<span class="skeleton" style="inline-size:{w}%"></span>' for w in (90, 70, 80, 60, 75)[:lines])
+    return f'<div class="skeleton-block" role="status" aria-busy="true"><span class="sr-only">{label}</span>{bars}<p class="muted small" aria-hidden="true">{label}</p></div>'
+
+
+def field(label, fid, typ='text', *, placeholder='', hint='', error='', value='', required=True,
+          readonly=False, textarea=False, autocomplete='', inputmode='', maxlength=''):
+    desc = []
+    hint_html = ''
+    if hint:
+        hint_html = f'<p class="field-hint" id="{fid}-hint">{hint}</p>'
+        desc.append(f'{fid}-hint')
+    err_html = ''
+    if error:
+        err_html = f'<p class="field-error" id="{fid}-err">{ICON["alert"]}{error}</p>'
+        desc.append(f'{fid}-err')
+    attrs = f' id="{fid}" name="{fid}"'
+    if placeholder:
+        attrs += f' placeholder="{placeholder}"'
+    if required:
+        attrs += ' required'
+    if readonly:
+        attrs += ' readonly'
+    if autocomplete:
+        attrs += f' autocomplete="{autocomplete}"'
+    if inputmode:
+        attrs += f' inputmode="{inputmode}"'
+    if maxlength:
+        attrs += f' maxlength="{maxlength}"'
+    if desc:
+        attrs += f' aria-describedby="{" ".join(desc)}"'
+    if error:
+        attrs += ' aria-invalid="true"'
+    if textarea:
+        ctl = f'<textarea class="textarea"{attrs}>{value}</textarea>'
+    else:
+        v = f' value="{esc(value)}"' if value else ''
+        ctl = f'<input class="input" type="{typ}"{attrs}{v}>'
+    return f'<div class="field"><label for="{fid}">{label}</label>{ctl}{hint_html}{err_html}</div>'
+
+
+def checkbox(label, fid, checked=False):
+    c = ' checked' if checked else ''
+    return f'<label class="checkbox" for="{fid}"><input type="checkbox" id="{fid}" name="{fid}"{c}><span>{label}</span></label>'
+
+
+def alert(text, kind='error'):
+    role = 'alert' if kind == 'error' else 'status'
+    icon = ICON['alert'] if kind == 'error' else (ICON['check'] if kind == 'success' else ICON['info'])
+    return f'<div class="callout callout-{kind}" role="{role}">{icon}<p>{text}</p></div>'
+
+
+def auth_card(eyebrow, h1, lede, inner):
+    lede_html = f'<p class="muted">{lede}</p>' if lede else ''
+    return f'''<div class="auth-wrap">
+  <section class="card auth-card">
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{h1}</h1>
+    {lede_html}
+    {inner}
+  </section>
+</div>'''
+
+
+def dialog(title, inner, labelled='dlg-title'):
+    return f'''<div class="overlay" aria-hidden="false"></div>
+<div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="{labelled}">
+  <h2 id="{labelled}">{title}</h2>
+  {inner}
+</div>'''
+
+
+def load_src(name: str) -> str:
+    return (SRC / f'{name}.main.html').read_text()
+
+
+# ---------------------------------------------------------------- map
+def build_index() -> None:
+    groups: dict[str, dict[str, list[dict]]] = {}
+    for p in PAGES:
+        groups.setdefault(p['area'], {}).setdefault(p['group'], []).append(p)
+    names = {'client': 'Гість і студент', 'learn': 'Навчання', 'teach': 'Викладач (/teach) — темна поверхня',
+             'admin': 'Адміністратор (/admin) — темна поверхня'}
+    sections = []
+    for area in ('client', 'learn', 'teach', 'admin'):
+        if area not in groups:
+            continue
+        rows = []
+        for g, pages in groups[area].items():
+            first = pages[0]
+            states = ' · '.join(f'<a href="{p["path"]}">{esc(p["state"])}</a>' for p in pages[1:])
+            rows.append(f'<li class="map-row"><a class="map-main" href="{first["path"]}">{esc(g)}</a>'
+                        f'<span class="muted small">{esc(first["state"])}{" · " + states if states else ""}</span></li>')
+        sections.append(f'<section class="section" aria-labelledby="g-{area}"><h2 id="g-{area}">{names[area]}</h2>'
+                        f'<ul class="rule-list map-list">{"".join(rows)}</ul></section>')
+    total = len(PAGES)
+    (ROOT / 'index.html').write_text(f'''<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта екранів — прототип CourseForge</title>
+<link rel="stylesheet" href="styles/prototype.css">
+</head>
+<body>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <span>Статичний HTML + CSS, відкривається як файли. Дані вигадані.</span>
+  {THEME_BTN}
+</div>
+<main id="main" class="site-main shell" tabindex="-1">
+  <div class="flow">
+    <div class="page-head measure">
+      <h1>Карта екранів</h1>
+      <p class="lede">Прототип CourseForge за функціональним переліком екранів (<code>SCREENS.md</code>): {total} сторінок станів. Перше посилання в рядку — основний стан екрана, далі — інші стани.</p>
+    </div>
+    {''.join(sections)}
+  </div>
+</main>
+</body>
+</html>
+''')
+
+
+# ---------------------------------------------------------------- areas
+import importlib.util  # noqa: E402
+
+for mod in ('client', 'learn', 'teach', 'admin'):
+    f = ROOT / 'tools' / f'area_{mod}.py'
+    if f.exists():
+        spec = importlib.util.spec_from_file_location(f'area_{mod}', f)
+        m = importlib.util.module_from_spec(spec)
+        m.__dict__.update({k: v for k, v in globals().items() if not k.startswith('__')})
+        spec.loader.exec_module(m)
+        m.build()
+
+
+
+
+
+build_index()
+print(f'wrote {len(PAGES)} pages + index.html')
