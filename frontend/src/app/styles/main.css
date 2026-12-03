@@ -488,6 +488,9 @@ nav a {
 }
 .footer-links a {
   inline-size: fit-content;
+  /* Tab reveals the link box only; the 3 px ring at a 4 px offset needs room too, or its lower
+     edge sits under the viewport when the footer ends the page (DP4 R0 review DP4-R0-10). */
+  scroll-margin-block: var(--space-3);
   color: var(--color-muted);
   font-weight: var(--weight-medium);
 }
@@ -2847,6 +2850,8 @@ a.ui-button {
 .discussion-actions,
 .discussion-compose-actions,
 .discussion-moment {
+  /* Panels, not controls: they keep the panel radius when the client control radius is 8 px
+     (DP4 R0 review DP4-R0-11; also .lesson-player-upnext, -scrubtip, .transcript-stale). */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2907,7 +2912,7 @@ a.ui-button {
 }
 .discussion-moment {
   padding-inline: var(--space-2);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-panel);
   background: var(--color-background);
   overflow-wrap: anywhere;
 }
@@ -3239,7 +3244,7 @@ a.ui-button {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-panel);
   background: color-mix(in srgb, #05070a 78%, transparent);
   color: #f2f3f8;
 }
@@ -3357,7 +3362,7 @@ a.ui-button {
   transform: translateX(-50%);
   padding-block: 0.15rem;
   padding-inline: 0.4rem;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-panel);
   background: color-mix(in srgb, #05070a 85%, transparent);
   color: #f2f3f8;
   font: 0.75rem var(--font-utility);
@@ -3536,7 +3541,7 @@ a.ui-button {
   display: block;
   padding: var(--space-2) var(--space-3);
   border: 1px solid oklch(75% 0.12 65);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-panel);
   background: oklch(97% 0.04 65);
   color: oklch(35% 0.12 65);
   font-size: 0.8rem;
