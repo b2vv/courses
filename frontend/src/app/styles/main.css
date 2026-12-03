@@ -171,7 +171,9 @@ nav a {
 }
 .client-primary-nav {
   margin-inline-start: clamp(var(--space-2), 2vw, var(--space-6));
-  gap: var(--space-1);
+  /* 8 px, so a focused link's ring (4 px offset + 3 px) stays clear of the neighbour's current-page
+     border (DP4 R0 review R0-05). */
+  gap: var(--space-2);
 }
 .client-primary-nav a {
   padding-inline: var(--space-3);

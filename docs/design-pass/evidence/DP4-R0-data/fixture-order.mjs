@@ -1,0 +1,22 @@
+// Second paid audit course (not granted) + one pending order for the student via the course UI.
+import { createRequire } from 'node:module'; import { randomUUID } from 'node:crypto'; import { writeFileSync } from 'node:fs';
+const require = createRequire('/Users/strelia/projects/courses/frontend/package.json'); const { request, chromium } = require('@playwright/test');
+const S = process.argv[2]; const B = 'http://localhost:8080'; const H = { Origin: B };
+const admin = await request.newContext({ baseURL: B, storageState: `${S}/auth/admin.json`, extraHTTPHeaders: H });
+const ok = async (r, w) => { const t = await r.text(); if (!r.ok()) throw new Error(`${w} ${r.status()} ${t}`); return t ? JSON.parse(t) : {}; };
+const slug = 'dp4-audit-order-' + Date.now().toString(36);
+const draft = { slug, title: 'Postgres: індекси й плани запитів', summary: 'Як читати EXPLAIN і будувати індекси, що справді працюють.', description: 'Аудит-фікстура DP4 для стану замовлення.', instructorId: '40000000-0000-4000-8000-000000000002' };
+let c = await ok(await admin.post('/api/v1/admin/courses', { data: draft }), 'create');
+const lessons = [{ id: randomUUID(), title: 'Що таке план запиту', isPreview: true }, { id: randomUUID(), title: 'B-tree і покривні індекси' }];
+const modules = [{ id: randomUUID(), title: 'Основи', lessons }];
+c = await ok(await admin.put(`/api/v1/admin/courses/${c.id}`, { data: { expectedUpdatedAt: c.updatedAt, course: draft, modules } }), 'save');
+c = await ok(await admin.put(`/api/v1/admin/courses/${c.id}`, { data: { expectedUpdatedAt: c.updatedAt, course: { ...draft, price: { minor: 99000, currency: 'UAH' } }, modules } }), 'price');
+c = await ok(await admin.post(`/api/v1/admin/courses/${c.id}/status`, { data: { expectedUpdatedAt: c.updatedAt, status: 'published' } }), 'publish');
+await admin.dispose();
+const b = await chromium.launch(); const ctx = await b.newContext({ baseURL: B, storageState: `${S}/auth/student.json` }); const p = await ctx.newPage();
+await p.goto(`/learn/${slug}/${lessons[1].id}`, { waitUntil: 'networkidle' });
+await p.getByRole('button', { name: 'Купити курс' }).click();
+await p.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 30000 }).catch(() => {});
+const url = p.url(); console.log('after buy', url.replace(B, ''));
+writeFileSync(`${S}/fixture-order.json`, JSON.stringify({ id: c.id, slug, orderUrl: url.replace(B, '').replace(/^.*?(\/orders\/[^?#]*.*)$/, '$1') }));
+await b.close();

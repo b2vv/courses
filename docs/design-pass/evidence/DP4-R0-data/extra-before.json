@@ -1,0 +1,850 @@
+{
+ "A tab catalog": [
+  "a«До основного вмісту» solid 3px rgb(93, 77, 244) +4px",
+  "a«CourseForge — головна» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "a«Увійти» solid 3px rgb(93, 77, 244) +3px",
+  "button«UA» solid 3px rgb(93, 77, 244) +4px",
+  "button«EN» solid 3px rgb(93, 77, 244) +4px",
+  "input«» solid 3px rgb(93, 77, 244) +3px",
+  "select«Спочатку новіЗа назвою» solid 3px rgb(93, 77, 244) +4px",
+  "button«Знайти» solid 3px rgb(93, 77, 244) +3px",
+  "a«Postgres: індекси й пл» solid 3px rgb(93, 77, 244) +3px",
+  "a«Детальніше: Postgres: » solid 3px rgb(93, 77, 244) +3px",
+  "a«Go: конкурентність без» solid 3px rgb(93, 77, 244) +3px"
+ ],
+ "A tab course": [
+  "a«До основного вмісту» solid 3px rgb(93, 77, 244) +4px",
+  "a«CourseForge — головна» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "a«Увійти» solid 3px rgb(93, 77, 244) +3px",
+  "button«UA» solid 3px rgb(93, 77, 244) +4px",
+  "button«EN» solid 3px rgb(93, 77, 244) +4px",
+  "a«← Усі курси» solid 3px rgb(93, 77, 244) +3px",
+  "a«Увійти, щоб купити» solid 3px rgb(93, 77, 244) +3px",
+  "a«Горутини і планувальни» solid 3px rgb(93, 77, 244) +3px",
+  "a«</>CourseForge» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "BODY"
+ ],
+ "A tab learn": [
+  "a«До основного вмісту» solid 3px rgb(93, 77, 244) +4px",
+  "a«CourseForge — головна» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "a«Моє навчання» solid 3px rgb(93, 77, 244) +4px",
+  "a«Акаунт» solid 3px rgb(93, 77, 244) +3px",
+  "button«Вийти» solid 3px rgb(93, 77, 244) +3px",
+  "button«UA» solid 3px rgb(93, 77, 244) +4px",
+  "button«EN» solid 3px rgb(93, 77, 244) +4px",
+  "a«Go: конкурентність без» solid 3px rgb(93, 77, 244) +3px",
+  "a«Почати» solid 3px rgb(93, 77, 244) +3px",
+  "a«Go: фундамент надійног» solid 3px rgb(93, 77, 244) +3px",
+  "a«React: доступні інтерф» solid 3px rgb(93, 77, 244) +3px"
+ ],
+ "A tab account": [
+  "a«До основного вмісту» solid 3px rgb(93, 77, 244) +4px",
+  "a«CourseForge — головна» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "a«Моє навчання» solid 3px rgb(93, 77, 244) +4px",
+  "a«Акаунт» solid 3px rgb(93, 77, 244) +3px",
+  "button«Вийти» solid 3px rgb(93, 77, 244) +3px",
+  "button«UA» solid 3px rgb(93, 77, 244) +4px",
+  "button«EN» solid 3px rgb(93, 77, 244) +4px",
+  "input«» solid 3px rgb(93, 77, 244) +3px",
+  "input«» solid 3px rgb(93, 77, 244) +3px",
+  "button«Змінити пароль» solid 3px rgb(93, 77, 244) +3px",
+  "input«» solid 3px rgb(93, 77, 244) +3px"
+ ],
+ "A tab lesson": [
+  "a«До основного вмісту» solid 3px rgb(93, 77, 244) +4px",
+  "a«CourseForge — головна» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "a«Моє навчання» solid 3px rgb(93, 77, 244) +4px",
+  "a«Акаунт» solid 3px rgb(93, 77, 244) +3px",
+  "button«Вийти» solid 3px rgb(93, 77, 244) +3px",
+  "button«UA» solid 3px rgb(93, 77, 244) +4px",
+  "button«EN» solid 3px rgb(93, 77, 244) +4px",
+  "input«Позиція відтворення» solid 3px rgb(255, 255, 255) +3px",
+  "button«Відтворити» solid 3px rgb(255, 255, 255) +2px",
+  "button«Вимкнути звук» solid 3px rgb(255, 255, 255) +2px",
+  "input«Гучність» solid 3px rgb(255, 255, 255) +3px"
+ ],
+ "A tab order": [
+  "a«До основного вмісту» solid 3px rgb(93, 77, 244) +4px",
+  "a«CourseForge — головна» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px",
+  "a«Моє навчання» solid 3px rgb(93, 77, 244) +4px",
+  "a«Акаунт» solid 3px rgb(93, 77, 244) +3px",
+  "button«Вийти» solid 3px rgb(93, 77, 244) +3px",
+  "button«UA» solid 3px rgb(93, 77, 244) +4px",
+  "button«EN» solid 3px rgb(93, 77, 244) +4px",
+  "button«Перейти до оплати» solid 3px rgb(93, 77, 244) +3px",
+  "a«Повернутися до курсу» solid 3px rgb(93, 77, 244) +3px",
+  "a«</>CourseForge» solid 3px rgb(93, 77, 244) +4px",
+  "a«Каталог» solid 3px rgb(93, 77, 244) +4px"
+ ],
+ "B footer guest UA 1440": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     720,
+     792,
+     57,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": true
+   }
+  ],
+  "oneBand": true,
+  "docW": 1440
+ },
+ "B footer computed": {
+  "size": "14.4px",
+  "borderTop": "rgb(125, 130, 140)",
+  "bg": "rgb(246, 247, 249)",
+  "linkWeight": "600",
+  "headingWeight": "700",
+  "wordmark": "24px/750",
+  "tile": "rgb(93, 77, 244)"
+ },
+ "B footer guest UA 768": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     24,
+     980,
+     57,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer guest UA 390": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     16,
+     760,
+     57,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 390
+ },
+ "B footer guest UA 320@200": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     32,
+     594,
+     115,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 320
+ },
+ "B footer guest UA 768@200": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     48,
+     978,
+     115,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer guest EN 1440": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     720,
+     792,
+     58,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": true
+   }
+  ],
+  "oneBand": true,
+  "docW": 1440
+ },
+ "B footer guest EN 768": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     24,
+     959,
+     58,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer guest EN 390": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     16,
+     760,
+     58,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 390
+ },
+ "B footer guest EN 320@200": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     32,
+     594,
+     117,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 320
+ },
+ "B footer guest EN 768@200": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     48,
+     978,
+     117,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer student UA 1440": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     720,
+     740,
+     57,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": true
+   },
+   {
+    "el": "a«Моє навчання»",
+    "rect": [
+     720,
+     792,
+     102,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": true
+   }
+  ],
+  "oneBand": true,
+  "docW": 1440
+ },
+ "B footer student UA 768": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     24,
+     980,
+     57,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«Моє навчання»",
+    "rect": [
+     24,
+     934,
+     102,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer student UA 390": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     16,
+     708,
+     57,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«Моє навчання»",
+    "rect": [
+     16,
+     760,
+     102,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 390
+ },
+ "B footer student UA 320@200": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     32,
+     532,
+     115,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«Моє навчання»",
+    "rect": [
+     32,
+     594,
+     204,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 320
+ },
+ "B footer student UA 768@200": {
+  "links": [
+   {
+    "el": "a«Каталог»",
+    "rect": [
+     48,
+     978,
+     115,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«Моє навчання»",
+    "rect": [
+     48,
+     898,
+     204,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer student EN 1440": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     720,
+     740,
+     58,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": true
+   },
+   {
+    "el": "a«My learning»",
+    "rect": [
+     720,
+     792,
+     82,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": true
+   }
+  ],
+  "oneBand": true,
+  "docW": 1440
+ },
+ "B footer student EN 768": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     24,
+     959,
+     58,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«My learning»",
+    "rect": [
+     24,
+     980,
+     82,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "B footer student EN 390": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     16,
+     708,
+     58,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«My learning»",
+    "rect": [
+     16,
+     760,
+     82,
+     44
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 390
+ },
+ "B footer student EN 320@200": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     32,
+     532,
+     117,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«My learning»",
+    "rect": [
+     32,
+     594,
+     165,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 320
+ },
+ "B footer student EN 768@200": {
+  "links": [
+   {
+    "el": "a«Courses»",
+    "rect": [
+     48,
+     978,
+     117,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   },
+   {
+    "el": "a«My learning»",
+    "rect": [
+     48,
+     898,
+     165,
+     46
+    ],
+    "ring": "solid 3px rgb(93, 77, 244) +4px",
+    "ringInViewport": true,
+    "ringInShell": false
+   }
+  ],
+  "oneBand": false,
+  "docW": 768
+ },
+ "C nav light hover=Каталог": [
+  "Каталог[current]: border 0px rgb(17, 24, 39), deco none, color rgb(17, 24, 39)",
+  "Моє навчання: border 0px rgb(94, 100, 110), deco none, color rgb(94, 100, 110)"
+ ],
+ "C nav light hover=Моє навчання": [
+  "Каталог[current]: border 0px rgb(17, 24, 39), deco none, color rgb(17, 24, 39)",
+  "Моє навчання: border 0px rgb(17, 24, 39), deco none, color rgb(17, 24, 39)"
+ ],
+ "C nav dark hover=Каталог": [
+  "Каталог[current]: border 0px rgb(240, 244, 250), deco none, color rgb(240, 244, 250)",
+  "Моє навчання: border 0px rgb(177, 191, 209), deco none, color rgb(177, 191, 209)"
+ ],
+ "C nav dark hover=Моє навчання": [
+  "Каталог[current]: border 0px rgb(240, 244, 250), deco none, color rgb(240, 244, 250)",
+  "Моє навчання: border 0px rgb(240, 244, 250), deco none, color rgb(240, 244, 250)"
+ ],
+ "D compact guest light fc=none": {
+  "ctrls": [
+   "CourseForge — головн 152x44",
+   "Увійти 78x44",
+   "Меню 102x44"
+  ],
+  "card": {
+   "top": 32,
+   "rightInset": 32
+  },
+  "closed": true,
+  "focusBack": "Меню",
+  "mark": "rgb(93, 77, 244) / rgb(255, 255, 255) / color(srgb 1 1 1 / 0.22)"
+ },
+ "D compact student dark fc=none": {
+  "ctrls": [
+   "CourseForge — головн 152x44",
+   "Меню 102x44"
+  ],
+  "card": {
+   "top": 32,
+   "rightInset": 32
+  },
+  "closed": true,
+  "focusBack": "Меню",
+  "mark": "rgb(194, 179, 255) / rgb(16, 38, 72) / color(srgb 1 1 1 / 0.22)"
+ },
+ "D compact guest light fc=active @200": {
+  "ctrls": [
+   "CourseForge — головн 72x88",
+   "Меню 202x88"
+  ],
+  "card": {
+   "top": 32,
+   "rightInset": 32
+  },
+  "closed": true,
+  "focusBack": "Меню",
+  "mark": "rgb(255, 255, 255) / rgb(0, 0, 159) / rgb(0, 0, 159)"
+ },
+ "E exit link": {
+  "url": "/",
+  "sentinel": null,
+  "bodySurface": null,
+  "menuH2": "18px",
+  "menuBtnRadius": "6px",
+  "inShellBtnRadius": "12px"
+ },
+ "F course states light 1440": {
+  "pending": null,
+  "failure": "H1 71.2px «Не вдалося завантажити курс»",
+  "retryFocus": {
+   "el": "a«Спробувати ще раз»",
+   "rect": [
+    144,
+    439,
+    182,
+    44
+   ],
+   "ring": "solid 3px rgb(93, 77, 244) +3px",
+   "ringInViewport": true,
+   "ringInShell": false
+  },
+  "docW": 1440
+ },
+ "F course states light 320@200": {
+  "pending": null,
+  "failure": "H1 60px «Не вдалося завантажити курс»",
+  "retryFocus": {
+   "el": "a«Спробувати ще раз»",
+   "rect": [
+    32,
+    292,
+    256,
+    136
+   ],
+   "ring": "solid 3px rgb(93, 77, 244) +3px",
+   "ringInViewport": true,
+   "ringInShell": false
+  },
+  "docW": 320
+ },
+ "F course states dark 1440": {
+  "pending": null,
+  "failure": "H1 71.2px «Не вдалося завантажити курс»",
+  "retryFocus": {
+   "el": "a«Спробувати ще раз»",
+   "rect": [
+    144,
+    439,
+    182,
+    44
+   ],
+   "ring": "solid 3px rgb(194, 179, 255) +3px",
+   "ringInViewport": true,
+   "ringInShell": false
+  },
+  "docW": 1440
+ },
+ "F course states dark 320@200": {
+  "pending": null,
+  "failure": "H1 60px «Не вдалося завантажити курс»",
+  "retryFocus": {
+   "el": "a«Спробувати ще раз»",
+   "rect": [
+    32,
+    292,
+    256,
+    136
+   ],
+   "ring": "solid 3px rgb(194, 179, 255) +3px",
+   "ringInViewport": true,
+   "ringInShell": false
+  },
+  "docW": 320
+ },
+ "G programme 320@200": {
+  "W": 320,
+  "docW": 413,
+  "over": [
+   {
+    "path": "li < ol.course-program < section.program < div.detail-main < div.detail-body < article.course-detail",
+    "left": 32,
+    "right": 413
+   },
+   {
+    "path": "h3 < li < ol.course-program < section.program < div.detail-main < div.detail-body",
+    "left": 73,
+    "right": 372
+   },
+   {
+    "path": "ol < li < ol.course-program < section.program < div.detail-main < div.detail-body",
+    "left": 73,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "a.ui-link < li < ol < li < ol.course-program < section.program",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "span < li < ol < li < ol.course-program < section.program",
+    "left": 139,
+    "right": 346
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "li < ol.course-program < section.program < div.detail-main < div.detail-body < article.course-detail",
+    "left": 32,
+    "right": 413
+   },
+   {
+    "path": "h3 < li < ol.course-program < section.program < div.detail-main < div.detail-body",
+    "left": 73,
+    "right": 372
+   },
+   {
+    "path": "ol < li < ol.course-program < section.program < div.detail-main < div.detail-body",
+    "left": 73,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "li < ol.course-program < section.program < div.detail-main < div.detail-body < article.course-detail",
+    "left": 32,
+    "right": 413
+   },
+   {
+    "path": "h3 < li < ol.course-program < section.program < div.detail-main < div.detail-body",
+    "left": 73,
+    "right": 372
+   },
+   {
+    "path": "ol < li < ol.course-program < section.program < div.detail-main < div.detail-body",
+    "left": 73,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   },
+   {
+    "path": "li < ol < li < ol.course-program < section.program < div.detail-main",
+    "left": 121,
+    "right": 372
+   }
+  ],
+  "previewLink": [
+   121,
+   372
+  ],
+  "previewText": [
+   121,
+   340
+  ],
+  "shell": [
+   32,
+   288
+  ],
+  "h1": [
+   48,
+   272
+  ],
+  "headerInner": [
+   32,
+   288
+  ],
+  "footerGrid": [
+   32,
+   288
+  ]
+ },
+ "G preview focus 320@200": {
+  "el": "a«Горутини і планувальни»",
+  "rect": [
+   121,
+   284,
+   251,
+   154
+  ],
+  "ring": "solid 3px rgb(93, 77, 244) +3px",
+  "ringInViewport": false,
+  "ringInShell": false
+ },
+ "H order 1440": [
+  "H1 71.2px «Оплата курсу»"
+ ],
+ "H order 390": [
+  "H1 30px «Оплата курсу»"
+ ]
+}
