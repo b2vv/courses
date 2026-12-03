@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="uk" data-theme="dark" data-surface="admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор курсу — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body class="admin-body">
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Редактор курсу</span>
+  <nav aria-label="Стани екрана"><a href="course-editor.html">Огляд · чернетка</a><a href="course-editor--published.html">Огляд · опубліковано</a><a href="course-editor--dirty.html">Незбережені зміни</a><a href="course-editor--saved.html">Зміни збережено</a><a href="course-editor--conflict.html">Конфлікт збереження</a><a href="course-editor--delete.html">Видалити чернетку</a><a href="course-editor--instructor.html">Огляд · викладач (скорочено)</a><a href="course-editor--lessons.html">Уроки</a><a href="course-editor--lessons-instructor.html" aria-current="page">Уроки · викладач</a><a href="course-editor--video-states.html">Стани відео</a><a href="course-editor--access.html">Доступ</a><a href="course-editor--access-done.html">Доступ видано</a><a href="course-editor--access-error.html">Доступ уже є</a><a href="course-editor--access-instructor.html">Доступ · викладач (порожньо, так у продукті)</a><a href="course-editor--loading.html">Завантаження</a></nav>
+  <span class="muted">Лише темна тема</span>
+</div>
+<div class="page-part">
+<div class="admin-layout">
+<aside class="side" aria-label="Бічна панель"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></aside>
+<div class="admin-main">
+<header class="topbar">
+  <details class="drawer">
+    <summary class="icon-btn icon-btn-plain" aria-label="Основна навігація"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="drawer-panel" role="dialog" aria-label="Основна навігація"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></div>
+  </details>
+  <p class="topbar-title">Адміністрування</p>
+  <span class="identity-name">Віктор Коваленко</span>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
+</header>
+<main id="main" class="admin-content" tabindex="-1">
+<a class="crumb" href="courses.html"><span aria-hidden="true">←</span> Усі курси</a>
+<div class="admin-head"><div class="page-head"><p class="eyebrow">Робоча область курсу</p><h1>Go: конкурентність без болю</h1><p class="muted">Відредагуйте деталі та підготуйте курс до публікації.</p></div><div class="actions"><span class="chip chip-success">Опубліковано</span><a class="btn btn-secondary" href="../client/course.html">Перегляд</a></div></div><nav class="tabs" aria-label="Розділи курсу"><a href="course-editor.html">Огляд</a><a href="course-editor--lessons.html" aria-current="page">Уроки</a><a href="course-editor--access.html">Доступ</a></nav>
+<div class="editor-stack">
+<section class="card ed-card" aria-labelledby="prog-h"><div class="card-head"><h2 id="prog-h">Модулі та уроки</h2><span class="muted small">3 модулі</span></div>
+  <fieldset class="module"><legend class="sr-only">Модуль 1</legend>
+    <div class="module-bar"><div class="field"><label for="m1">Назва модуля 1</label><input class="input" type="text" id="m1" name="m1" required maxlength="200" value="Основи конкурентності"></div><span class="row-actions"><button class="icon-btn icon-btn-plain" type="button" aria-label="Перемістити модуль 1 нижче" title="Перемістити модуль 1 нижче"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><button class="icon-btn icon-btn-plain icon-danger" type="button" aria-label="Видалити модуль 1" title="Видалити модуль 1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></span></div>
+    <fieldset class="lesson-row"><legend><h3>Урок 1</h3></legend>
+      <div class="field"><label for="l1">Назва уроку 1 у модулі 1</label><input class="input" type="text" id="l1" name="l1" required maxlength="200" value="Горутини і планувальник Go"></div>
+      <label class="checkbox"><input type="checkbox" checked><span>Відкритий до покупки — урок 1, модуль 1</span></label>
+      <div class="lesson-summary"><span class="chip chip-neutral">Відео: Готово</span><span class="chip chip-neutral">Транскрипт: Є</span><a href="lesson-builder.html">Редагувати вміст уроку</a><button class="btn btn-quiet" type="button" aria-expanded="true">Згорнути</button></div>
+      <div class="lesson-body"><section class="sub-card" aria-label="Відео уроку"><div class="card-head"><h4>Відео уроку</h4><span class="chip chip-outline">Зберігається одразу</span></div><div class="row-between"><span class="chip chip-success">Готово</span></div><p class="muted small">goroutines-scheduler.mp4</p><div class="actions"><label class="btn btn-secondary file-btn">Замінити відео<input type="file"></label></div></section><section class="sub-card" aria-label="Аудіодоріжки"><h4>Аудіодоріжки</h4>
+      <ul class="track-list">
+        <li><span><b>Українська</b> <span class="chip chip-success">Готово</span> <span class="chip chip-outline">За замовчуванням</span></span><label class="checkbox"><input type="checkbox" role="switch"><span>Кілька мов</span></label><span class="row-actions"><button class="btn btn-quiet" type="button">Змінити</button></span><p class="muted small full">Остання готова доріжка: щоб її видалити, спершу додайте іншу.</p></li>
+        <li><span><b>English</b> <span class="chip chip-neutral">Обробка</span></span><div class="meter full"><span class="small">Обробка доріжки English</span><progress max="100"></progress></div></li>
+      </ul>
+      <fieldset class="add-track"><legend>Нова аудіодоріжка</legend>
+        <div class="field"><label for="tl">Мова доріжки</label><select class="select" id="tl"><option>Польська</option><option>Німецька</option><option>Французька</option><option>Іспанська</option><option>Не визначено</option></select></div>
+        <div class="field"><label for="tn">Назва доріжки</label><input class="input" type="text" id="tn" name="tn" required maxlength="64" aria-describedby="tn-hint"><p class="field-hint" id="tn-hint">Назва — від 1 до 64 символів, без лапок і керівних символів.</p></div>
+        <label class="checkbox"><input type="checkbox" role="switch"><span>Кілька мов</span></label>
+        <div><button class="btn btn-secondary" type="button" disabled>Завантажити аудіо</button><p class="muted small">Оберіть мову й введіть назву, щоб вибрати файл.</p></div>
+      </fieldset></section><section class="sub-card" aria-label="Мови уроку"><div class="card-head"><h4>Мови уроку</h4><span class="chip chip-outline">Зберігається одразу</span></div>
+      <nav class="tabs tabs-sm" aria-label="Мови транскрипту"><a href="#" aria-current="page">Українська · За замовчуванням</a><a href="#">English</a></nav>
+      <div class="asr"><h5>Розпізнавання мовлення</h5><p class="small" role="status"><span class="chip chip-success">Чернетка готова</span></p><div class="actions"><button class="btn btn-secondary" type="button">Завантажити чернетку в редактор</button><button class="btn btn-quiet" type="button">Перегенерувати транскрипт</button></div></div>
+      <div class="transcript-editor"><h5>Транскрипт уроку</h5><ol class="t-rows"><li class="t-row"><span class="t-n num">1</span>
+          <div class="field"><label for="ts1">Початок репліки 1, мс</label><input class="input num" id="ts1" value="0" inputmode="numeric" aria-describedby="ts1-h"><p class="field-hint" id="ts1-h">0:00.0</p></div>
+          <div class="field"><label for="te1">Кінець репліки 1, мс</label><input class="input num" id="te1" value="4200" inputmode="numeric" aria-describedby="te1-h"><p class="field-hint" id="te1-h">0:04.2</p></div>
+          <div class="field t-text"><label for="tt1">Текст репліки 1</label><textarea class="textarea" id="tt1">Сьогодні подивимося, як Go запускає горутини.</textarea></div>
+          <fieldset class="t-docs"><legend>Матеріали репліки 1</legend><label class="checkbox"><input type="checkbox"><span>Специфікація Go Memory Model</span></label></fieldset>
+          <button class="icon-btn icon-btn-plain icon-danger" type="button" aria-label="Видалити репліку 1" title="Видалити репліку 1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></li><li class="t-row"><span class="t-n num">2</span>
+          <div class="field"><label for="ts2">Початок репліки 2, мс</label><input class="input num" id="ts2" value="4200" inputmode="numeric" aria-describedby="ts2-h"><p class="field-hint" id="ts2-h">0:04.2</p></div>
+          <div class="field"><label for="te2">Кінець репліки 2, мс</label><input class="input num" id="te2" value="9800" inputmode="numeric" aria-describedby="te2-h"><p class="field-hint" id="te2-h">0:09.8</p></div>
+          <div class="field t-text"><label for="tt2">Текст репліки 2</label><textarea class="textarea" id="tt2">Горутина не є потоком операційної системи.</textarea></div>
+          <fieldset class="t-docs"><legend>Матеріали репліки 2</legend><label class="checkbox"><input type="checkbox"><span>Специфікація Go Memory Model</span></label></fieldset>
+          <button class="icon-btn icon-btn-plain icon-danger" type="button" aria-label="Видалити репліку 2" title="Видалити репліку 2"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></li></ol>
+        <div class="actions"><button class="btn btn-secondary" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Додати репліку</button><button class="btn btn-primary" type="button">Зберегти транскрипт</button></div></div>
+    </section><div class="row-actions"><button class="icon-btn icon-btn-plain" type="button" aria-label="Перемістити урок 1 у модулі 1 вище" title="Перемістити урок 1 у модулі 1 вище"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><button class="icon-btn icon-btn-plain" type="button" aria-label="Перемістити урок 1 у модулі 1 нижче" title="Перемістити урок 1 у модулі 1 нижче"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><button class="icon-btn icon-btn-plain icon-danger" type="button" aria-label="Видалити урок 1 у модулі 1" title="Видалити урок 1 у модулі 1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div></fieldset>
+    <fieldset class="lesson-row"><legend><h3>Урок 2</h3></legend>
+      <div class="field"><label for="l2">Назва уроку 2 у модулі 1</label><input class="input" type="text" id="l2" name="l2" required maxlength="200" value="Канали: буферизовані й небуферизовані"></div>
+      <label class="checkbox"><input type="checkbox"><span>Відкритий до покупки — урок 2, модуль 1</span></label>
+      <div class="lesson-summary"><span class="chip chip-neutral">Відео: Немає відео</span><span class="chip chip-neutral">Транскрипт: Немає</span><a href="lesson-builder.html">Редагувати вміст уроку</a><button class="btn btn-quiet" type="button" aria-expanded="false">Розгорнути</button></div>
+      </fieldset>
+    <fieldset class="lesson-row"><legend><h3>Урок 3</h3></legend>
+      <div class="field"><label for="l3">Назва уроку 3 у модулі 1</label><input class="input" type="text" id="l3" name="l3" required maxlength="200" value="select і таймаути"></div>
+      <label class="checkbox"><input type="checkbox"><span>Відкритий до покупки — урок 3, модуль 1</span></label>
+      <div class="lesson-summary"><span class="chip chip-neutral">Відео: Обробка</span><span class="chip chip-neutral">Транскрипт: Немає</span><a href="lesson-builder.html">Редагувати вміст уроку</a><button class="btn btn-quiet" type="button" aria-expanded="false">Розгорнути</button></div>
+      </fieldset>
+    <div><button class="btn btn-secondary" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Додати урок до модуля 1</button></div>
+  </fieldset>
+  <div><button class="btn btn-secondary" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Додати модуль</button></div>
+</section></div>
+<div class="savebar" role="region" aria-label="Збереження"><span class="muted small" aria-live="polite"></span><button class="btn btn-primary" type="button">Зберегти зміни</button></div>
+</main>
+</div>
+</div>
+</div>
+
+</body>
+</html>

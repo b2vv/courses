@@ -6,11 +6,47 @@ Brief: [`BRIEF.md`](BRIEF.md). Functional source: [`SCREENS.md`](SCREENS.md). Ta
 
 Open [`index.html`](index.html) in a browser straight from disk (`file://`). No build, no server, no web fonts, no framework. The dark strip at the top of every page is **prototype chrome**, not product: it links back to the map, names the shown state and has a «Світла / темна» switch (the product itself follows the system setting). All names, courses, prices, ratings and comments are demo data.
 
+## Step 2 — all screens (2026-12-03, owner: «Так, далі крок 2»)
+
+Defaults for the step-1 questions the owner did not answer: **P2** system font stack (the brief's rule); **P3** `/admin` and `/teach` dark-only (`SCREENS.md` §C). Both can change in one token / one attribute.
+
+### Structure
+
+| Folder | Area | Pages (incl. states) |
+|---|---|---|
+| `client/` | home, catalog, course page (A1–A9 + page and review states), order, sign-in (+2FA), register, verify email, forgot/reset password, email change, account settings (2FA phases), 404/errors/session states | 84 |
+| `learn/` | my learning, course entry / preview recovery / access denied, lesson (player states, locked, preview, email gate, video/materials states, transcript, discussion and review states) | 50 |
+| `admin/` | course list, course editor (overview, lessons with video/audio/languages/transcript, access, instructor-reduced), lesson document builder, analytics, users, learners, participant reports, refunds, admin 404 | 69 |
+| `teach/` | course workspace (lessons, comments, moderation queue, roster, report), lesson builder, learners, the empty `/teach` index | 22 |
+
+Every screen's first file is its main state; the dark strip on top lists the other states of the same screen. `index.html` maps all 225 pages by area.
+
+`tools/build.py` (+ `tools/area_*.py`, `tools/src/*.main.html`) writes these files so the shared shell and components stay identical; it needs only Python 3. The committed HTML is the deliverable and opens without it.
+
+### What is shown as a gap (SCREENS.md §D/§E), not designed away
+
+- `/teach` index: an empty work area (state «/teach без курсу»), as in the product.
+- Instructor «Доступ» tab: empty, as in the product.
+- Refund cards show raw course/user ids, no pagination; destructive actions without a confirm stay without one (user delete, comment remove, review remove, roster block, refund/decline).
+- Analytics trend has no error state; only the empty window is shown.
+- The lesson document builder has no link back to the course editor.
+- The home art is labelled «Демо-ілюстрація, не дані» (the product's fake «68 %» card is not repeated).
+
+### Checks (step 2)
+
+Playwright Chromium on `file://`: every page at 1440, 1024 and 768 light, 390 dark, 320 light, and 390 and 1440 at 200 % text — 1575 renders: **0** horizontal overflow (tables scroll inside their own region), **0** controls under 44 px outside running text. Keyboard: sign-in form, lesson page, users table, create-course dialog, teach workspace — every stop shows a ring; an open dialog makes the page behind it `inert`, so Tab goes into the dialog. Contrast: text pairs ≥ 4.5:1 in both themes (computed from token values); destructive fills use `#b91c1c` behind white text on dark (6.5:1).
+
+Not checked: Safari / Firefox, a real screen reader, forced-colours on every page (checked on the client header in step 1).
+
+### Static-prototype limits
+
+Dialogs, menus and the player are shown open/in a state as separate files; no focus trap or Esc without script. The compact header menu and the admin drawer use `<details>`, so they open without script.
+
 ## Owner feedback 2026-12-03
 
 On the review form's 1–5 squares: «ну блін ну шо це візьми стилі як в https://ui.shadcn.com/». Applied the same day: the prototype now follows the shadcn/ui look (New York, zinc base) in plain CSS — no library, no build (shadcn is not allowed in the app, `AGENTS.md`; the prototype only borrows its look). Changes: neutral zinc palette with a near-black primary instead of violet; thin `#e4e4e7` hairlines and `shadow-xs`; buttons 14 px / medium; inputs with a ring on focus; shadcn Badge chips; secondary-fill current nav item; the rating input is five star icons filled up to the choice (hover previews, no script). Two deliberate deviations kept for the project's accessibility rules: controls stay 44 px tall (shadcn default 36), and control edges use `#8a8a93` (3.4:1, WCAG 1.4.11) instead of shadcn's `#e4e4e7` input edge (1.3:1); muted text is `#696972` so it keeps 4.5:1 on zinc-100.
 
-## Step 1 — direction (2026-12-03, waiting for the owner)
+## Step 1 — direction (2026-12-03, approved)
 
 Composed: [catalog](client/catalog.html), [course page](client/course.html) (guest, paid course — action box A7), [lesson](learn/lesson.html) (active member, video paused). Everything else in `SCREENS.md` §A comes in step 2, after the owner's yes.
 

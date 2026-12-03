@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uk" data-theme="dark" data-surface="admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор курсу — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body class="admin-body">
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Редактор курсу</span>
+  <nav aria-label="Стани екрана"><a href="course-editor.html">Огляд · чернетка</a><a href="course-editor--published.html">Огляд · опубліковано</a><a href="course-editor--dirty.html">Незбережені зміни</a><a href="course-editor--saved.html">Зміни збережено</a><a href="course-editor--conflict.html">Конфлікт збереження</a><a href="course-editor--delete.html">Видалити чернетку</a><a href="course-editor--instructor.html">Огляд · викладач (скорочено)</a><a href="course-editor--lessons.html">Уроки</a><a href="course-editor--lessons-instructor.html">Уроки · викладач</a><a href="course-editor--video-states.html">Стани відео</a><a href="course-editor--access.html">Доступ</a><a href="course-editor--access-done.html" aria-current="page">Доступ видано</a><a href="course-editor--access-error.html">Доступ уже є</a><a href="course-editor--access-instructor.html">Доступ · викладач (порожньо, так у продукті)</a><a href="course-editor--loading.html">Завантаження</a></nav>
+  <span class="muted">Лише темна тема</span>
+</div>
+<div class="page-part">
+<div class="admin-layout">
+<aside class="side" aria-label="Бічна панель"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a><a href="../admin/analytics.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Аналітика</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a><a href="../admin/users.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Користувачі</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></aside>
+<div class="admin-main">
+<header class="topbar">
+  <details class="drawer">
+    <summary class="icon-btn icon-btn-plain" aria-label="Основна навігація"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="drawer-panel" role="dialog" aria-label="Основна навігація"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a><a href="../admin/analytics.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Аналітика</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a><a href="../admin/users.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Користувачі</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></div>
+  </details>
+  <p class="topbar-title">Адміністрування</p>
+  <span class="identity-name">Ірина Адмін</span>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
+</header>
+<main id="main" class="admin-content" tabindex="-1">
+<a class="crumb" href="courses.html"><span aria-hidden="true">←</span> Усі курси</a>
+<div class="admin-head"><div class="page-head"><p class="eyebrow">Робоча область курсу</p><h1>Go: конкурентність без болю</h1><p class="muted">Відредагуйте деталі та підготуйте курс до публікації.</p></div><div class="actions"><span class="chip chip-success">Опубліковано</span><a class="btn btn-secondary" href="../client/course.html">Перегляд</a></div></div><nav class="tabs" aria-label="Розділи курсу"><a href="course-editor.html">Огляд</a><a href="course-editor--lessons.html">Уроки</a><a href="course-editor--access.html" aria-current="page">Доступ</a></nav>
+<div class="editor-stack narrow-left"><section class="card ed-card" aria-labelledby="grant-h"><div class="card-head"><h2 id="grant-h">Видати доступ до курсу</h2><span class="chip chip-outline">Зберігається одразу</span></div>
+  <p class="muted small">Без оплати: доступ відкривається одразу, а видача записується в журнал разом із вашим обліковим записом і причиною.</p>
+  <form class="form-stack" action="course-editor--access.html">
+    <div class="field"><label for="gu">Користувач</label><input class="input" id="gu" role="combobox" aria-expanded="false" aria-describedby="gu-h" value="Андрій Мельник — andrii@example.com"><p class="field-hint" id="gu-h">Почніть вводити ім’я або email.</p></div>
+    <div class="field"><label for="gr">Причина</label><textarea class="textarea" id="gr" name="gr" required maxlength="500" aria-describedby="gr-hint">Стипендія для учасника бета-тесту</textarea><p class="field-hint" id="gr-hint">Обов’язково, до 500 символів — вона лишиться в журналі.</p></div>
+    <p class="callout callout-success" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Доступ видано: Андрій Мельник.</p>
+    <div><button class="btn btn-primary" type="submit">Видати доступ</button></div>
+  </form></section></div>
+</main>
+</div>
+</div>
+</div>
+
+</body>
+</html>

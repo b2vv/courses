@@ -121,7 +121,7 @@ def banner_unverified() -> str:
 </div>'''
 
 
-def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_file: str) -> str:
+def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_file: str, dark_only: bool = False) -> str:
     links = ''.join(
         f'<a href="{pathlib.PurePosixPath(f).name}"{" aria-current=\"page\"" if f == current_file else ""}>{esc(lbl)}</a>'
         for f, lbl in states)
@@ -131,7 +131,7 @@ def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_fil
   <a href="{rel(path, 'index.html')}">← Карта екранів</a>
   <span class="proto-screen">{esc(screen)}</span>
   {nav}
-  {THEME_BTN}
+  {'<span class="muted">Лише темна тема</span>' if dark_only else THEME_BTN}
 </div>'''
 
 
@@ -149,6 +149,9 @@ def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[s
         chrome_top, main, chrome_bottom = admin_shell(path, viewer, current, body)
         html_attr = ' data-theme="dark" data-surface="admin"'
         body_cls = ' class="admin-body"'
+    # an open dialog makes the rest of the page inert, as the modal does in the product
+    inert = ' inert' if 'role="dialog"' in after_main else ''
+    page_part = f'<div class="page-part"{inert}>\n{chrome_top}\n{main}\n{chrome_bottom}\n</div>'
     page = f'''<!doctype html>
 <html lang="uk"{html_attr}>
 <head>
@@ -158,11 +161,9 @@ def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[s
 <link rel="stylesheet" href="{css}">
 </head>
 <body{body_cls}>
-{proto_bar(path, screen, states, path)}
 <a class="skip-link" href="#main">До основного вмісту</a>
-{chrome_top}
-{main}
-{chrome_bottom}
+{proto_bar(path, screen, states, path, surface != 'client')}
+{page_part}
 {after_main}
 </body>
 </html>
@@ -289,6 +290,71 @@ def dialog(title, inner, labelled='dlg-title'):
 
 def load_src(name: str) -> str:
     return (SRC / f'{name}.main.html').read_text()
+
+
+# ---------------------------------------------------------------- admin / teach shell (dark-only)
+ADMIN_ICONS = {
+    'courses': '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/>',
+    'analytics': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    'learners': '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/>',
+    'users': '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    'reports': '<path d="M5 21V4h11l-1.5 4L16 12H5"/>',
+    'refunds': '<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/>',
+    'moderation': '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/>',
+}
+
+
+def admin_nav(path, viewer, current):
+    L = lambda p: rel(path, p)
+    teach = path.startswith('teach/')
+    if teach:
+        groups = [('', [('teach/workspace--index.html', 'Модерація', 'moderation', 'teach')]),
+                  ('Люди', [('teach/learners.html', 'Учні', 'learners', 'teach-learners')])]
+    else:
+        prim = [('admin/courses.html', 'Курси', 'courses', 'courses')]
+        if viewer == 'admin':
+            prim.append(('admin/analytics.html', 'Аналітика', 'analytics', 'analytics'))
+        people = [('admin/learners.html', 'Учні', 'learners', 'learners')]
+        if viewer == 'admin':
+            people.append(('admin/users.html', 'Користувачі', 'users', 'users'))
+        groups = [('', prim), ('Люди', people),
+                  ('Модерація', [('admin/reports.html', 'Скарги учасників', 'reports', 'reports'),
+                                 ('admin/refunds.html', 'Повернення', 'refunds', 'refunds')])]
+    out = []
+    for title, items in groups:
+        head = f'<p class="side-group">{title}</p>' if title else ''
+        links = ''.join(
+            f'<a href="{L(h)}"{" aria-current=\"page\"" if key == current else ""}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{ADMIN_ICONS[ic]}</svg>{t}</a>'
+            for h, t, ic, key in items)
+        out.append(f'{head}<div class="side-links">{links}</div>')
+    area = 'Кабінет викладача' if teach else 'Адмінка'
+    nav = (f'<div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">{area}</span></span></div>'
+           f'<nav class="side-nav" aria-label="Основна навігація">{"".join(out)}</nav>'
+           f'<a class="side-exit" href="{L("client/home.html")}"><span aria-hidden="true">←</span> На клієнт</a>')
+    return nav
+
+
+def admin_shell(path, viewer, current, body):
+    teach = path.startswith('teach/')
+    title = 'Кабінет викладача' if teach else 'Адміністрування'
+    name = USERS.get(viewer, USERS['admin'])[0] if viewer != 'guest' else ''
+    nav = admin_nav(path, viewer, current)
+    top = f'''<div class="admin-layout">
+<aside class="side" aria-label="Бічна панель">{nav}</aside>
+<div class="admin-main">
+<header class="topbar">
+  <details class="drawer">
+    <summary class="icon-btn icon-btn-plain" aria-label="Основна навігація"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="drawer-panel" role="dialog" aria-label="Основна навігація">{nav}</div>
+  </details>
+  <p class="topbar-title">{title}</p>
+  <span class="identity-name">{name}</span>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <a class="btn btn-secondary" href="{rel(path, 'client/catalog.html')}">Вийти</a>
+</header>'''
+    main = f'<main id="main" class="admin-content" tabindex="-1">\n{body}\n</main>'
+    bottom = '</div>\n</div>'
+    return top, main, bottom
 
 
 # ---------------------------------------------------------------- map
