@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Підтвердження пошти — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Підтвердження пошти</span>
+  <nav aria-label="Стани екрана"><a href="verify-email.html">Підтверджено (студент)</a><a href="verify-email--guest.html">Підтверджено (гість)</a><a href="verify-email--offline.html">Немає з’єднання</a><a href="verify-email--checking.html">Перевіряємо</a><a href="verify-email--already.html">Уже підтверджено</a><a href="verify-email--dead-guest.html">Посилання не працює (гість)</a><a href="verify-email--dead-signed.html">Посилання не працює (студент)</a><a href="verify-email--rate-limited.html">Забагато спроб</a><a href="verify-email--failed.html">Інша помилка</a><a href="verify-email--messages.html" aria-current="page">Усі повідомлення</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
+    <details class="header-menu">
+      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
+      <div class="header-menu-panel" role="group" aria-label="Меню">
+        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+        <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+      </div>
+    </details>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+<div class="page-head"><h1>Підтвердження пошти: повідомлення</h1></div><div class="msg-sheet"><p class="muted small">Прототип: усі повідомлення й стани кнопок цього екрана з SCREENS.md, як вони виглядають у продукті. На робочих станах екрана показано по одному прикладу.</p><section class="msg-group"><h2>Повторний лист</h2><ul class="msg-list"><li><div class="callout callout-success" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><p>Запит прийнято. Якщо прийде новий лист, відкрийте посилання з нього. Якщо посилання не спрацює або листа немає кілька хвилин, перевірте спам і запросіть лист ще раз.</p></div></li><li><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Забагато спроб. Спробуйте трохи пізніше.</p></div></li><li><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Сеанс завершився. Увійдіть, щоб надіслати лист знову.</p></div></li><li><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Не вдалося надіслати лист. Спробуйте ще раз.</p></div></li></ul></section><section class="msg-group"><h2>Кнопки під час дії</h2><ul class="msg-list"><li><button class="btn btn-primary" type="button" disabled><span class="spinner" aria-hidden="true"></span>Надсилаємо…</button></li></ul></section><section class="msg-group"><h2>Інші гілки</h2><ul class="msg-list"><li><p class="muted">Пошту підтверджено, сеанс ще перевіряється — дій немає, доки сеанс не відомий.</p></li><li><p class="muted">Не вдалося прочитати сеанс — кнопка «Оновити сторінку».</p></li><li><p class="muted">Запит відхилено з міркувань безпеки — замість «Спробувати ще раз» посилання «На головну».</p></li></ul></section></div>
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

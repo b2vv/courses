@@ -109,8 +109,9 @@ def build():
         b = base.replace(player_m.group(0), box + '\n        <nav class="lesson-bar"')
         return replace_sec(b, 'transcript-heading', '')
 
-    doc_only = replace_sec(base.replace(player_m.group(0), '<nav class="lesson-bar"'), 'transcript-heading', '')
-    doc_only = doc_only.replace('<h2 id="video-h" class="sr-only">Відео уроку</h2>', '')
+    doc_only = replace_sec(base, 'transcript-heading', '')
+    vm = re.search(r'\n      <section class="section" aria-labelledby="video-h".*?(<nav class="lesson-bar".*?</nav>).*?\n      </section>\n', doc_only, re.S)
+    doc_only = doc_only.replace(vm.group(0), '\n      ' + vm.group(1) + '\n')
     no_materials = replace_sec(video_msg('', False), 'materials-h', '''      <section class="section measure" aria-labelledby="materials-h">
         <h2 id="materials-h">Матеріали уроку</h2>
         <p class="muted">Матеріали уроку ще готуються</p>
@@ -186,7 +187,7 @@ def build():
         <h2 id="reviews-h">Відгуки</h2>
         <p><a href="../client/course.html#reviews-heading">Читати відгуки на сторінці курсу</a></p>
       </section>''')
-    preview_reviews = replace_sec(preview_reviews.replace(sec(base, 'own-review-h').group(0), sec(base, 'own-review-h').group(0)), 'discussion-h', sec(disc_nonmember, 'discussion-h').group(0).strip('\n'))
+    # a preview viewer sees the composer; the refusal appears only after a write (state «Не учасник пише»)
     preview_reviews = (preview_reviews.replace('<span class="chip chip-success">Переглянуто</span><span class="chip">Поточний урок</span>',
                                                '<span class="chip chip-outline">Відкритий урок</span><span class="chip">Поточний урок</span>'))
     preview_reviews = re.sub(r'(<a class="outline-lesson" href="lesson\.html"><span class="state-dot") aria-hidden="true"></span><span>(\d\.\d [^<]+)</span></a>',
@@ -244,7 +245,7 @@ def build():
     def ml_card(title, state='active', progress=None, soon=False):
         blocked = ('<span class="chip chip-warning">Доступ обмежено</span><p class="muted small" role="status">Доступ до контенту відкрито, участь в обговореннях обмежено</p>' if state == 'blocked' else '')
         if soon:
-            body = '<span class="chip chip-neutral">Скоро буде</span>'
+            return f'<li class="card ml-card"><h2><a href="course-entry.html">{title}</a></h2>{blocked}<span class="chip chip-neutral">Скоро буде</span></li>'
         else:
             body = (f'<div class="progress-row"><span class="small">Прогрес курсу</span><span class="small muted num">{progress}% пройдено</span></div>'
                     f'<span class="progress" role="progressbar" aria-label="Прогрес курсу" aria-valuenow="{progress}" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:{progress}%"></span></span>'
@@ -257,7 +258,7 @@ def build():
     screen('learn/my-learning', 'Моє навчання', [
         ('', 'Курси', head + cards),
         ('empty', 'Ще немає курсів', head + empty_state('Моє навчання', 'Ви ще не записалися на жоден курс.', '<a class="btn btn-primary" href="../client/catalog.html">Переглянути курси</a>')),
-        ('pending', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3)),
+        ('pending', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3, h1='Моє навчання')),
         ('error', 'Сеанс не перевірено', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="my-learning--error.html">Спробувати ще раз</a>', h='h1')),
     ], area='learn', viewer='student', current='learn', title='Моє навчання')
 

@@ -3355,3 +3355,87 @@ fieldset {
 .page-part {
   display: contents;
 }
+
+/* ===== 14. Review round 1 fixes ========================================================= */
+dialog.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  transform: none;
+  block-size: max-content;
+  color: var(--color-text);
+}
+dialog.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.proto-bar a,
+.proto-bar button {
+  min-block-size: var(--control);
+}
+.proto-bar :focus-visible {
+  outline-color: #ffffff;
+}
+.sort {
+  min-inline-size: var(--control);
+  text-align: start;
+}
+.file-btn:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.lang-switch button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.msg-sheet {
+  display: grid;
+  gap: var(--space-6);
+  max-inline-size: var(--measure);
+}
+.msg-group {
+  display: grid;
+  gap: var(--space-3);
+}
+.msg-group h2 {
+  font-size: var(--text-md);
+}
+.msg-list {
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.keys {
+  font-size: var(--text-sm);
+}
+.keys summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control);
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+}
+.keys dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+}
+.keys dt {
+  font: var(--text-sm) var(--font-mono);
+}
+.keys dd {
+  margin: 0;
+  color: var(--color-muted);
+}
+kbd {
+  font: var(--text-xs) var(--font-mono);
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--color-hairline);
+  border-radius: 0.25rem;
+}
+.figure-img {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-hairline);
+}

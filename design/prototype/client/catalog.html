@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Каталог курсів</span>
-  <nav aria-label="Стани екрана"><a href="catalog.html" aria-current="page">Список</a><a href="catalog--loading.html">Завантаження</a><a href="catalog--error.html">Помилка</a><a href="catalog--empty.html">Нічого не знайдено</a><a href="catalog--past-end.html">Сторінка за межами списку</a></nav>
+  <nav aria-label="Стани екрана"><a href="catalog.html" aria-current="page">Список</a><a href="catalog--page-2.html">Сторінка 2</a><a href="catalog--loading.html">Завантаження</a><a href="catalog--error.html">Помилка</a><a href="catalog--empty.html">Нічого не знайдено</a><a href="catalog--past-end.html">Сторінка за межами списку</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -20,14 +20,14 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
-    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
     <details class="header-menu">
       <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
       <div class="header-menu-panel" role="group" aria-label="Меню">
         <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
         <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
       </div>
     </details>
   </div>
@@ -52,7 +52,7 @@
             <option value="title">За назвою</option>
           </select>
         </div>
-        <button class="btn btn-primary" type="submit">Знайти</button>
+        <input type="hidden" name="limit" value="20"><button class="btn btn-primary" type="submit">Знайти</button>
       </form>
     </search>
   </div>
@@ -116,7 +116,7 @@
 
   <nav class="pager" aria-label="Сторінки каталогу">
     <span class="muted num">1–6 із 7</span>
-    <span class="pager-links"><a class="btn btn-secondary" href="catalog.html">Наступна →</a></span>
+    <span class="pager-links"><a class="btn btn-secondary" href="catalog--page-2.html">Наступна →</a></span>
   </nav>
 
 </main>

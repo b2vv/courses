@@ -12,10 +12,10 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Редактор курсу</span>
-  <nav aria-label="Стани екрана"><a href="course-editor.html">Огляд · чернетка</a><a href="course-editor--published.html">Огляд · опубліковано</a><a href="course-editor--dirty.html">Незбережені зміни</a><a href="course-editor--saved.html">Зміни збережено</a><a href="course-editor--conflict.html">Конфлікт збереження</a><a href="course-editor--delete.html" aria-current="page">Видалити чернетку</a><a href="course-editor--instructor.html">Огляд · викладач (скорочено)</a><a href="course-editor--lessons.html">Уроки</a><a href="course-editor--lessons-instructor.html">Уроки · викладач</a><a href="course-editor--video-states.html">Стани відео</a><a href="course-editor--access.html">Доступ</a><a href="course-editor--access-done.html">Доступ видано</a><a href="course-editor--access-error.html">Доступ уже є</a><a href="course-editor--access-instructor.html">Доступ · викладач (порожньо, так у продукті)</a><a href="course-editor--loading.html">Завантаження</a></nav>
+  <nav aria-label="Стани екрана"><a href="course-editor.html">Огляд · чернетка</a><a href="course-editor--published.html">Огляд · опубліковано</a><a href="course-editor--dirty.html">Незбережені зміни</a><a href="course-editor--saved.html">Зміни збережено</a><a href="course-editor--conflict.html">Конфлікт збереження</a><a href="course-editor--delete.html" aria-current="page">Видалити чернетку</a><a href="course-editor--instructor.html">Огляд · викладач (скорочено)</a><a href="course-editor--lessons.html">Уроки</a><a href="course-editor--lessons-instructor.html">Уроки · викладач</a><a href="course-editor--video-states.html">Стани відео</a><a href="course-editor--access.html">Доступ</a><a href="course-editor--access-done.html">Доступ видано</a><a href="course-editor--access-error.html">Доступ уже є</a><a href="course-editor--access-instructor.html">Доступ · викладач (порожньо, так у продукті)</a><a href="course-editor--loading.html">Завантаження</a><a href="course-editor--messages.html">Усі повідомлення</a></nav>
   <span class="muted">Лише темна тема</span>
 </div>
-<div class="page-part" inert>
+<div class="page-part">
 <div class="admin-layout">
 <aside class="side" aria-label="Бічна панель"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a><a href="../admin/analytics.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Аналітика</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a><a href="../admin/users.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Користувачі</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></aside>
 <div class="admin-main">
@@ -26,7 +26,7 @@
   </details>
   <p class="topbar-title">Адміністрування</p>
   <span class="identity-name">Ірина Адмін</span>
-  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
   <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
 </header>
 <main id="main" class="admin-content" tabindex="-1">
@@ -35,15 +35,15 @@
 <div class="editor-grid">
   <div class="editor-main">
     <section class="card ed-card" aria-labelledby="info-h"><h2 id="info-h">Відомості про курс</h2>
-      <div class="field"><label for="ctitle">Назва</label><input class="input" type="text" id="ctitle" name="ctitle" required maxlength="200" value="Go: конкурентність без болю"></div>
+      <div class="field"><label for="ctitle">Назва</label><input class="input" type="text" id="ctitle" required maxlength="200" value="Go: конкурентність без болю"></div>
       <div class="field"><label for="cslug">Slug</label><input class="input" id="cslug" value="go-concurrency" aria-describedby="cslug-hint"><p class="field-hint" id="cslug-hint">Використовуйте малі латинські літери, цифри й одинарні дефіси.</p></div>
-      <div class="field"><label for="csum">Короткий опис</label><textarea class="textarea" id="csum" name="csum" required maxlength="500">Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.</textarea></div>
-      <div class="field"><label for="cdesc">Опис</label><textarea class="textarea" id="cdesc" name="cdesc" required maxlength="20000">Курс для розробників, які вже пишуть на Go і хочуть упевнено працювати з конкурентністю.</textarea></div>
+      <div class="field"><label for="csum">Короткий опис</label><textarea class="textarea" id="csum" required maxlength="500">Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.</textarea></div>
+      <div class="field"><label for="cdesc">Опис</label><textarea class="textarea" id="cdesc" required maxlength="20000">Курс для розробників, які вже пишуть на Go і хочуть упевнено працювати з конкурентністю.</textarea></div>
       <div class="field"><label for="owner">Власник</label><select class="select" id="owner"><option selected>Віктор Коваленко</option><option>Ірина Адмін</option></select></div>
     </section>
     <section class="card ed-card" aria-labelledby="price-h"><div class="card-head"><h2 id="price-h">Ціна курсу</h2><span class="chip chip-outline">Зберігається одразу</span></div>
       <p>Поточна ціна: 1 890,00 грн.</p>
-      <div class="field"><label for="price">Ціна, грн</label><input class="input" type="text" id="price" name="price" required inputmode="decimal" aria-describedby="price-hint" value="1890"><p class="field-hint" id="price-hint">Ціле число або з копійками, наприклад 1890 чи 1890,50.</p></div>
+      <div class="field"><label for="price">Ціна, грн</label><input class="input" type="text" id="price" required inputmode="decimal" aria-describedby="price-hint" value="1890"><p class="field-hint" id="price-hint">Ціле число або з копійками, наприклад 1890 чи 1890,50.</p></div>
       <div class="actions"><button class="btn btn-primary" type="button">Зберегти ціну</button><button class="btn btn-secondary" type="button">Зробити безкоштовним</button></div></section>
   </div>
   <div class="editor-side">
@@ -59,10 +59,10 @@
 </div>
 </div>
 </div>
-<div class="overlay" aria-hidden="false"></div>
-<div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<dialog class="dialog card" aria-labelledby="dlg-title">
   <h2 id="dlg-title">Видалити чернетку</h2>
-  <p class="muted">Курс «Go: конкурентність без болю» буде видалено назавжди. Цю дію не можна скасувати.</p><div class="dialog-actions"><button class="btn btn-secondary" type="button">Скасувати</button><button class="btn btn-danger" type="button">Підтвердити видалення курсу</button></div>
-</div>
+  <p class="muted">Курс «Go: конкурентність без болю» буде видалено назавжди. Цю дію не можна скасувати.</p><div class="dialog-actions"><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Скасувати</button><button class="btn btn-danger" type="button">Підтвердити видалення курсу</button></div>
+</dialog>
+<script>document.querySelector('dialog').showModal();</script>
 </body>
 </html>

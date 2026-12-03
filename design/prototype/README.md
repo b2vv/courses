@@ -19,7 +19,7 @@ Defaults for the step-1 questions the owner did not answer: **P2** system font s
 | `admin/` | course list, course editor (overview, lessons with video/audio/languages/transcript, access, instructor-reduced), lesson document builder, analytics, users, learners, participant reports, refunds, admin 404 | 69 |
 | `teach/` | course workspace (lessons, comments, moderation queue, roster, report), lesson builder, learners, the empty `/teach` index | 22 |
 
-Every screen's first file is its main state; the dark strip on top lists the other states of the same screen. `index.html` maps all 225 pages by area.
+Every screen's first file is its main state; the dark strip on top lists the other states of the same screen. `index.html` maps all pages by area (249 after review round 1).
 
 `tools/build.py` (+ `tools/area_*.py`, `tools/src/*.main.html`) writes these files so the shared shell and components stay identical; it needs only Python 3. The committed HTML is the deliverable and opens without it.
 
@@ -37,6 +37,12 @@ Every screen's first file is its main state; the dark strip on top lists the oth
 Playwright Chromium on `file://`: every page at 1440, 1024 and 768 light, 390 dark, 320 light, and 390 and 1440 at 200 % text — 1575 renders: **0** horizontal overflow (tables scroll inside their own region), **0** controls under 44 px outside running text. Keyboard: sign-in form, lesson page, users table, create-course dialog, teach workspace — every stop shows a ring; an open dialog makes the page behind it `inert`, so Tab goes into the dialog. Contrast: text pairs ≥ 4.5:1 in both themes (computed from token values); destructive fills use `#b91c1c` behind white text on dark (6.5:1).
 
 Not checked: Safari / Firefox, a real screen reader, forced-colours on every page (checked on the client header in step 1).
+
+### Review round 1 (Codex) — what changed
+
+53 findings (44 major). Fixed in the code: native modal `<dialog>` (`showModal()`, Esc, inert page, close buttons), no `name` on fields (typed passwords never reach a URL), prototype-bar targets 44 px and a white focus ring, upload-button focus, `aria-sort` on the column header, labelled progress bars, an `h1` on every loading snapshot, the EN switch marked as not in the prototype, the instructor editor without languages/ASR/transcript, no «вище» on a first row, copy fixes (A6, ↗/▶ glyphs, 404 titles, meta description, «Англійська»), a real image with alt and an external link in the lesson materials, the player keyboard map, wired journeys (sign-in → 2FA → my learning, register → home notice, «Увімкнути 2FA» → setup, guest preview → sign-in, catalog page 2, delete/report triggers → their dialogs).
+
+Copy coverage: every screen with error, result or in-flight copy in `SCREENS.md` has a state «Усі повідомлення» that renders each of those strings as it appears in the product (alerts, success lines, disabled in-flight buttons, notes for behaviour that a static file cannot show). The main states show one example each; the sheet carries the rest instead of one file per string.
 
 ### Static-prototype limits
 

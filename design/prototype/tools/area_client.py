@@ -15,7 +15,7 @@ def build():
     <span class="chip chip-outline">Практичне навчання для розробників</span>
     <h1 id="home-h">Навички, які працюють у <em>production</em></h1>
     <p class="lede">Від першого рішення до надійної системи. Поглиблюйте знання архітектури, бекенду та інтерфейсів на практиці.</p>
-    <div class="actions"><a class="btn btn-primary" href="catalog.html">Переглянути курси</a><a class="btn btn-secondary" href="#values">Як влаштоване навчання</a></div>
+    <div class="actions"><a class="btn btn-primary" href="catalog.html">Переглянути курси <span aria-hidden="true">↗</span></a><a class="btn btn-secondary" href="#values"><span aria-hidden="true">▶</span> Як влаштоване навчання</a></div>
     <dl class="facts" aria-label="Формат навчання"><div><dt>Підхід</dt><dd>Навчання через практику</dd></div><div><dt>Темп</dt><dd>Самостійний</dd></div></dl>
   </div>
   <div class="home-art" aria-hidden="true">
@@ -38,7 +38,7 @@ def build():
     ])
 
     # ------------------------------------------------------------ catalog
-    cat = fix_links(load_src('catalog'))
+    cat = fix_links(load_src('catalog')).replace('<button class="btn btn-primary" type="submit">Знайти</button>', '<input type="hidden" name="limit" value="20"><button class="btn btn-primary" type="submit">Знайти</button>').replace('<a class="btn btn-secondary" href="catalog.html">Наступна →</a>', '<a class="btn btn-secondary" href="catalog--page-2.html">Наступна →</a>')
     head_end = cat.index('<ul class="course-grid">')
     head = cat[:head_end]
     loading_cards = '<ul class="course-grid" aria-hidden="true">' + ''.join(
@@ -47,6 +47,7 @@ def build():
     head_nocount = re.sub(r'<p class="muted small num">7 курсів</p>', '', head)
     screen('client/catalog', 'Каталог курсів', [
         ('', 'Список', cat),
+        ('page-2', 'Сторінка 2', head + '<ul class="course-grid"><li class="card course-card"><h2><a href="course.html">Kotlin: корутини для бекенду</a></h2><p class="summary">Структурована конкурентність, канали та тестування корутин.</p><div class="card-foot"><span class="price num">1 190 ₴</span><span class="muted">Новий курс · 7 уроків</span><a class="more" href="course.html" aria-label="Детальніше: Kotlin: корутини для бекенду">Детальніше</a></div></li></ul><nav class="pager" aria-label="Сторінки каталогу"><span class="muted num">7–7 із 7</span><span class="pager-links"><a class="btn btn-secondary" href="catalog.html">← Попередня</a></span></nav>'),
         ('loading', 'Завантаження', head_nocount.replace('<form class="search-row"', '<form class="search-row" inert') +
          '<p class="sr-only" role="status">Завантажуємо курси</p>' + loading_cards),
         ('error', 'Помилка', head_nocount + error_state('Не вдалося завантажити курси',
@@ -86,7 +87,7 @@ def build():
     no_program = no_program.replace('<span class="chip">Перший урок безкоштовно</span>', '<span class="chip chip-neutral">Скоро буде</span>')
     no_program = re.sub(r'<span><b class="num">8</b> уроків у 3 модулях</span>', '', no_program)
     soon_course = no_program.replace(m.group(0), '<div class="card decide">\n<h2 id="decide-title">Скоро буде</h2>' + price +
-                                     '<p class="muted small">Уроки ще готуються. Курс відкриється, щойно з’явиться перший урок.</p>\n      </div>\n    </aside>')
+                                     '<p class="muted small">Уроки ще готуються…</p>\n      </div>\n    </aside>')
     reviews_none = re.sub(r'<div class="rating-sum">.*?</ul>\s*<div><button class="btn btn-secondary" type="button">Показати ще</button></div>',
                           '<p class="muted">Ще немає відгуків</p>', course, flags=re.S)
     reviews_err = re.sub(r'<div class="rating-sum">.*?</ul>\s*<div><button class="btn btn-secondary" type="button">Показати ще</button></div>',
@@ -95,7 +96,8 @@ def build():
                                       '<div class="stack-sm"><button class="btn btn-secondary" type="button">Показати ще</button>' + alert('Не вдалося завантажити відгуки') +
                                       '<button class="btn btn-quiet" type="button">Спробувати ще раз</button></div>')
     screen('client/course', 'Сторінка курсу', [
-        ('', 'A7 · Гість', course),
+        ('', 'A7 · Гість', course.replace('href="../learn/lesson.html" aria-label="Горутини і планувальник Go — безкоштовний урок"', 'href="login.html" aria-label="Горутини і планувальник Go — безкоштовний урок"'), {'description': 'Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.'}),
+        ('guest-free', 'A7 · Гість, безкоштовний курс', box('<h2 id="decide-title">Готові почати?</h2><p class="price-big">Безкоштовно</p><a class="btn btn-primary btn-block" href="login.html">Увійти, щоб записатися</a>')),
         ('checking', 'A1 · Перевіряємо доступ', box('<h2 id="decide-title">Готові почати?</h2>' + price + '<p class="muted small" role="status"><span class="spinner" aria-hidden="true"></span> Перевіряємо доступ…</p>'), {'viewer': 'student'}),
         ('unavailable', 'A2 · Доступ не перевірено', box('<h2 id="decide-title">Готові почати?</h2>' + price + alert('Не вдалося перевірити доступ до курсу.') + '<button class="btn btn-secondary btn-block" type="button">Спробувати ще раз</button>'), {'viewer': 'student'}),
         ('owner', 'A3 · Автор курсу', box('<h2 id="decide-title">Це ваш курс</h2><a class="btn btn-primary btn-block" href="../teach/workspace.html">Редагувати курс</a>'), {'viewer': 'instructor'}),
@@ -109,8 +111,8 @@ def build():
         ('enrol-unverified', 'A8 · Пошту не підтверджено', signed(box('<h2 id="decide-title">Готові почати?</h2><p class="price-big">Безкоштовно</p><button class="btn btn-primary btn-block" type="button">Записатися</button>' + alert('Підтвердіть пошту, щоб записатися на курс.'))), {'viewer': 'student', 'banner': True}),
         ('buy', 'A9 · Купити', signed(box('<h2 id="decide-title">Готові почати?</h2>' + price + '<a class="btn btn-primary btn-block" href="order--pending.html">Купити курс</a>' + facts)), {'viewer': 'student'}),
         ('buy-error', 'A9 · Купити не вдалося', signed(box('<h2 id="decide-title">Готові почати?</h2>' + price + '<button class="btn btn-primary btn-block" type="button">Купити курс</button>' + alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.'))), {'viewer': 'student'}),
-        ('loading', 'Сторінка завантажується', skeleton('Завантажуємо курс', 5)),
-        ('not-found', 'Курс не знайдено', status_page('', 'Курс не знайдено', 'Можливо, його ще не опубліковано.', '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a>', label='404'), {'title': 'Сторінку не знайдено — CourseForge'}),
+        ('loading', 'Сторінка завантажується', skeleton('Завантажуємо курс', 5, h1='Сторінка курсу')),
+        ('not-found', 'Курс не знайдено', status_page('', 'Курс не знайдено', 'Можливо, його ще не опубліковано.', '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a>', label='404'), {'title': 'Сторінку не знайдено'}),
         ('failure', 'Не вдалося завантажити', status_page('', 'Не вдалося завантажити курс', 'Перевірте з’єднання та спробуйте ще раз.', '<a class="btn btn-primary" href="course.html">Спробувати ще раз</a><a class="btn btn-secondary" href="catalog.html">Перейти до каталогу</a>', alert=True)),
         ('reviews-none', 'Відгуків ще немає', reviews_none),
         ('reviews-error', 'Відгуки не завантажились', reviews_err),
@@ -140,11 +142,12 @@ def build():
         ('loading', 'Завантаження', '<div class="narrow"><section class="card order-card" aria-busy="true"><h1>Оплата курсу</h1>' + skeleton('Завантажуємо замовлення…', 3) + '</section></div>'),
         ('error', 'Помилка завантаження', '<div class="narrow"><section class="card order-card"><h1>Оплата курсу</h1>' + alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.') + '<div class="actions">' + back + '</div></section></div>'),
         ('not-found', 'Не знайдено', '<div class="narrow"><section class="card order-card" role="alert"><h1>Замовлення не знайдено</h1><div class="actions"><a class="btn btn-primary" href="catalog.html">До каталогу</a></div></section></div>'),
-        ('session', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3)),
+        ('session', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3, h1='Оплата курсу')),
+        ('session-failed', 'Сеанс не перевірено', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="order--session-failed.html">Спробувати ще раз</a>', h='h1')),
     ], viewer='student', title='Оплата курсу')
 
     # ------------------------------------------------------------ login
-    login_form = lambda pre='', err='': f'''{pre}<form class="form-stack" action="login.html">
+    login_form = lambda pre='', err='': f'''{pre}<form class="form-stack" action="login--2fa.html">
       {field('Електронна пошта', 'email', 'email', placeholder='you@example.com', autocomplete='email', maxlength='254', value='olena@example.com' if err else '')}
       {field('Пароль', 'password', 'password', autocomplete='current-password', maxlength='1024')}
       <div class="row-between">{checkbox('Запам’ятати мене', 'remember')}<a href="password-forgot.html">Забули пароль?</a></div>
@@ -154,11 +157,11 @@ def build():
     <p class="muted small center">Ще не маєте облікового запису? <a href="register.html">Зареєструватися</a></p>'''
     two_fa = lambda backup=False, err='': f'''<h2 class="h-sub">Підтвердіть вхід</h2>
     <p class="muted">Введіть код із застосунку-автентифікатора або резервний код.</p>
-    <form class="form-stack" action="login.html">
+    <form class="form-stack" action="../learn/my-learning.html">
       {field('Резервний код', 'code', placeholder='xxxx-xxxx', autocomplete='one-time-code') if backup else field('Шестизначний код', 'code', inputmode='numeric', autocomplete='one-time-code', placeholder='123456', maxlength='6')}
       {err}
       <button class="btn btn-primary btn-block" type="submit">Підтвердити вхід</button>
-      <button class="btn btn-quiet" type="button">{'Ввести код автентифікатора' if backup else 'Ввести резервний код'}</button>
+      <a class="btn btn-quiet" href="{'login--2fa.html' if backup else 'login--2fa-backup.html'}">{'Ввести код автентифікатора' if backup else 'Ввести резервний код'}</a>
     </form>'''
     screen('client/login', 'Вхід', [
         ('', 'Форма', auth_card('Кабінет студента', 'Вхід у кабінет', 'Введіть пошту та пароль, щоб продовжити навчання.', login_form())),
@@ -169,11 +172,11 @@ def build():
         ('2fa-backup', '2FA: резервний код', auth_card('Кабінет студента', 'Вхід у кабінет', '', two_fa(True))),
         ('2fa-error', '2FA: невірний код', auth_card('Кабінет студента', 'Вхід у кабінет', '', two_fa(err=alert('Код автентифікатора неправильний.')))),
         ('signed-in', 'Уже увійшли', auth_card('Кабінет студента', 'Ви вже увійшли', 'Олена Ковальчук — сеанс активний.', '<a class="btn btn-primary btn-block" href="../learn/my-learning.html">Продовжити</a>'), {'viewer': 'student'}),
-        ('pending', 'Перевіряємо сеанс', '<div class="auth-wrap"><section class="card auth-card">' + skeleton('Перевіряємо сеанс', 3) + '</section></div>'),
+        ('pending', 'Перевіряємо сеанс', '<div class="auth-wrap"><section class="card auth-card">' + skeleton('Перевіряємо сеанс', 3, h1='Вхід у кабінет') + '</section></div>'),
         ('route-error', 'Сеанс не перевірено', status_page('', 'Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-primary" href="login.html">Спробувати ще раз</a>', alert=True)),
     ], title='Вхід')
 
-    reg = lambda err='', email='': f'''<form class="form-stack" action="register.html">
+    reg = lambda err='', email='': f'''<form class="form-stack" action="home--notice.html">
       {field('Ім’я', 'name', autocomplete='name', maxlength='100', value='Олена Ковальчук' if err else '')}
       {field('Електронна пошта', 'email', 'email', placeholder='you@example.com', autocomplete='email', maxlength='254', value=email, error=('Ця пошта вже зареєстрована.' if err == 'taken' else ''))}
       {'<p class="small"><a href="password-forgot.html">Скинути пароль</a></p>' if err == 'taken' else ''}
@@ -226,7 +229,7 @@ def build():
 
     # ------------------------------------------------------------ account
     def account(pw='', em='', tfa=None):
-        tfa = tfa or '''<p>Захист 2FA ще не ввімкнено.</p><div><button class="btn btn-primary" type="button">Увімкнути 2FA</button></div>'''
+        tfa = tfa or '''<p>Захист 2FA ще не ввімкнено.</p><div><a class="btn btn-primary" href="account--2fa-setup.html">Увімкнути 2FA</a></div>'''
         return f'''<div class="page-head measure"><p class="eyebrow">Акаунт</p><h1>Налаштування акаунта</h1></div>
 <div class="settings-grid">
   <section class="card settings-card" aria-labelledby="pw-h">
@@ -255,7 +258,7 @@ def build():
     <div class="qr" role="img" aria-label="QR-код для двофакторної автентифікації"></div>
     {field('Секрет для ручного налаштування', 'secret', textarea=True, readonly=True, required=False, value='JBSWY3DPEHPK3PXP')}
     <form class="form-stack" action="account--2fa-codes.html">{field('Код автентифікатора або резервний код', 'tfacode', inputmode='numeric', autocomplete='one-time-code')}
-    <div class="actions"><button class="btn btn-primary" type="submit">Підтвердити 2FA</button><button class="btn btn-secondary" type="button">Скасувати</button></div></form>'''
+    <div class="actions"><button class="btn btn-primary" type="submit">Підтвердити 2FA</button><a class="btn btn-secondary" href="account.html">Скасувати</a></div></form>'''
     codes = ''.join(f'<li>{c}</li>' for c in ['7f3k-2m9q', 'p8x4-d1za', 'c6v0-r5ty', 'n2b8-h7we', 'q9s3-k4lu', 'z5m1-j8fo', 'e4w7-t2gi', 'u1r6-y9pa', 'h3n5-x0sd', 'b8c2-v6kl'])
     recovery = f'''<p><b>2FA увімкнено.</b> Збережіть ці резервні коди: вдруге їх не буде показано.</p>
     <ol class="codes">{codes}</ol>
@@ -283,11 +286,11 @@ def build():
     hint = 'Можливо, посилання застаріло або сторінку перенесли.'
     toast = '<div class="toast" role="status">' + ICON['info'] + '<p>Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.</p><button class="icon-btn icon-btn-plain" type="button" aria-label="Закрити">' + ICON['x'] + '</button></div>'
     screen('client/not-found', 'Сторінка не знайдена та помилки', [
-        ('', '404 · гість', status_page('', 'Сторінку не знайдено', hint, '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a><a class="btn btn-secondary" href="home.html">На головну</a>', label='404'), {'title': 'Сторінку не знайдено — CourseForge'}),
+        ('', '404 · гість', status_page('', 'Сторінку не знайдено', hint, '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a><a class="btn btn-secondary" href="home.html">На головну</a>', label='404'), {'title': 'Сторінку не знайдено'}),
         ('signed-in', '404 · студент', status_page('', 'Сторінку не знайдено', hint, '<a class="btn btn-primary" href="../learn/my-learning.html">Моє навчання</a><a class="btn btn-secondary" href="catalog.html">Каталог</a>', label='404'), {'viewer': 'student', 'title': 'Сторінку не знайдено — CourseForge'}),
         ('admin-path', '404 · шлях /admin', status_page('', 'Сторінку не знайдено', hint, '<a class="btn btn-primary" href="../admin/courses.html">Повернутися до адміністрування</a>', label='404'), {'viewer': 'student', 'title': 'Сторінку не знайдено — CourseForge'}),
         ('error', 'Помилка сторінки', status_page('', 'Не вдалося відкрити сторінку', 'Оновіть сторінку, щоб спробувати ще раз.', '<a class="btn btn-primary" href="not-found--error.html">Спробувати ще раз</a><a class="btn btn-secondary" href="home.html">На головну</a>', alert=True)),
-        ('session-pending', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3)),
+        ('session-pending', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3, h1='Перевіряємо сеанс')),
         ('session-failed', 'Сеанс не перевірено', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="not-found--session-failed.html">Спробувати ще раз</a>', h='h1')),
         ('signout-failed', 'Вихід не підтверджено', status_page('', 'Сторінку не знайдено', hint, '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a>', label='404'), {'after_main': toast}),
     ], title='Сторінку не знайдено')

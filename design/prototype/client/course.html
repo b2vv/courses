@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Go: конкурентність без болю — CourseForge</title>
+<meta name="description" content="Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.">
 <link rel="stylesheet" href="../styles/prototype.css">
 </head>
 <body>
@@ -12,7 +13,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Сторінка курсу</span>
-  <nav aria-label="Стани екрана"><a href="course.html" aria-current="page">A7 · Гість</a><a href="course--checking.html">A1 · Перевіряємо доступ</a><a href="course--unavailable.html">A2 · Доступ не перевірено</a><a href="course--owner.html">A3 · Автор курсу</a><a href="course--admin.html">A4 · Адміністратор</a><a href="course--member.html">A5 · Учасник</a><a href="course--member-blocked.html">A5 · Учасника обмежено</a><a href="course--report.html">A5 · Скарга на викладача</a><a href="course--report-sent.html">A5 · Скаргу надіслано</a><a href="course--soon.html">A6 · Скоро буде</a><a href="course--enrol.html">A8 · Записатися (безкоштовний)</a><a href="course--enrol-unverified.html">A8 · Пошту не підтверджено</a><a href="course--buy.html">A9 · Купити</a><a href="course--buy-error.html">A9 · Купити не вдалося</a><a href="course--loading.html">Сторінка завантажується</a><a href="course--not-found.html">Курс не знайдено</a><a href="course--failure.html">Не вдалося завантажити</a><a href="course--reviews-none.html">Відгуків ще немає</a><a href="course--reviews-error.html">Відгуки не завантажились</a><a href="course--reviews-more-error.html">Наступна сторінка відгуків не завантажилась</a></nav>
+  <nav aria-label="Стани екрана"><a href="course.html" aria-current="page">A7 · Гість</a><a href="course--guest-free.html">A7 · Гість, безкоштовний курс</a><a href="course--checking.html">A1 · Перевіряємо доступ</a><a href="course--unavailable.html">A2 · Доступ не перевірено</a><a href="course--owner.html">A3 · Автор курсу</a><a href="course--admin.html">A4 · Адміністратор</a><a href="course--member.html">A5 · Учасник</a><a href="course--member-blocked.html">A5 · Учасника обмежено</a><a href="course--report.html">A5 · Скарга на викладача</a><a href="course--report-sent.html">A5 · Скаргу надіслано</a><a href="course--soon.html">A6 · Скоро буде</a><a href="course--enrol.html">A8 · Записатися (безкоштовний)</a><a href="course--enrol-unverified.html">A8 · Пошту не підтверджено</a><a href="course--buy.html">A9 · Купити</a><a href="course--buy-error.html">A9 · Купити не вдалося</a><a href="course--loading.html">Сторінка завантажується</a><a href="course--not-found.html">Курс не знайдено</a><a href="course--failure.html">Не вдалося завантажити</a><a href="course--reviews-none.html">Відгуків ще немає</a><a href="course--reviews-error.html">Відгуки не завантажились</a><a href="course--reviews-more-error.html">Наступна сторінка відгуків не завантажилась</a><a href="course--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -20,14 +21,14 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
-    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
     <details class="header-menu">
       <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
       <div class="header-menu-panel" role="group" aria-label="Меню">
         <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
         <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
       </div>
     </details>
   </div>
@@ -69,7 +70,7 @@
           <li>
             <div class="module-head"><span class="idx" aria-hidden="true">01</span><h3>Основи конкурентності</h3><span class="count">3 уроки</span></div>
             <ol class="lesson-list">
-              <li><span class="idx" aria-hidden="true">1.1</span><span class="title"><a href="../learn/lesson.html" aria-label="Горутини і планувальник Go — безкоштовний урок">Горутини і планувальник Go</a><span class="chip" aria-hidden="true">Безкоштовно</span></span></li>
+              <li><span class="idx" aria-hidden="true">1.1</span><span class="title"><a href="login.html" aria-label="Горутини і планувальник Go — безкоштовний урок">Горутини і планувальник Go</a><span class="chip" aria-hidden="true">Безкоштовно</span></span></li>
               <li><span class="idx" aria-hidden="true">1.2</span><span class="title">Канали: буферизовані й небуферизовані</span></li>
               <li><span class="idx" aria-hidden="true">1.3</span><span class="title">select і таймаути</span></li>
             </ol>

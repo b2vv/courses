@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Налаштування акаунта</span>
-  <nav aria-label="Стани екрана"><a href="account.html">2FA вимкнено</a><a href="account--saved.html">Пароль і пошту змінено</a><a href="account--errors.html">Помилки форм</a><a href="account--2fa-setup.html" aria-current="page">2FA: налаштування</a><a href="account--2fa-codes.html">2FA: резервні коди</a><a href="account--2fa-on.html">2FA увімкнено</a><a href="account--2fa-unknown.html">2FA: стан невідомий</a></nav>
+  <nav aria-label="Стани екрана"><a href="account.html">2FA вимкнено</a><a href="account--saved.html">Пароль і пошту змінено</a><a href="account--errors.html">Помилки форм</a><a href="account--2fa-setup.html" aria-current="page">2FA: налаштування</a><a href="account--2fa-codes.html">2FA: резервні коди</a><a href="account--2fa-on.html">2FA увімкнено</a><a href="account--2fa-unknown.html">2FA: стан невідомий</a><a href="account--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -20,14 +20,14 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
-    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/catalog.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/catalog.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     
     <details class="header-menu">
       <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
       <div class="header-menu-panel" role="group" aria-label="Меню">
         <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
         <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
       </div>
     </details>
   </div>
@@ -38,8 +38,8 @@
   <section class="card settings-card" aria-labelledby="pw-h">
     <div class="settings-card-head"><h2 id="pw-h">Змінити пароль</h2><p class="muted small">Після зміни інші сеанси буде завершено.</p></div>
     <form class="form-stack" action="account.html">
-      <div class="field"><label for="cur">Поточний пароль</label><input class="input" type="password" id="cur" name="cur" required autocomplete="current-password"></div>
-      <div class="field"><label for="new">Новий пароль</label><input class="input" type="password" id="new" name="new" required autocomplete="new-password"></div>
+      <div class="field"><label for="cur">Поточний пароль</label><input class="input" type="password" id="cur" required autocomplete="current-password"></div>
+      <div class="field"><label for="new">Новий пароль</label><input class="input" type="password" id="new" required autocomplete="new-password"></div>
       
       <div><button class="btn btn-primary" type="submit">Змінити пароль</button></div>
     </form>
@@ -47,7 +47,7 @@
   <section class="card settings-card" aria-labelledby="em-h">
     <div class="settings-card-head"><h2 id="em-h">Змінити електронну пошту</h2><p class="muted small">Поточна пошта: <b>olena@example.com</b></p></div>
     <form class="form-stack" action="account.html">
-      <div class="field"><label for="newmail">Нова електронна пошта</label><input class="input" type="email" id="newmail" name="newmail" required autocomplete="email"></div>
+      <div class="field"><label for="newmail">Нова електронна пошта</label><input class="input" type="email" id="newmail" required autocomplete="email"></div>
       
       <div><button class="btn btn-secondary" type="submit">Змінити пошту</button></div>
     </form>
@@ -56,9 +56,9 @@
     <div class="settings-card-head"><h2 id="tfa-h">Двофакторна автентифікація</h2></div>
     <p class="muted">Відскануйте цей QR-код застосунком-автентифікатором або введіть секрет вручну.</p>
     <div class="qr" role="img" aria-label="QR-код для двофакторної автентифікації"></div>
-    <div class="field"><label for="secret">Секрет для ручного налаштування</label><textarea class="textarea" id="secret" name="secret" readonly>JBSWY3DPEHPK3PXP</textarea></div>
-    <form class="form-stack" action="account--2fa-codes.html"><div class="field"><label for="tfacode">Код автентифікатора або резервний код</label><input class="input" type="text" id="tfacode" name="tfacode" required autocomplete="one-time-code" inputmode="numeric"></div>
-    <div class="actions"><button class="btn btn-primary" type="submit">Підтвердити 2FA</button><button class="btn btn-secondary" type="button">Скасувати</button></div></form>
+    <div class="field"><label for="secret">Секрет для ручного налаштування</label><textarea class="textarea" id="secret" readonly>JBSWY3DPEHPK3PXP</textarea></div>
+    <form class="form-stack" action="account--2fa-codes.html"><div class="field"><label for="tfacode">Код автентифікатора або резервний код</label><input class="input" type="text" id="tfacode" required autocomplete="one-time-code" inputmode="numeric"></div>
+    <div class="actions"><button class="btn btn-primary" type="submit">Підтвердити 2FA</button><a class="btn btn-secondary" href="account.html">Скасувати</a></div></form>
   </section>
 </div>
 </main>

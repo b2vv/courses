@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Редактор уроку</span>
-  <nav aria-label="Стани екрана"><a href="lesson-builder.html">Редактор</a><a href="lesson-builder--dirty.html">Незбережені зміни</a><a href="lesson-builder--saved.html">Чернетку збережено</a><a href="lesson-builder--preview.html" aria-current="page">Перегляд</a><a href="lesson-builder--empty.html">Порожній урок</a><a href="lesson-builder--link.html">Додати посилання</a><a href="lesson-builder--conflict.html">Конфлікт</a><a href="lesson-builder--image-error.html">Помилка зображення</a><a href="lesson-builder--loading.html">Завантаження</a><a href="lesson-builder--error.html">Помилка</a></nav>
+  <nav aria-label="Стани екрана"><a href="lesson-builder.html">Редактор</a><a href="lesson-builder--dirty.html">Незбережені зміни</a><a href="lesson-builder--saved.html">Чернетку збережено</a><a href="lesson-builder--preview.html" aria-current="page">Перегляд</a><a href="lesson-builder--empty.html">Порожній урок</a><a href="lesson-builder--link.html">Додати посилання</a><a href="lesson-builder--conflict.html">Конфлікт</a><a href="lesson-builder--image-error.html">Помилка зображення</a><a href="lesson-builder--loading.html">Завантаження</a><a href="lesson-builder--error.html">Помилка</a><a href="lesson-builder--messages.html">Усі повідомлення</a></nav>
   <span class="muted">Лише темна тема</span>
 </div>
 <div class="page-part">
@@ -26,7 +26,7 @@
   </details>
   <p class="topbar-title">Адміністрування</p>
   <span class="identity-name">Ірина Адмін</span>
-  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
   <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
 </header>
 <main id="main" class="admin-content" tabindex="-1">
@@ -36,6 +36,7 @@
 <div class="b-title"><p class="eyebrow">Назва</p><h2>Горутини і планувальник Go</h2><p class="muted small">Go: конкурентність без болю · Основи конкурентності</p></div>
 <div class="preview-pane"><div class="prose">
           <p>Горутина — це легкий потік виконання, яким керує рантайм Go, а не операційна система. Стек горутини починається з кількох кілобайтів і росте за потреби, тому програма може тримати сотні тисяч горутин одночасно.</p>
+          <p>Докладніше — у статті <a href="https://go.dev/doc/effective_go#goroutines" target="_blank" rel="noopener">Effective Go: Goroutines<span class="sr-only"> (відкривається в новій вкладці)</span></a>.</p>
           <h3>Модель G-M-P</h3>
           <ul>
             <li><b>G</b> — горутина: функція й її стек;</li>
@@ -43,11 +44,7 @@
             <li><b>P</b> — логічний процесор, кількість задає <code>GOMAXPROCS</code>.</li>
           </ul>
           <figure class="figure">
-            <div class="figure-art"><svg viewBox="0 0 520 170" role="img" aria-label="Схема: три логічні процесори P, кожен із чергою горутин G, прив’язані до потоків M">
-              <g><rect class="p" x="20" y="60" width="120" height="44" rx="8"/><text x="80" y="87" text-anchor="middle">P0</text><rect class="box" x="20" y="10" width="34" height="34" rx="6"/><text x="37" y="32" text-anchor="middle">G</text><rect class="box" x="62" y="10" width="34" height="34" rx="6"/><text x="79" y="32" text-anchor="middle">G</text><line class="line" x1="80" y1="104" x2="80" y2="124"/><rect class="box" x="45" y="124" width="70" height="34" rx="6"/><text x="80" y="146" text-anchor="middle">M</text></g>
-              <g><rect class="p" x="200" y="60" width="120" height="44" rx="8"/><text x="260" y="87" text-anchor="middle">P1</text><rect class="box" x="200" y="10" width="34" height="34" rx="6"/><text x="217" y="32" text-anchor="middle">G</text><line class="line" x1="260" y1="104" x2="260" y2="124"/><rect class="box" x="225" y="124" width="70" height="34" rx="6"/><text x="260" y="146" text-anchor="middle">M</text></g>
-              <g><rect class="p" x="380" y="60" width="120" height="44" rx="8"/><text x="440" y="87" text-anchor="middle">P2</text><rect class="box" x="380" y="10" width="34" height="34" rx="6"/><text x="397" y="32" text-anchor="middle">G</text><rect class="box" x="422" y="10" width="34" height="34" rx="6"/><text x="439" y="32" text-anchor="middle">G</text><rect class="box" x="464" y="10" width="34" height="34" rx="6"/><text x="481" y="32" text-anchor="middle">G</text><line class="line" x1="440" y1="104" x2="440" y2="124"/><rect class="box" x="405" y="124" width="70" height="34" rx="6"/><text x="440" y="146" text-anchor="middle">M</text></g>
-            </svg></div>
+            <img class="figure-img" src="../assets/gmp-scheduler.svg" alt="Схема: три логічні процесори P, у кожного своя черга горутин G, і кожен прив’язаний до потоку операційної системи M" width="520" height="170">
             <figcaption>Планувальник роздає горутини з локальних черг процесорів P потокам M.</figcaption>
           </figure>
           <div class="task">

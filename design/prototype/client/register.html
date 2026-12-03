@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Реєстрація</span>
-  <nav aria-label="Стани екрана"><a href="register.html" aria-current="page">Форма</a><a href="register--taken.html">Пошта зайнята</a><a href="register--weak.html">Слабкий пароль</a></nav>
+  <nav aria-label="Стани екрана"><a href="register.html" aria-current="page">Форма</a><a href="register--taken.html">Пошта зайнята</a><a href="register--weak.html">Слабкий пароль</a><a href="register--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -20,14 +20,14 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
     <details class="header-menu">
       <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
       <div class="header-menu-panel" role="group" aria-label="Меню">
         <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
         <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
       </div>
     </details>
   </div>
@@ -38,11 +38,11 @@
     <p class="eyebrow">Новий обліковий запис</p>
     <h1>Створити обліковий запис</h1>
     <p class="muted">Після реєстрації ви одразу зможете почати навчання.</p>
-    <form class="form-stack" action="register.html">
-      <div class="field"><label for="name">Ім’я</label><input class="input" type="text" id="name" name="name" required autocomplete="name" maxlength="100"></div>
-      <div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email" maxlength="254"></div>
+    <form class="form-stack" action="home--notice.html">
+      <div class="field"><label for="name">Ім’я</label><input class="input" type="text" id="name" required autocomplete="name" maxlength="100"></div>
+      <div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" placeholder="you@example.com" required autocomplete="email" maxlength="254"></div>
       
-      <div class="field"><label for="password">Пароль</label><input class="input" type="password" id="password" name="password" required autocomplete="new-password" maxlength="128"></div>
+      <div class="field"><label for="password">Пароль</label><input class="input" type="password" id="password" required autocomplete="new-password" maxlength="128"></div>
       <button class="btn btn-primary btn-block" type="submit">Зареєструватися</button>
     </form>
     <p class="muted small center">Вже маєте обліковий запис? <a href="login.html">Увійти</a></p>

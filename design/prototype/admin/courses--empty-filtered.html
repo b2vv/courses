@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Курси (адмінка)</span>
-  <nav aria-label="Стани екрана"><a href="courses.html">Список (адміністратор)</a><a href="courses--instructor.html">Список (викладач, свої курси)</a><a href="courses--create.html">Створити курс</a><a href="courses--create-errors.html">Створити: помилки</a><a href="courses--delete.html">Видалити чернетку</a><a href="courses--deleted.html">Курс видалено</a><a href="courses--loading.html">Завантаження</a><a href="courses--error.html">Помилка</a><a href="courses--empty.html">Курсів ще немає</a><a href="courses--empty-filtered.html" aria-current="page">Нічого не знайдено</a><a href="courses--not-found.html">404 в адмінці</a></nav>
+  <nav aria-label="Стани екрана"><a href="courses.html">Список (адміністратор)</a><a href="courses--instructor.html">Список (викладач, свої курси)</a><a href="courses--create.html">Створити курс</a><a href="courses--create-errors.html">Створити: помилки</a><a href="courses--delete.html">Видалити чернетку</a><a href="courses--deleted.html">Курс видалено</a><a href="courses--loading.html">Завантаження</a><a href="courses--error.html">Помилка</a><a href="courses--empty.html">Курсів ще немає</a><a href="courses--empty-filtered.html" aria-current="page">Нічого не знайдено</a><a href="courses--not-found.html">404 в адмінці</a><a href="courses--messages.html">Усі повідомлення</a></nav>
   <span class="muted">Лише темна тема</span>
 </div>
 <div class="page-part">
@@ -26,11 +26,11 @@
   </details>
   <p class="topbar-title">Адміністрування</p>
   <span class="identity-name">Ірина Адмін</span>
-  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
   <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
 </header>
 <main id="main" class="admin-content" tabindex="-1">
-<div class="admin-head"><div class="page-head"><p class="eyebrow">Керування вмістом</p><h1>Курси</h1><p class="muted">Керуйте курсами, доступами й публікаціями в одному місці.</p></div><div class="actions"><a class="btn btn-primary" href="courses--create.html">Створити курс</a></div></div><dl class="summary-strip" aria-label="Підсумок курсів"><div><dt>Курси</dt><dd class="num">5</dd></div><div><dt>Опубліковано</dt><dd class="num">3</dd></div><div><dt>Чернеток</dt><dd class="num">1</dd></div></dl><div class="filter-bar"><search><form class="search-row" action="courses.html"><div class="field"><label for="q">Пошук курсів</label><input class="input" type="search" id="q" name="q" placeholder="Назва курсу" value="rust"></div><button class="btn btn-secondary" type="submit">Знайти</button></form></search>
+<div class="admin-head"><div class="page-head"><p class="eyebrow">Керування вмістом</p><h1>Курси</h1><p class="muted">Керуйте курсами, доступами й публікаціями в одному місці.</p></div><div class="actions"><a class="btn btn-primary" href="courses--create.html">Створити курс</a></div></div><dl class="summary-strip" aria-label="Підсумок курсів"><div><dt>Курси</dt><dd class="num">5</dd></div><div><dt>Опубліковано</dt><dd class="num">3</dd></div><div><dt>Чернеток</dt><dd class="num">1</dd></div></dl><div class="filter-bar"><search><form class="search-row" action="courses.html"><div class="field"><label for="q">Пошук курсів</label><input class="input" type="search" id="q" placeholder="Назва курсу" value="rust"></div><button class="btn btn-secondary" type="submit">Знайти</button></form></search>
 <fieldset class="segmented"><legend class="sr-only">Фільтр за статусом курсу</legend><label class="seg-item"><input type="radio" name="status" checked><span>Усі</span></label><label class="seg-item"><input type="radio" name="status"><span>Чернетка</span></label><label class="seg-item"><input type="radio" name="status"><span>Опубліковано</span></label><label class="seg-item"><input type="radio" name="status"><span>В архіві</span></label></fieldset><span class="muted small">Курсів: 5</span></div><div class="state" role="status">
   <span class="state-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>
   <h2>Курсів не знайдено</h2>

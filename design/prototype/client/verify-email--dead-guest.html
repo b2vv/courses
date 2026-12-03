@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Підтвердження пошти</span>
-  <nav aria-label="Стани екрана"><a href="verify-email.html">Підтверджено (студент)</a><a href="verify-email--guest.html">Підтверджено (гість)</a><a href="verify-email--offline.html">Немає з’єднання</a><a href="verify-email--checking.html">Перевіряємо</a><a href="verify-email--already.html">Уже підтверджено</a><a href="verify-email--dead-guest.html" aria-current="page">Посилання не працює (гість)</a><a href="verify-email--dead-signed.html">Посилання не працює (студент)</a><a href="verify-email--rate-limited.html">Забагато спроб</a><a href="verify-email--failed.html">Інша помилка</a></nav>
+  <nav aria-label="Стани екрана"><a href="verify-email.html">Підтверджено (студент)</a><a href="verify-email--guest.html">Підтверджено (гість)</a><a href="verify-email--offline.html">Немає з’єднання</a><a href="verify-email--checking.html">Перевіряємо</a><a href="verify-email--already.html">Уже підтверджено</a><a href="verify-email--dead-guest.html" aria-current="page">Посилання не працює (гість)</a><a href="verify-email--dead-signed.html">Посилання не працює (студент)</a><a href="verify-email--rate-limited.html">Забагато спроб</a><a href="verify-email--failed.html">Інша помилка</a><a href="verify-email--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -20,14 +20,14 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
     <details class="header-menu">
       <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
       <div class="header-menu-panel" role="group" aria-label="Меню">
         <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
         <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
       </div>
     </details>
   </div>
@@ -38,7 +38,7 @@
     <p class="eyebrow">Підтвердження пошти</p>
     <h1>Посилання не працює</h1>
     <p class="muted">Посилання недійсне або вже використане.</p>
-    <form class="form-stack" action="verify-email.html"><div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" name="email" placeholder="you@example.com" required maxlength="254"></div><button class="btn btn-primary" type="submit">Надіслати лист знову</button></form>
+    <form class="form-stack" action="verify-email.html"><div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" placeholder="you@example.com" required maxlength="254"></div><button class="btn btn-primary" type="submit">Надіслати лист знову</button></form>
   </section>
 </div>
 </main>

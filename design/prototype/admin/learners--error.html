@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Учні</span>
-  <nav aria-label="Стани екрана"><a href="learners.html">Картки учнів</a><a href="learners--course-filter.html">Фільтр за курсом</a><a href="learners--empty.html">Учнів немає</a><a href="learners--loading.html">Завантаження</a><a href="learners--error.html" aria-current="page">Помилка (напр. викладач на /admin)</a></nav>
+  <nav aria-label="Стани екрана"><a href="learners.html">Картки учнів</a><a href="learners--course-filter.html">Фільтр за курсом</a><a href="learners--empty.html">Учнів немає</a><a href="learners--loading.html">Завантаження</a><a href="learners--error.html" aria-current="page">Помилка (напр. викладач на /admin)</a><a href="learners--messages.html">Усі повідомлення</a></nav>
   <span class="muted">Лише темна тема</span>
 </div>
 <div class="page-part">
@@ -26,11 +26,11 @@
   </details>
   <p class="topbar-title">Адміністрування</p>
   <span class="identity-name">Ірина Адмін</span>
-  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
   <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
 </header>
 <main id="main" class="admin-content" tabindex="-1">
-<div class="admin-head"><div class="page-head"><p class="eyebrow">Досвід навчання</p><h1>Учні</h1><p class="muted">Допомагайте учням рухатися від першого уроку до результату.</p></div></div><div class="filter-bar"><search><form class="search-row" action="learners.html"><div class="field"><label for="lq">Пошук за ім’ям</label><input class="input" type="search" id="lq" name="lq" placeholder="Ім’я учня"></div><div class="field field-inline"><label for="lstate">Стан участі</label><select class="select" id="lstate"><option>Усі</option><option>Активний</option><option>Заблокований</option></select></div><button class="btn btn-secondary" type="submit">Шукати</button></form></search></div><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Немає прав на перегляд учнів.</p></div><div><button class="btn btn-secondary" type="button">Спробувати ще раз</button></div>
+<div class="admin-head"><div class="page-head"><p class="eyebrow">Досвід навчання</p><h1>Учні</h1><p class="muted">Допомагайте учням рухатися від першого уроку до результату.</p></div></div><div class="filter-bar"><search><form class="search-row" action="learners.html"><div class="field"><label for="lq">Пошук за ім’ям</label><input class="input" type="search" id="lq" placeholder="Ім’я учня"></div><div class="field field-inline"><label for="lstate">Стан участі</label><select class="select" id="lstate"><option>Усі</option><option>Активний</option><option>Заблокований</option></select></div><button class="btn btn-secondary" type="submit">Шукати</button></form></search></div><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Немає прав на перегляд учнів.</p></div><div><button class="btn btn-secondary" type="button">Спробувати ще раз</button></div>
 </main>
 </div>
 </div>

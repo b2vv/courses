@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Робоче місце курсу</span>
-  <nav aria-label="Стани екрана"><a href="workspace.html">Робоче місце</a><a href="workspace--report.html">Поскаржитися на учня</a><a href="workspace--report-sent.html" aria-current="page">Скаргу надіслано</a><a href="workspace--block-error.html">Помилка блокування</a><a href="workspace--empty.html">Порожні списки</a><a href="workspace--failure.html">Не вдалося завантажити</a><a href="workspace--index.html">/teach без курсу (порожньо, так у продукті)</a></nav>
+  <nav aria-label="Стани екрана"><a href="workspace.html">Робоче місце</a><a href="workspace--report.html">Поскаржитися на учня</a><a href="workspace--report-sent.html" aria-current="page">Скаргу надіслано</a><a href="workspace--block-error.html">Помилка блокування</a><a href="workspace--empty.html">Порожні списки</a><a href="workspace--failure.html">Не вдалося завантажити</a><a href="workspace--index.html">/teach без курсу (порожньо, так у продукті)</a><a href="workspace--messages.html">Усі повідомлення</a></nav>
   <span class="muted">Лише темна тема</span>
 </div>
 <div class="page-part">
@@ -26,7 +26,7 @@
   </details>
   <p class="topbar-title">Кабінет викладача</p>
   <span class="identity-name">Віктор Коваленко</span>
-  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
   <a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
 </header>
 <main id="main" class="admin-content" tabindex="-1">
@@ -41,9 +41,9 @@
 <section class="card ed-card" aria-labelledby="w-com"><h2 id="w-com">Коментарі курсу</h2><ul class="feed"><li><p class="small muted">Горутини і планувальник Go · 3:05 · 2 груд. 2026, 18:40</p><p><b>Андрій Мельник:</b> Чому runtime.Gosched() майже ніколи не потрібен у сучасному Go?</p></li><li><p class="small muted">Пакет context на практиці · 1 груд. 2026, 09:15</p><p><b>Олена Ковальчук:</b> А якщо контекст скасовано всередині транзакції?</p></li></ul><div><button class="btn btn-secondary" type="button">Показати ще</button></div></section>
 <section class="card ed-card" aria-labelledby="w-roster"><h2 id="w-roster">Учасники</h2><ul class="queue-list"><li class="card roster-card"><h3>Олена Ковальчук</h3><p class="small">Активний · <span class="muted">Записався: 12 лист. 2026, 10:20</span></p>
 <span class="progress" role="progressbar" aria-label="38% пройдено" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:38%"></span></span><span class="muted small num">38% пройдено</span>
-<div class="actions"><button class="btn btn-danger" type="button">Заблокувати</button><button class="btn btn-quiet" type="button">Поскаржитися</button></div></li><li class="card roster-card"><h3>Андрій Мельник</h3><p class="small">Заблокований · <span class="muted">Записався: 12 лист. 2026, 10:20</span></p>
+<div class="actions"><button class="btn btn-danger" type="button">Заблокувати</button><a class="btn btn-quiet" href="workspace--report.html">Поскаржитися</a></div></li><li class="card roster-card"><h3>Андрій Мельник</h3><p class="small">Заблокований · <span class="muted">Записався: 12 лист. 2026, 10:20</span></p>
 <span class="progress" role="progressbar" aria-label="72% пройдено" aria-valuenow="72" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:72%"></span></span><span class="muted small num">72% пройдено</span>
-<div class="actions"><button class="btn btn-secondary" type="button">Розблокувати</button><button class="btn btn-quiet" type="button">Поскаржитися</button></div></li></ul><p class="small" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Скаргу надіслано</p></section>
+<div class="actions"><button class="btn btn-secondary" type="button">Розблокувати</button><a class="btn btn-quiet" href="workspace--report.html">Поскаржитися</a></div></li></ul><p class="small" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Скаргу надіслано</p></section>
 </div>
 </main>
 </div>

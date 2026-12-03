@@ -67,7 +67,7 @@ def build():
             if s == 'published':
                 acts += iconbtn('eye', f'Переглянути курс «{t}»', href='../client/course.html')
             if s == 'draft':
-                acts += iconbtn('trash', f'Видалити чернетку «{t}»', 'danger')
+                acts += iconbtn('trash', f'Видалити чернетку «{t}»', 'danger', href='courses--delete.html')
             out.append(f'<tr><th scope="row"><a class="cell-title" href="course-editor.html">{t}</a><span class="muted small">уроків: {l}</span></th>'
                        f'<td>{pill(*st[s])}</td><td class="num">{n}</td><td class="num">{p}</td><td class="muted small num">{d}</td><td><span class="row-actions">{acts}</span></td></tr>')
         return ''.join(out)
@@ -75,7 +75,7 @@ def build():
     def course_table(data):
         return f'''<div class="table-wrap" role="region" aria-label="Курси" tabindex="0">
 <table class="data-table"><caption class="sr-only">Курси</caption>
-<thead><tr><th scope="col"><button class="sort" type="button" aria-label="Сортувати за назвою">Назва</button></th><th scope="col">Статус</th><th scope="col"><button class="sort" type="button">Студенти</button></th><th scope="col"><button class="sort" type="button">Ціна</button></th><th scope="col"><button class="sort" type="button" aria-sort="descending">Оновлено ↓</button></th><th scope="col"><span class="sr-only">Дії</span></th></tr></thead>
+<thead><tr><th scope="col"><button class="sort" type="button" aria-label="Сортувати за назвою">Назва</button></th><th scope="col">Статус</th><th scope="col"><button class="sort" type="button">Студенти</button></th><th scope="col"><button class="sort" type="button">Ціна</button></th><th scope="col" aria-sort="descending"><button class="sort" type="button">Оновлено ↓</button></th><th scope="col"><span class="sr-only">Дії</span></th></tr></thead>
 <tbody>{course_rows(data)}</tbody></table></div>
 <nav class="pager" aria-label="Сторінки курсів"><span class="muted num">Сторінка 1 з 1</span><span class="pager-links"><button class="btn btn-secondary" type="button" disabled>Назад</button><button class="btn btn-secondary" type="button" disabled>Далі</button></span></nav>'''
 
@@ -174,9 +174,9 @@ def build():
         name = '<p class="muted small">goroutines-scheduler.mp4</p>'
         states = {
             'none': (pill('Немає відео', 'neutral'), '', '<label class="btn btn-secondary file-btn">Завантажити відео<input type="file" accept="video/mp4,video/quicktime,video/x-matroska"></label><p class="muted small">MP4, MOV або MKV, до 2 ГіБ.</p>'),
-            'uploading': (pill('Завантаження', 'neutral'), name + '<div class="meter"><span class="small">Завантаження відео</span><progress value="62" max="100">62%</progress><span class="small muted num">62% · 1,24 з 2,00 ГіБ</span></div>', ''),
+            'uploading': (pill('Завантаження', 'neutral'), name + '<div class="meter"><span class="small" id="up-l">Завантаження відео</span><progress value="62" max="100" aria-labelledby="up-l">62%</progress><span class="small muted num">62% · 1,24 з 2,00 ГіБ</span></div>', ''),
             'interrupted': (pill('Завантаження', 'neutral'), name + '<p class="callout callout-warning small">' + ICON['info'] + 'Завантаження перервано. Оберіть той самий файл, щоб продовжити, або скасуйте й почніть знову.</p>', '<label class="btn btn-secondary file-btn">Обрати файл для продовження<input type="file"></label><button class="btn btn-danger" type="button">Скасувати завантаження</button>'),
-            'processing': (pill('Обробка', 'neutral'), name + '<div class="meter"><span class="small">Обробка відео</span><progress max="100"></progress></div>', ''),
+            'processing': (pill('Обробка', 'neutral'), name + '<div class="meter"><span class="small" id="pr-l">Обробка відео</span><progress max="100" aria-labelledby="pr-l"></progress></div>', ''),
             'awaiting': (pill('Очікує аудіодоріжку', 'warning'), name + '<p class="muted small">Відео оброблено, але в ньому немає звуку. Додайте аудіодоріжку нижче, щоб урок можна було переглядати.</p>', '<label class="btn btn-secondary file-btn">Замінити відео<input type="file"></label>'),
             'ready': (pill('Готово', 'success'), name, '<label class="btn btn-secondary file-btn">Замінити відео<input type="file"></label>'),
             'failed': (pill('Помилка', 'danger'), name + '<p class="callout callout-error small" role="alert">' + ICON['alert'] + 'Формат вихідного файла не підтримується.</p>', '<label class="btn btn-secondary file-btn">Завантажити відео<input type="file"></label><button class="btn btn-secondary" type="button">Повторити обробку відео</button>'),
@@ -187,7 +187,7 @@ def build():
     audio = f'''<section class="sub-card" aria-label="Аудіодоріжки"><h4>Аудіодоріжки</h4>
       <ul class="track-list">
         <li><span><b>Українська</b> {pill('Готово', 'success')} {pill('За замовчуванням', 'outline')}</span><label class="checkbox"><input type="checkbox" role="switch"><span>Кілька мов</span></label><span class="row-actions"><button class="btn btn-quiet" type="button">Змінити</button></span><p class="muted small full">Остання готова доріжка: щоб її видалити, спершу додайте іншу.</p></li>
-        <li><span><b>English</b> {pill('Обробка', 'neutral')}</span><div class="meter full"><span class="small">Обробка доріжки English</span><progress max="100"></progress></div></li>
+        <li><span><b>Англійська</b> {pill('Обробка', 'neutral')}</span><div class="meter full"><span class="small" id="tr-l">Обробка доріжки Англійська</span><progress max="100" aria-labelledby="tr-l"></progress></div></li>
       </ul>
       <fieldset class="add-track"><legend>Нова аудіодоріжка</legend>
         <div class="field"><label for="tl">Мова доріжки</label><select class="select" id="tl"><option>Польська</option><option>Німецька</option><option>Французька</option><option>Іспанська</option><option>Не визначено</option></select></div>
@@ -204,19 +204,20 @@ def build():
         (1, 0, 4200, '0:00.0', '0:04.2', 'Сьогодні подивимося, як Go запускає горутини.'),
         (2, 4200, 9800, '0:04.2', '0:09.8', 'Горутина не є потоком операційної системи.')])
     languages = f'''<section class="sub-card" aria-label="Мови уроку"><div class="card-head"><h4>Мови уроку</h4><span class="chip chip-outline">Зберігається одразу</span></div>
-      <nav class="tabs tabs-sm" aria-label="Мови транскрипту"><a href="#" aria-current="page">Українська · За замовчуванням</a><a href="#">English</a></nav>
+      <nav class="tabs tabs-sm" aria-label="Мови транскрипту"><a href="#" aria-current="page">Українська · За замовчуванням</a><a href="course-editor--lessons.html">Англійська</a></nav>
       <div class="asr"><h5>Розпізнавання мовлення</h5><p class="small" role="status">{pill('Чернетка готова', 'success')}</p><div class="actions"><button class="btn btn-secondary" type="button">Завантажити чернетку в редактор</button><button class="btn btn-quiet" type="button">Перегенерувати транскрипт</button></div></div>
       <div class="transcript-editor"><h5>Транскрипт уроку</h5><ol class="t-rows">{lines}</ol>
         <div class="actions"><button class="btn btn-secondary" type="button">{ic('plus')}Додати репліку</button><button class="btn btn-primary" type="button">Зберегти транскрипт</button></div></div>
     </section>'''
 
-    def lesson_row(n, title, video='ready', open_=False, preview=False, transcript=True, saved=True):
+    def lesson_row(n, title, video='ready', open_=False, preview=False, transcript=True, saved=True, langs=True):
         summary = (f'<span class="chip chip-neutral">Відео: {dict(ready="Готово", none="Немає відео", processing="Обробка", failed="Помилка", awaiting="Очікує аудіодоріжку", uploading="Завантаження", interrupted="Завантаження")[video]}</span>'
                    f'<span class="chip chip-neutral">Транскрипт: {"Є" if transcript else "Немає"}</span>')
         link = '<a href="lesson-builder.html">Редагувати вміст уроку</a>' if saved else ''
         body = ''
         if open_:
-            body = f'<div class="lesson-body">{video_card(video)}{audio if video == "ready" else ""}{languages if video == "ready" else ""}<div class="row-actions">{iconbtn("up", f"Перемістити урок {n} у модулі 1 вище")}{iconbtn("down", f"Перемістити урок {n} у модулі 1 нижче")}{iconbtn("trash", f"Видалити урок {n} у модулі 1", "danger")}</div></div>'
+            up = iconbtn("up", f"Перемістити урок {n} у модулі 1 вище") if n > 1 else ''
+            body = f'<div class="lesson-body">{video_card(video)}{audio if video == "ready" else ""}{languages if video == "ready" and langs else ""}<div class="row-actions">{up}{iconbtn("down", f"Перемістити урок {n} у модулі 1 нижче")}{iconbtn("trash", f"Видалити урок {n} у модулі 1", "danger")}</div></div>'
         return f'''<fieldset class="lesson-row"><legend><h3>Урок {n}</h3></legend>
       {field(f'Назва уроку {n} у модулі 1', f'l{n}', value=title, maxlength='200')}
       <label class="checkbox"><input type="checkbox"{" checked" if preview else ""}><span>Відкритий до покупки — урок {n}, модуль 1</span></label>
@@ -234,7 +235,7 @@ def build():
 <section class="card ed-card" aria-labelledby="prog-h"><div class="card-head"><h2 id="prog-h">Модулі та уроки</h2><span class="muted small">3 модулі</span></div>
   <fieldset class="module"><legend class="sr-only">Модуль 1</legend>
     <div class="module-bar">{field('Назва модуля 1', 'm1', value='Основи конкурентності', maxlength='200')}<span class="row-actions">{iconbtn('down', 'Перемістити модуль 1 нижче')}{iconbtn('trash', 'Видалити модуль 1', 'danger')}</span></div>
-    {lesson_row(1, 'Горутини і планувальник Go', lesson1, open_=True, preview=True)}
+    {lesson_row(1, 'Горутини і планувальник Go', lesson1, open_=True, preview=True, langs=not instructor)}
     {lesson_row(2, 'Канали: буферизовані й небуферизовані', lesson2, transcript=False)}
     {lesson_row(3, 'select і таймаути', 'processing', transcript=False)}
     <div><button class="btn btn-secondary" type="button">{ic('plus')}Додати урок до модуля 1</button></div>
@@ -274,7 +275,7 @@ def build():
         ('access-done', 'Доступ видано', grant('<p class="callout callout-success" role="status">' + ICON['check'] + 'Доступ видано: Андрій Мельник.</p>')),
         ('access-error', 'Доступ уже є', grant('<p class="callout callout-error" role="alert">' + ICON['alert'] + 'У цього користувача вже є доступ до курсу.</p>')),
         ('access-instructor', 'Доступ · викладач (порожньо, так у продукті)', ed_head('published') + tabs('Доступ') + '<div class="editor-stack"></div>', {'viewer': 'instructor'}),
-        ('loading', 'Завантаження', skeleton('Завантажуємо редактор курсу', 5)),
+        ('loading', 'Завантаження', skeleton('Завантажуємо редактор курсу', 7, h1='Редактор курсу')),
     ], surface='admin', viewer='admin', current='courses', area='admin', title='Редактор курсу')
 
     # ============================================================ lesson document builder
@@ -299,7 +300,7 @@ def build():
             content = empty_state('У цьому уроці ще немає секцій', 'Оберіть тип у палітрі «Додати секцію» нижче, щоб почати наповнювати урок.', icon='book') + f'<fieldset class="palette"><legend>Додати секцію</legend>{palette}</fieldset>'
         else:
             content = f'<ol class="b-sections">{sections}</ol><fieldset class="palette"><legend>Додати секцію</legend>{palette}</fieldset>'
-        status = 'Є незбережені зміни · 5' if msg == 'dirty' else 'Збережено · 5'
+        status = 'Є незбережені зміни · 5' if msg == 'dirty' else ('Збережено · 0' if empty else 'Збережено · 5')
         note = '' if msg in ('', 'dirty') else msg
         return f'''{page_head('Документ уроку', 'Редактор уроку', 'Створіть урок, який хочеться читати.', '<button class="btn btn-secondary" type="button">Зберегти чернетку</button><button class="btn btn-primary" type="button">Опублікувати ›</button>')}
 <div class="b-meta">{segmented('Режим перегляду', ['Редактор', 'Перегляд'], 'Перегляд' if mode == 'preview' else 'Редактор', 'mode')}<span class="save-dot{" dirty" if msg == "dirty" else ""}">{status}</span></div>
@@ -355,7 +356,7 @@ def build():
     screen('admin/analytics', 'Аналітика', [
         ('', 'Знімок платформи', analytics),
         ('trend-empty', 'Тренд без даних', analytics.replace(chart, '<p class="muted center chart-empty">Немає даних у цьому вікні</p>')),
-        ('loading', 'Завантаження', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + skeleton('Завантаження аналітики', 5)),
+        ('loading', 'Завантаження', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + skeleton('Завантаження аналітики', 6)),
         ('error', 'Помилка', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + error_state('Не вдалося завантажити аналітику', 'Перезавантажте сторінку, щоб спробувати ще раз.', '<button class="btn btn-secondary" type="button">Спробувати ще раз</button>')),
         ('degraded', 'Залежність недоступна', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + error_state('Аналітика тимчасово недоступна', 'Залежність недоступна. Спробуйте пізніше.', '<button class="btn btn-secondary" type="button">Спробувати ще раз</button>')),
     ], surface='admin', viewer='admin', current='analytics', area='admin', title='Аналітика')
@@ -381,7 +382,7 @@ def build():
 {segmented('Фільтр за статусом користувача', ['Усі', 'Активний', 'Заблокований', 'Видалений'], 'Усі', 'ustatus')}
 <div class="field field-inline"><label for="role">Фільтр за роллю</label><select class="select" id="role"><option>Усі ролі</option><option>Студент</option><option>Викладач</option><option>Адміністратор</option></select></div><span class="muted small">Користувачів: 5</span></div>'''
     utable = f'''<div class="table-wrap" role="region" aria-label="Користувачі" tabindex="0"><table class="data-table"><caption class="sr-only">Користувачі</caption>
-<thead><tr><th scope="col"><button class="sort" type="button" aria-sort="ascending">Користувач ↑</button></th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col"><button class="sort" type="button">Оновлено</button></th><th scope="col"><span class="sr-only">Дії</span></th></tr></thead><tbody>{user_rows()}</tbody></table></div>
+<thead><tr><th scope="col" aria-sort="ascending"><button class="sort" type="button">Користувач ↑</button></th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col"><button class="sort" type="button">Оновлено</button></th><th scope="col"><span class="sr-only">Дії</span></th></tr></thead><tbody>{user_rows()}</tbody></table></div>
 <nav class="pager" aria-label="Сторінки користувачів"><span class="muted num">Сторінка 1 з 1</span><span class="pager-links"><button class="btn btn-secondary" type="button" disabled>Назад</button><button class="btn btn-secondary" type="button" disabled>Далі</button></span></nav>'''
     reset = dialog('Новий пароль для Андрій Мельник', f'<form class="dialog-form">{field("Новий пароль", "np", "password", hint="Від 1 до 1024 байтів.", autocomplete="new-password")}<div class="dialog-actions"><button class="btn btn-secondary" type="button">Закрити</button><button class="btn btn-primary" type="submit">Зберегти новий пароль</button></div></form>')
     screen('admin/users', 'Користувачі', [
@@ -477,7 +478,7 @@ def build():
         btn = '<button class="btn btn-danger" type="button">Заблокувати</button>' if state == 'active' else '<button class="btn btn-secondary" type="button">Розблокувати</button>'
         return f'''<li class="card roster-card"><h3>{name}</h3><p class="small">{"Активний" if state == "active" else "Заблокований"} · <span class="muted">Записався: 12 лист. 2026, 10:20</span></p>
 <span class="progress" role="progressbar" aria-label="{p}% пройдено" aria-valuenow="{p}" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:{p}%"></span></span><span class="muted small num">{p}% пройдено</span>
-<div class="actions">{btn}<button class="btn btn-quiet" type="button">Поскаржитися</button></div></li>'''
+<div class="actions">{btn}<a class="btn btn-quiet" href="workspace--report.html">Поскаржитися</a></div></li>'''
 
     def workspace(extra='', roster_note='', comments=None, queue=None, roster=None):
         lessons = '''<section class="card ed-card" aria-labelledby="w-prog"><h2 id="w-prog">Модулі та уроки</h2><p class="muted small">Go: конкурентність без болю</p>

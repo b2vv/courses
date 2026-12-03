@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import html
 import pathlib
+import sys
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'src'
+sys.path.insert(0, str(ROOT / 'tools'))
 PAGES: list[dict] = []  # every written page, for the map
 
 THEME_BTN = ("<button type=\"button\" onclick=\"var r=document.documentElement;"
@@ -59,7 +61,7 @@ def client_header(path: str, viewer: str, current: str) -> str:
     nav_html = ''.join(
         f'<a href="{L(h)}"{" aria-current=\"page\"" if key == current else ""}>{t}</a>' for h, t, key in nav)
     lang = ('<fieldset class="lang-switch"><legend>Language / Мова</legend>'
-            '<button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>')
+            '<button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>')
     if viewer == 'guest':
         ident = f'<a class="btn btn-primary" href="{L("client/login.html")}">Увійти</a>'
         ident_menu = f'<a class="btn btn-primary btn-block" href="{L("client/login.html")}">Увійти</a>'
@@ -70,7 +72,7 @@ def client_header(path: str, viewer: str, current: str) -> str:
         if viewer == 'admin':
             extra = f'<a class="btn btn-quiet" href="{L("admin/courses.html")}">В адмінку</a>'
         if viewer == 'instructor':
-            extra = f'<a class="btn btn-quiet" href="{L("teach/workspace.html")}">Кабінет викладача</a>'
+            extra = f'<a class="btn btn-quiet" href="{L("teach/workspace--index.html")}">Кабінет викладача</a>'
         ident = (f'<span class="identity-name">{name}</span>'
                  f'<a class="btn btn-quiet" href="{L("client/account.html")}">Акаунт</a>{extra}'
                  f'<a class="btn btn-quiet" href="{L("client/catalog.html")}">Вийти</a>')
@@ -137,7 +139,7 @@ def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_fil
 
 def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[str, str]],
           surface: str = 'client', viewer: str = 'guest', current: str = '', banner: bool = False,
-          after_main: str = '', area: str = 'client', group: str = '') -> None:
+          after_main: str = '', area: str = 'client', group: str = '', description: str = '') -> None:
     css = rel(path, 'styles/prototype.css')
     if surface == 'client':
         chrome_top = client_header(path, viewer, current) + (banner_unverified() if banner else '')
@@ -150,14 +152,14 @@ def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[s
         html_attr = ' data-theme="dark" data-surface="admin"'
         body_cls = ' class="admin-body"'
     # an open dialog makes the rest of the page inert, as the modal does in the product
-    inert = ' inert' if 'role="dialog"' in after_main else ''
+    inert = ''  # showModal() makes the page behind an open dialog inert
     page_part = f'<div class="page-part"{inert}>\n{chrome_top}\n{main}\n{chrome_bottom}\n</div>'
     page = f'''<!doctype html>
 <html lang="uk"{html_attr}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{esc(title)}</title>
+<title>{esc(title)}</title>{f'{chr(10)}<meta name="description" content="{esc(description)}">' if description else ''}
 <link rel="stylesheet" href="{css}">
 </head>
 <body{body_cls}>
@@ -176,6 +178,9 @@ def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[s
 
 def screen(base: str, screen_name: str, variants: list, title: str = '', **kw) -> None:
     """variants: (suffix or '', state label, body[, overrides]). Writes base.html and base--suffix.html."""
+    from msgs import MSG  # noqa: PLC0415
+    if base in MSG and not any(v[0] == 'messages' for v in variants):
+        variants = list(variants) + [('messages', 'Усі повідомлення', '<div class="page-head"><h1>' + screen_name + ': повідомлення</h1></div>' + messages(MSG[base]))]
     files = [(f'{base}.html' if not v[0] else f'{base}--{v[0]}.html', v[1]) for v in variants]
     for v, (f, _) in zip(variants, files):
         extra = v[3] if len(v) > 3 else {}
@@ -216,9 +221,10 @@ def error_state(title, text, action='', h='h2'):
 </div>'''
 
 
-def skeleton(label, lines=3):
-    bars = ''.join(f'<span class="skeleton" style="inline-size:{w}%"></span>' for w in (90, 70, 80, 60, 75)[:lines])
-    return f'<div class="skeleton-block" role="status" aria-busy="true"><span class="sr-only">{label}</span>{bars}<p class="muted small" aria-hidden="true">{label}</p></div>'
+def skeleton(label, lines=3, h1=''):
+    bars = ''.join(f'<span class="skeleton" style="inline-size:{w}%"></span>' for w in (90, 70, 80, 60, 75, 85, 65)[:lines])
+    head = f'<h1 class="sr-only">{h1}</h1>' if h1 else ''
+    return f'{head}<div class="skeleton-block" role="status" aria-busy="true"><span class="sr-only">{label}</span>{bars}<p class="muted small" aria-hidden="true">{label}</p></div>'
 
 
 def field(label, fid, typ='text', *, placeholder='', hint='', error='', value='', required=True,
@@ -232,7 +238,7 @@ def field(label, fid, typ='text', *, placeholder='', hint='', error='', value=''
     if error:
         err_html = f'<p class="field-error" id="{fid}-err">{ICON["alert"]}{error}</p>'
         desc.append(f'{fid}-err')
-    attrs = f' id="{fid}" name="{fid}"'
+    attrs = f' id="{fid}"'  # no name: the static prototype never submits typed values (passwords stay out of URLs)
     if placeholder:
         attrs += f' placeholder="{placeholder}"'
     if required:
@@ -259,7 +265,7 @@ def field(label, fid, typ='text', *, placeholder='', hint='', error='', value=''
 
 def checkbox(label, fid, checked=False):
     c = ' checked' if checked else ''
-    return f'<label class="checkbox" for="{fid}"><input type="checkbox" id="{fid}" name="{fid}"{c}><span>{label}</span></label>'
+    return f'<label class="checkbox" for="{fid}"><input type="checkbox" id="{fid}"{c}><span>{label}</span></label>'
 
 
 def alert(text, kind='error'):
@@ -281,11 +287,36 @@ def auth_card(eyebrow, h1, lede, inner):
 
 
 def dialog(title, inner, labelled='dlg-title'):
-    return f'''<div class="overlay" aria-hidden="false"></div>
-<div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="{labelled}">
+    """Native modal <dialog>: focus moves into it, Esc closes it, the page behind is inert.
+    Close/cancel buttons close it; this is the only script in the prototype besides the theme switch."""
+    closing = ('Скасувати', 'Закрити')
+    for lbl in closing:
+        inner = inner.replace(f'<button class="btn btn-secondary" type="button">{lbl}</button>',
+                              f'<button class="btn btn-secondary" type="button" onclick="this.closest(\'dialog\').close()">{lbl}</button>')
+    return f'''<dialog class="dialog card" aria-labelledby="{labelled}">
   <h2 id="{labelled}">{title}</h2>
   {inner}
-</div>'''
+</dialog>
+<script>document.querySelector('dialog').showModal();</script>'''
+
+
+def messages(groups):
+    """A screen's remaining copy from SCREENS.md, shown together: each alert and each in-flight
+    button label as it renders in the product. groups: [(heading, [(kind, text)])],
+    kind = error | success | warning | info | pending."""
+    out = ['<div class="msg-sheet"><p class="muted small">Прототип: усі повідомлення й стани кнопок цього екрана з SCREENS.md, як вони виглядають у продукті. На робочих станах екрана показано по одному прикладу.</p>']
+    for head, items in groups:
+        rows = []
+        for kind, text in items:
+            if kind == 'pending':
+                rows.append(f'<li><button class="btn btn-primary" type="button" disabled><span class="spinner" aria-hidden="true"></span>{text}</button></li>')
+            elif kind == 'plain':
+                rows.append(f'<li><p class="muted">{text}</p></li>')
+            else:
+                rows.append('<li>' + alert(text, kind) + '</li>')
+        out.append(f'<section class="msg-group"><h2>{head}</h2><ul class="msg-list">{"".join(rows)}</ul></section>')
+    out.append('</div>')
+    return ''.join(out)
 
 
 def load_src(name: str) -> str:
@@ -349,7 +380,7 @@ def admin_shell(path, viewer, current, body):
   </details>
   <p class="topbar-title">{title}</p>
   <span class="identity-name">{name}</span>
-  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
   <a class="btn btn-secondary" href="{rel(path, 'client/catalog.html')}">Вийти</a>
 </header>'''
     main = f'<main id="main" class="admin-content" tabindex="-1">\n{body}\n</main>'
