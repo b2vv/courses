@@ -24,7 +24,7 @@
 | `/admin` `h1` · draft «Видалити» dialog `h2` / button radius | 38.4 · 24 / 10 px | 38.4 · 24 / 10 px | unchanged |
 | `/teach/courses/<id>` `h1` · report dialog `h2` / button radius | 38.4 · 24 / 10 px | 38.4 · 24 / 10 px | unchanged |
 | root error boundary outside the shell | — | — | NOT_TESTED live (cannot be induced); CSS winner: `:where([data-surface='client'])` needs the shell ancestor |
-| `/orders/<unknown id>` student («Замовлення не знайдено») | 71.2 (same default before) | **32** | 32. Paid/pending/failed states NOT_TESTED: the stack has 0 orders (`select count(*) from orders`); `OrderStatusView` `h1` has no own size rule |
+| `/orders/<unknown id>` student («Замовлення не знайдено») | not measured (the global default gave other pages 71.2) | **32** | 32. Paid/pending/failed states NOT_TESTED: the stack has 0 orders (`select count(*) from orders`); `OrderStatusView` `h1` has no own size rule |
 
 ## R0-3 — control radius
 
