@@ -6,6 +6,10 @@ Brief: [`BRIEF.md`](BRIEF.md). Functional source: [`SCREENS.md`](SCREENS.md). Ta
 
 Open [`index.html`](index.html) in a browser straight from disk (`file://`). No build, no server, no web fonts, no framework. The dark strip at the top of every page is **prototype chrome**, not product: it links back to the map, names the shown state and has a «Світла / темна» switch (the product itself follows the system setting). All names, courses, prices, ratings and comments are demo data.
 
+## Owner feedback 2026-12-03
+
+On the review form's 1–5 squares: «ну блін ну шо це візьми стилі як в https://ui.shadcn.com/». Applied the same day: the prototype now follows the shadcn/ui look (New York, zinc base) in plain CSS — no library, no build (shadcn is not allowed in the app, `AGENTS.md`; the prototype only borrows its look). Changes: neutral zinc palette with a near-black primary instead of violet; thin `#e4e4e7` hairlines and `shadow-xs`; buttons 14 px / medium; inputs with a ring on focus; shadcn Badge chips; secondary-fill current nav item; the rating input is five star icons filled up to the choice (hover previews, no script). Two deliberate deviations kept for the project's accessibility rules: controls stay 44 px tall (shadcn default 36), and control edges use `#8a8a93` (3.4:1, WCAG 1.4.11) instead of shadcn's `#e4e4e7` input edge (1.3:1); muted text is `#696972` so it keeps 4.5:1 on zinc-100.
+
 ## Step 1 — direction (2026-12-03, waiting for the owner)
 
 Composed: [catalog](client/catalog.html), [course page](client/course.html) (guest, paid course — action box A7), [lesson](learn/lesson.html) (active member, video paused). Everything else in `SCREENS.md` §A comes in step 2, after the owner's yes.
@@ -18,7 +22,7 @@ A learning tool for working developers, calm and practical. Direction «робо
 
 | Group | Values |
 |---|---|
-| Palette | the project's own: background `#ffffff` / `#111c2c`, text `#111827` / `#f0f4fa`, muted `#5e646e` / `#b1bfd1`, primary `#5d4df4` / `#c2b3ff`, hairline, control border (3:1), danger, success, warning, star; plus soft tints for chips. Every text pair checked ≥ 4.5:1 in both themes (lowest: primary on its tint 4.75, star on warning tint 4.99) |
+| Palette | shadcn/ui zinc (owner 2026-12-03): background `#ffffff` / `#09090b`, text `#09090b` / `#fafafa`, muted `#696972` / `#a1a1aa`, primary `#18181b` / `#fafafa`, secondary/muted surface `#f4f4f5` / `#27272a`, hairline `#e4e4e7` / `#27272a`, control edge `#8a8a93` / `#71717a`, destructive `#dc2626` / `#f87171`, star amber. Lowest text pairs: muted on zinc-100 4.94, destructive on white 4.83 |
 | Type | system stack (`system-ui`…; the brief forbids web fonts — the app's Inter would need the owner's OK). Scale 12 · 14 · 16 · 18 · 21 · 26 · 32 · 40 (rem, ~1.2 ratio); weights 400 / 550 / 700 |
 | Space | 4 px base; roles: stack 12, block 24, section 48 |
 | Shape | radius 8 controls, 12 cards, pill only for chips; controls ≥ 44 px |
@@ -27,10 +31,10 @@ A learning tool for working developers, calm and practical. Direction «робо
 ### Grid and components
 
 - **One grid:** content + a sticky rail on wide screens (course: decision box; lesson: course outline), one column below 64rem with the rail placed where the task needs it (course: right under the title; lesson: after the content, with a «Зміст курсу» jump link at the top).
-- **Shell:** 64 px header, wordmark as a flat ink tile, current page as a 2 px violet underline (a border, so it survives forced colours); one filled control — «Увійти». The compact header is a native `<details>` menu (works without script). Footer: one band.
+- **Shell:** 64 px header, wordmark as a flat ink tile, current page as a zinc-100 fill (an outline in forced colours); one filled control — «Увійти». The compact header is a native `<details>` menu (works without script). Footer: one band.
 - **Catalog card:** title (whole card clickable), summary, a ruled foot with price · rating · lessons and a quiet «Детальніше». No decorative covers or colour-by-position.
 - **Course page:** title 40 px, lede, meta line; decision box with price 32 px, one primary action and two facts; programme as a ruled list with lesson numbers and a «Безкоштовно» chip on the preview lesson; reviews with an average and cards (initials, stars with empty ones, date, «змінено», «пройдено %»).
-- **Lesson:** player with a bottom scrim, a scrub row and one control row (the big ▶ is a glyph, a click on the frame plays); a lesson bar under it with the next lesson; materials (text, heading, list, figure, «Завдання» callout); transcript with search and clickable times; discussion composer with «Додати момент», flat comments with a thread line, quiet actions, inline delete confirmation, tombstone; review form with 1–5 radio buttons and a counter; outline card with state dots (watched / current / locked) and tags.
+- **Lesson:** player with a bottom scrim, a scrub row and one control row (the big ▶ is a glyph, a click on the frame plays); a lesson bar under it with the next lesson; materials (text, heading, list, figure, «Завдання» callout); transcript with search and clickable times; discussion composer with «Додати момент», flat comments with a thread line, quiet actions, inline delete confirmation, tombstone; review form with five star radio icons and a counter; outline card with state dots (watched / current / locked) and tags.
 
 ### Checked (step 1)
 

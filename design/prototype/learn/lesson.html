@@ -185,13 +185,16 @@
       <section class="section measure" aria-labelledby="own-review-h">
         <h2 id="own-review-h">Ваш відгук</h2>
         <form class="section" action="lesson.html" style="gap: var(--space-4)">
-          <fieldset class="star-pick">
+          <fieldset class="rating">
             <legend>Оцінка</legend>
-            <input type="radio" name="stars" id="s1" value="1"><label for="s1">1 з 5</label>
-            <input type="radio" name="stars" id="s2" value="2"><label for="s2">2 з 5</label>
-            <input type="radio" name="stars" id="s3" value="3"><label for="s3">3 з 5</label>
-            <input type="radio" name="stars" id="s4" value="4" checked><label for="s4">4 з 5</label>
-            <input type="radio" name="stars" id="s5" value="5"><label for="s5">5 з 5</label>
+            <div class="rating-row">
+              <input type="radio" name="stars" id="s1" value="1"><label for="s1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">1 з 5</span></label>
+              <input type="radio" name="stars" id="s2" value="2"><label for="s2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">2 з 5</span></label>
+              <input type="radio" name="stars" id="s3" value="3"><label for="s3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">3 з 5</span></label>
+              <input type="radio" name="stars" id="s4" value="4" checked><label for="s4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">4 з 5</span></label>
+              <input type="radio" name="stars" id="s5" value="5"><label for="s5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">5 з 5</span></label>
+              <span class="rating-value" aria-hidden="true">4 з 5</span>
+            </div>
           </fieldset>
           <div class="field">
             <label for="review-body">Текст відгуку</label>
