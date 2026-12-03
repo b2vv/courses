@@ -1,6 +1,7 @@
 {
  "H guest /courses": [
   "H1 32px/700 «Каталог курсів»",
+  "H2.course-cover-title 21px/750 «Postgres: індекси й план»",
   "H2.course-cover-title 21px/750 «Go: конкурентність без б»",
   "H2.course-cover-title 21px/750 «Go: фундамент надійного »",
   "H2.course-cover-title 21px/750 «React: доступні інтерфей»",
@@ -64,7 +65,6 @@
  "H student /learn/dp4-audit-mx61xdyc/83245626-73f4-4961-8d38-edeaba926fab": [
   "H1 33.6px/700 «Горутини і планувальник »",
   "H2 21px/700 «Відео уроку»",
-  "H2 21px/700 «Матеріали уроку»",
   "H2 21px/700 «Транскрипт»",
   "H2 21px/700 «Обговорення»",
   "H2 21px/700 «Ваш відгук»",
