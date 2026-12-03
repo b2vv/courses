@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Горутини і планувальник Go · Go: конкурентність без болю — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Урок</span>
+  <nav aria-label="Стани екрана"><a href="lesson.html">Учасник · пауза</a><a href="lesson--playing.html">Відтворення</a><a href="lesson--starting.html">Запускаємо…</a><a href="lesson--buffering.html">Буферизація</a><a href="lesson--skip.html">Підказка −10</a><a href="lesson--settings.html">Меню налаштувань</a><a href="lesson--upnext.html">Кінець · наступний урок</a><a href="lesson--ended.html">Кінець · без наступного</a><a href="lesson--taken-over.html">Збій: інший пристрій</a><a href="lesson--denied.html">Збій: доступ зупинено</a><a href="lesson--unavailable.html">Збій: відео недоступне</a><a href="lesson--processing.html">Відео готується</a><a href="lesson--video-failed.html">Відео не підготовлено</a><a href="lesson--document.html">Урок-документ без відео</a><a href="lesson--no-materials.html">Матеріали ще готуються</a><a href="lesson--locked.html" aria-current="page">Платний урок без доступу</a><a href="lesson--preview.html">Відкритий урок, не учасник</a><a href="lesson--outline-buy.html">Купити з бічної колонки</a><a href="lesson--email-gate.html">Пошту не підтверджено</a><a href="lesson--t-loading.html">Транскрипт: завантаження</a><a href="lesson--t-error.html">Транскрипт: помилка</a><a href="lesson--t-none.html">Транскрипт: немає</a><a href="lesson--t-none-track.html">Транскрипт: немає для доріжки</a><a href="lesson--t-search.html">Транскрипт: пошук</a><a href="lesson--t-stale.html">Транскрипт застарів</a><a href="lesson--d-loading.html">Обговорення: завантаження</a><a href="lesson--d-error.html">Обговорення: помилка</a><a href="lesson--d-empty.html">Обговорення: порожньо</a><a href="lesson--d-moment.html">Коментар із моментом</a><a href="lesson--d-reply.html">Відповідь</a><a href="lesson--d-edit.html">Зміна коментаря</a><a href="lesson--d-reported.html">Поскаржено</a><a href="lesson--d-nonmember.html">Не учасник пише</a><a href="lesson--d-blocked.html">Учасника заблоковано</a><a href="lesson--r-has.html">Відгук залишено</a><a href="lesson--r-delete.html">Видалити відгук</a><a href="lesson--r-refusal.html">Відгук ще не можна</a><a href="lesson--r-save-error.html">Відгук не збережено</a><a href="lesson--r-load-error.html">Відгук не завантажено</a><a href="lesson--r-list-empty.html">Інших відгуків немає</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/catalog.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    
+    <details class="header-menu">
+      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
+      <div class="header-menu-panel" role="group" aria-label="Меню">
+        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+        <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+      </div>
+    </details>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+  <div class="with-rail">
+    <div class="lesson-col flow" style="gap: var(--space-10)">
+      <div class="lesson-head">
+        <a class="crumb jump-outline" href="#course-outline">Зміст курсу</a>
+        <p class="course-name">Go: конкурентність без болю</p>
+        <h1>Канали: буферизовані й небуферизовані</h1>
+      </div>
+
+      <section class="section measure locked" aria-labelledby="locked-h">
+        <span class="state-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>
+        <h2 id="locked-h">Урок після покупки</h2>
+        <p class="muted">Цей урок відкриється після покупки курсу. Відкриті уроки можна дивитися вже зараз.</p>
+        <p class="price-big">1 890 ₴</p>
+        <div><a class="btn btn-primary" href="../client/order--pending.html">Купити курс</a></div>
+      </section>
+
+
+
+
+
+      <nav class="lesson-bar" aria-label="Навігація уроками"><a class="neighbour" href="lesson.html"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span> Горутини і планувальник Go</a><span class="grow"></span><a class="neighbour" href="lesson.html"><span class="sr-only">Наступний урок: </span>select і таймаути <span aria-hidden="true">→</span></a></nav>
+    </div>
+
+    <nav class="rail" id="course-outline" aria-labelledby="outline-h">
+      <div class="card outline">
+        <div class="outline-head">
+          <h2 id="outline-h">Зміст курсу </h2>
+          
+        </div>
+        <p class="outline-module">01 · Основи конкурентності</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" aria-hidden="true"></span><span>1.1 Горутини і планувальник Go<span class="tags"><span class="chip chip-outline">Відкритий урок</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>1.2 Канали: буферизовані й небуферизовані<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>1.3 select і таймаути<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+        </ol>
+        <p class="outline-module">02 · Контекст і скасування</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>2.1 Пакет context на практиці<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+        </ol>
+        <p class="outline-module">03 · Патерни</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>3.1 Worker pool<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>3.2 Pipeline і fan-out/fan-in<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson.html"><span class="state-dot" locked" aria-hidden="true"></span><span>3.3 Пошук гонок даних з -race<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+        </ol>
+      </div>
+    </nav>
+  </div>
+
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+  </div>
+</footer>
+
+</body>
+</html>

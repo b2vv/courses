@@ -10,41 +10,28 @@
 <div class="proto-bar" role="region" aria-label="Прототип">
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
-  <nav aria-label="Стани екрана">
-    <a href="lesson.html" aria-current="page">Учасник, відео на паузі</a>
-    <span class="muted">Стани плеєра, заблокований урок, пошта, транскрипт, обговорення — крок 2</span>
-  </nav>
+  <span class="proto-screen">Урок</span>
+  <nav aria-label="Стани екрана"><a href="lesson.html" aria-current="page">Учасник · пауза</a><a href="lesson--playing.html">Відтворення</a><a href="lesson--starting.html">Запускаємо…</a><a href="lesson--buffering.html">Буферизація</a><a href="lesson--skip.html">Підказка −10</a><a href="lesson--settings.html">Меню налаштувань</a><a href="lesson--upnext.html">Кінець · наступний урок</a><a href="lesson--ended.html">Кінець · без наступного</a><a href="lesson--taken-over.html">Збій: інший пристрій</a><a href="lesson--denied.html">Збій: доступ зупинено</a><a href="lesson--unavailable.html">Збій: відео недоступне</a><a href="lesson--processing.html">Відео готується</a><a href="lesson--video-failed.html">Відео не підготовлено</a><a href="lesson--document.html">Урок-документ без відео</a><a href="lesson--no-materials.html">Матеріали ще готуються</a><a href="lesson--locked.html">Платний урок без доступу</a><a href="lesson--preview.html">Відкритий урок, не учасник</a><a href="lesson--outline-buy.html">Купити з бічної колонки</a><a href="lesson--email-gate.html">Пошту не підтверджено</a><a href="lesson--t-loading.html">Транскрипт: завантаження</a><a href="lesson--t-error.html">Транскрипт: помилка</a><a href="lesson--t-none.html">Транскрипт: немає</a><a href="lesson--t-none-track.html">Транскрипт: немає для доріжки</a><a href="lesson--t-search.html">Транскрипт: пошук</a><a href="lesson--t-stale.html">Транскрипт застарів</a><a href="lesson--d-loading.html">Обговорення: завантаження</a><a href="lesson--d-error.html">Обговорення: помилка</a><a href="lesson--d-empty.html">Обговорення: порожньо</a><a href="lesson--d-moment.html">Коментар із моментом</a><a href="lesson--d-reply.html">Відповідь</a><a href="lesson--d-edit.html">Зміна коментаря</a><a href="lesson--d-reported.html">Поскаржено</a><a href="lesson--d-nonmember.html">Не учасник пише</a><a href="lesson--d-blocked.html">Учасника заблоковано</a><a href="lesson--r-has.html">Відгук залишено</a><a href="lesson--r-delete.html">Видалити відгук</a><a href="lesson--r-refusal.html">Відгук ще не можна</a><a href="lesson--r-save-error.html">Відгук не збережено</a><a href="lesson--r-load-error.html">Відгук не завантажено</a><a href="lesson--r-list-empty.html">Інших відгуків немає</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <a class="skip-link" href="#main">До основного вмісту</a>
-
 <header class="site-header">
   <div class="shell header-row">
-    <a class="wordmark" href="../index.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
-    <nav class="primary-nav header-wide" aria-label="Основна навігація">
-      <a href="../client/catalog.html">Каталог</a>
-      <a href="#my-learning" aria-current="page">Моє навчання</a>
-    </nav>
-    <div class="header-end header-wide">
-      <span class="identity-name">Олена Ковальчук</span>
-      <a class="btn btn-quiet" href="#account">Акаунт</a>
-      <button class="btn btn-quiet" type="button">Вийти</button>
-      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
-    </div>
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/catalog.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset></div>
+    
     <details class="header-menu">
       <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
       <div class="header-menu-panel" role="group" aria-label="Меню">
-        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="#my-learning" aria-current="page">Моє навчання</a></nav>
-        <span class="identity-name">Олена Ковальчук</span>
-        <a class="btn btn-secondary" href="#account">Акаунт</a>
-        <button class="btn btn-secondary" type="button">Вийти</button>
+        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+        <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
         <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
       </div>
     </details>
   </div>
 </header>
-
-<main id="main" class="site-main shell" tabindex="-1">
+<main id="main" class="site-main shell page-container" tabindex="-1">
   <div class="with-rail">
     <div class="lesson-col flow" style="gap: var(--space-10)">
       <div class="lesson-head">
@@ -243,20 +230,17 @@
       </div>
     </nav>
   </div>
-</main>
 
+</main>
 <footer class="site-footer">
   <div class="shell footer-row">
     <div class="footer-brand">
-      <a class="wordmark" href="../index.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
       <p>Знання, які стають практикою.</p>
     </div>
-    <nav class="footer-nav" aria-label="Навчання">
-      <strong>Навчання</strong>
-      <a href="../client/catalog.html">Каталог</a>
-      <a href="#my-learning">Моє навчання</a>
-    </nav>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
   </div>
 </footer>
+
 </body>
 </html>
