@@ -3,7 +3,7 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **R0 — READY, in code** (2026-12-03). Next action: baseline measurements on the before image, then code R0 on `dp4-r0-tokens-shell`. Q1–Q3 still open (they bind R1/R2, not R0). Owner: the repository owner.
+Status: **R0 — code done, in review** (2026-12-03). Code review round 1 (`_wip-review-dp4-r0-code.md`) and round 2 (`-r2.md`): CHANGES REQUIRED; real code defects found and fixed (forced-colors double border, nav ring gap, catalog title vs search overlap); evidence extended (`docs/design-pass/evidence/DP4-R0.md`). Next action: owner answers Q6–Q8 (focus-ring criterion, programme residue at 390/200 %, consent to the ordered `make check`), then the gate, then code review round 3. Q1–Q3 still open (they bind R1/R2, not R0). Owner: the repository owner.
 
 ## Phase 1 — direction (2026-12-02)
 
@@ -148,3 +148,15 @@ Mechanism: the grid has no `minmax(0,1fr)` track (main.css:1866–1877), so a ro
 | R4-06 residual verifiability | major | accepted: revisions pinned, query and output in evidence, exception localized, other fixtures ≤ 321 px |
 | R4-07 wordmark/footer metrics | minor | accepted: selectors and computed values |
 | R4-08 stale resume pointer | minor | accepted: pause note historical; `work/tasks.md` DP4 row aligned |
+
+## R0 code review — state (2026-12-03)
+
+| Round | Verdict | Code defects found → fixed | Evidence findings |
+|---|---|---|---|
+| 1 | CHANGES REQUIRED (1 blocker, 3 major, 1 minor) | R0-05 nav ring touched the current border → `gap: var(--space-2)` (`e1d9f5ea`); during capture: forced colors painted the transparent reserve border on every link → padding reserve, border only on the current link (`0c09e0ac`) | R0-01/03/04 closed by `DP4-R0-data/extra-*.json`, `pending-*.json`, order fixture; R0-02 → owner Q6 |
+| 2 | CHANGES REQUIRED (1 blocker, 5 major, 2 minor) | R0-06 catalog title no longer overlapped the search field (CC-3) → desktop title offset (`c138de1f`), overlap measured at 1024/1440/1920 | R0-07 document heading measured on lesson 1.2; R0-08 separator + in-card word overflow at 390/200 % → owner Q7; R0-09 provenance map and precise wording in the evidence file; remaining CC/e2e predicates → the ordered gate |
+
+Owner questions:
+- **Q6** focus-ring criterion «inside the viewport, not clipped» instead of «inside the shell» (24 of 30 footer rings were already past the shell before R0, as is every shell-edge link).
+- **Q7** programme at 390/200 %: the page no longer scrolls sideways, but inside the module card the long word «небуферизовані» runs past the card edge and the «·» separator stands on its own line — leave both to the R1 programme rebuild (with the 320/200 % residue)?
+- **Q8** consent to run the ordered `make check` on this branch. Before it: archive the two published audit courses (`dp4-audit-mx61xdyc`, `dp4-audit-order-mx7cn3ay`) so they do not change globally counted published courses (AGENTS.md «Decisions»); republish them after the gate for R1/R2.
