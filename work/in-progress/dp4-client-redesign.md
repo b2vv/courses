@@ -3,7 +3,7 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **prototype step 1 (direction) done, waiting for the owner** (2026-12-03). Brief `design/prototype/BRIEF.md`, inventory `design/prototype/SCREENS.md` (orchestrator courses-14, main `b71e9ea2`). Next action: the owner answers P1–P3 in `design/prototype/README.md`; on yes — step 2, all screens area by area. Owner: the repository owner.
+Status: **prototype step 2 built, in independent review** (2026-12-03). 225 pages in `design/prototype/` (client 84, learn 50, admin 69, teach 22), main `957a37ba`. Next action: Codex coverage review against `SCREENS.md`, fix findings, then show the owner. Owner: the repository owner.
 
 ## Re-scope (2026-12-03)
 
@@ -61,3 +61,11 @@ Non-goals: per-screen font-size literals (34 values) other than the global `h1/h
 - Checked: Playwright Chromium on `file://`, 4 pages × (1440, 1024, 768, 390, 320 light; 1440, 390 dark; 390 and 1440 at 200 %) = 36 renders, 0 horizontal overflow; contrast of every text pair ≥ 4.5:1 computed from the token hex values; Tab order at 1440 with a visible ring on every stop.
 - Not checked: forced colours, real screen reader, Safari/Firefox; 1024/768 dark and 200 % at 768. Not done: the other screens and states (step 2), the independent Codex review (after step 2).
 - **2026-12-03, owner** (on the 1–5 rating squares): «ну блін ну шо це візьми стилі як в https://ui.shadcn.com/». Applied: shadcn/ui look (New York, zinc) in plain CSS, star rating input; 44 px controls and a 3:1 control edge kept as deliberate deviations (README «Owner feedback»). Re-checked 36 renders: 0 overflow. Closes: the violet palette for the prototype.
+
+## Prototype step 2 — all screens (2026-12-03)
+
+- Owner 2026-12-03: «Так, далі крок 2» (after the shadcn restyle). P2/P3 unanswered → defaults: system font; admin/teach dark-only (README «Step 2»).
+- Built with `design/prototype/tools/build.py` (+ `area_*.py`, `src/*.main.html`); committed HTML is the deliverable. Commits: client `6962df53`, learning `6cfd4541`, admin+teach `957a37ba`.
+- Checked: 1575 renders (every page × 1440/1024/768 light, 390 dark, 320, 390@200 %, 1440@200 %): 0 overflow, 0 controls < 44 px outside running text; keyboard on 5 pages (sign-in, lesson, users table, create-course dialog, teach workspace): ring on every stop, dialogs make the page inert. Fixed during checks: forced shadcn `nowrap` buttons, grid min-content tracks, table caption widening the page, nested padding at 200 %, dark destructive fill contrast (2.8 → 6.5:1).
+- Not checked: Safari/Firefox, screen reader, forced colours beyond the client header.
+- Next: independent Codex coverage review (`design/prototype/_wip-review-codex.md`, not committed), fix, show the owner.
