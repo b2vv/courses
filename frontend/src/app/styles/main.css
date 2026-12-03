@@ -767,6 +767,11 @@ a.ui-button {
     .catalog-header {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
+    /* The 32 px title (DP4 R0) is shorter than the search label + gap above the field; this
+       offset keeps it on the field's row, as CC-3 asserts (title and textbox overlap). */
+    .catalog-heading h1 {
+      margin-block-start: var(--space-6);
+    }
   }
 }
 .catalog-view .course-list {
