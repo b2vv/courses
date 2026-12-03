@@ -3,7 +3,14 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **R0 — pre-code checkpoint** (2026-12-02). Next action: independent plan critique of R0 (Codex), then code on branch `dp4-r0-tokens-shell`. Q1–Q3 still open (they bind R1/R2, not R0). Owner: the repository owner.
+Status: **re-scoped 2026-12-03** — DP4 is now a «static HTML MVP prototype from a functional screen inventory»; the in-app redesign (R0–R3) is shelved. Next action: the orchestrator session courses-14 writes the functional screen inventory and the new brief; this session waits for it. Owner: the repository owner.
+
+## Re-scope (2026-12-03)
+
+- **2026-12-03, owner** (asked by courses-14, chosen options verbatim, relayed): the intended task was to give Fable the screens' functionality so it composes a static HTML MVP of the project, not to redesign the app code. R0 branch — «Відкласти (Recommended)»: `dp4-r0-tokens-shell` stays pushed and unmerged, no PR. Prototype scope — «Клієнт + /teach + /admin». Location — «Папка в репозиторії (Recommended)»: `design/prototype/`, plain HTML + CSS opened as files, committed to `main` as documentation. Closes: merging R0 now; continuing R1–R3. Check: this entry + `git branch -r --list origin/dp4-r0-tokens-shell`.
+- R0 as shelved (full record on the branch, `work/in-progress/dp4-client-redesign.md` there): plan accepted after 7 critique rounds; code `0c09e0ac` … `d32aad03`; ordered `make check` on `90555604` attempt 3 GATE_EXIT=0, e2e 202 passed; code review rounds 1–3 CHANGES REQUIRED, the round-3 fixes (`d32aad03`: footer focus scroll margin, panel radius) are committed **unverified** and not covered by that gate; owner decisions Q4–Q8 recorded there. Evidence `docs/design-pass/evidence/DP4-R0.md` (on the branch).
+- Checkout released: `/Users/strelia/projects/courses` back on `main`; the shared stack's frontend rebuilt from `main`. Audit fixtures were wiped by the gate's reseed.
+
 
 ## Phase 1 — direction (2026-12-02)
 
