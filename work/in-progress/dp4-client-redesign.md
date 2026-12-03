@@ -3,7 +3,7 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **R0 — pre-code checkpoint**, revision 5 (2026-12-03). Next action: round-5 plan critique (Codex), then code on branch `dp4-r0-tokens-shell`. Q1–Q3 still open (they bind R1/R2, not R0). Owner: the repository owner.
+Status: **R0 — READY, in code** (2026-12-03). Next action: baseline measurements on the before image, then code R0 on `dp4-r0-tokens-shell`. Q1–Q3 still open (they bind R1/R2, not R0). Owner: the repository owner.
 
 ## Phase 1 — direction (2026-12-02)
 
@@ -90,7 +90,7 @@ Mechanism: the grid has no `minmax(0,1fr)` track (main.css:1866–1877), so a ro
 
 **Planning review.** Round 7 (Codex), scoped to R4-03 only.
 
-**Readiness:** BLOCKED on the round-7 verdict (Q4, Q5 answered 2026-12-03).
+**Readiness:** **READY** (2026-12-03). Round 7 (Codex, `_wip-review-dp4-r0-plan-r7.md`): `VERDICT: ACCEPTED`, no blocker or major open; Q4, Q5 answered by the owner. Scope of READY: R0 as written in revision 7 only. Owner of the next step: this session.
 
 **Paused 2026-12-02 by the owner** («поки зроби паузу»); **resumed 2026-12-03** («continue»). Round-2 critique was started and stopped before a verdict (partial working file `docs/design-pass/_wip-review-dp4-r0-plan-r2.md`, if any, is not a verdict). Before-measurements taken on the live stack (main image): `scratchpad/dp4/measure-before.json` — e.g. client `h1` 71.2 px at 1440, header 85 px wide / 65 px compact, and 390 px at 200 % text already overflows on the course page — see «Named residual» below. (Historical: the pending action then was to rerun round 2; done 2026-12-03.) Checkout state: branch `dp4-r0-tokens-shell` @ `64c7d030`, this record edited (uncommitted); no product code.
 

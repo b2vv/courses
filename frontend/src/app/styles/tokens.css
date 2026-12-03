@@ -50,6 +50,20 @@
   --radius-panel: 0.75rem;
   --radius-card: 1rem;
   --radius-pill: 999px;
+  /* Type scale (DP4 R0, direction §2.1): fixed rem steps, ratio ~1.2, so 200% text scales evenly.
+     First consumers: 3xl client h1, xl client h2, lg wordmark, sm nav/footer (R0); 4xl course h1,
+     xs chips, md body (R1); 2xl phone lesson h1 (R2). */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 2rem;
+  --text-4xl: 2.5rem;
+  --weight-regular: 400;
+  --weight-medium: 550;
+  --weight-bold: 700;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
