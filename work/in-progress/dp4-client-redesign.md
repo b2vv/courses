@@ -3,7 +3,7 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **prototype step 2 built, in independent review** (2026-12-03). 225 pages in `design/prototype/` (client 84, learn 50, admin 69, teach 22), main `957a37ba`. Next action: Codex coverage review against `SCREENS.md`, fix findings, then show the owner. Owner: the repository owner.
+Status: **prototype built, review round 2 answered; waiting for the owner on the level of detail** (2026-12-03). 253 pages. Next action: owner decides whether the remaining «partly» coverage findings (more separate visual variants per state) are needed. Owner: the repository owner.
 
 ## Re-scope (2026-12-03)
 
@@ -69,3 +69,5 @@ Non-goals: per-screen font-size literals (34 values) other than the global `h1/h
 - Checked: 1575 renders (every page × 1440/1024/768 light, 390 dark, 320, 390@200 %, 1440@200 %): 0 overflow, 0 controls < 44 px outside running text; keyboard on 5 pages (sign-in, lesson, users table, create-course dialog, teach workspace): ring on every stop, dialogs make the page inert. Fixed during checks: forced shadcn `nowrap` buttons, grid min-content tracks, table caption widening the page, nested padding at 200 %, dark destructive fill contrast (2.8 → 6.5:1).
 - Not checked: Safari/Firefox, screen reader, forced colours beyond the client header.
 - Next: independent Codex coverage review (`design/prototype/_wip-review-codex.md`, not committed), fix, show the owner.
+- Review round 1 (Codex, `design/prototype/_wip-review-codex.md`, local): 53 findings (44 major) — rules fixed (native modal dialogs, no field names, headings on loading, prototype-bar targets/focus, upload focus, aria-sort, progress labels, language switch), invented instructor tools removed, copy fixed, journeys wired, «Усі повідомлення» state per screen with all remaining copy (`tools/msgs.py`). Commits `230e31b0`, `a7240742`.
+- Review round 2 (`_wip-review-codex-r2.md`, local): 17 resolved, 35 partly, 1 not resolved + new major N01 (closed native dialog stayed visible) — N01 fixed (`dialog:not([open]) { display: none }`, verified: Esc → closed, display none), R01 bar link width fixed, player idle/+10/up-next-cancelled and catalog sorted variants added. The remaining «partly» items ask for more separate files per visual variant (each error/pending/edge combination, populated filtered/paged admin lists, every ASR/transcript/audio branch); the copy for all of them is already on the message sheets. Question to the owner: is that level of detail needed for the prototype?

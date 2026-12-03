@@ -46,7 +46,7 @@ Copy coverage: every screen with error, result or in-flight copy in `SCREENS.md`
 
 ### Static-prototype limits
 
-Dialogs, menus and the player are shown open/in a state as separate files; no focus trap or Esc without script. The compact header menu and the admin drawer use `<details>`, so they open without script.
+Dialogs open as native modals (`showModal()`: focus inside, Esc and «Скасувати»/«Закрити» close them, the page behind is inert); menus and the player are shown in each state as separate files. The compact header menu and the admin drawer use `<details>`, so they open without script.
 
 ## Owner feedback 2026-12-03
 

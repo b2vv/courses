@@ -3439,3 +3439,16 @@ kbd {
   border-radius: var(--radius-card);
   border: 1px solid var(--color-hairline);
 }
+/* review round 2: a closed native dialog must disappear (the .dialog grid rule overrode the UA hiding) */
+dialog.dialog:not([open]) {
+  display: none;
+}
+.proto-bar nav a {
+  min-inline-size: var(--control);
+  justify-content: center;
+  padding-inline: var(--space-1);
+}
+.skip-right {
+  inset-inline-start: auto;
+  inset-inline-end: 12%;
+}

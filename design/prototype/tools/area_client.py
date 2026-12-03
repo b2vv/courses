@@ -47,6 +47,7 @@ def build():
     head_nocount = re.sub(r'<p class="muted small num">7 курсів</p>', '', head)
     screen('client/catalog', 'Каталог курсів', [
         ('', 'Список', cat),
+        ('sorted', 'Сортування за назвою', cat.replace('<option value="recent" selected>Спочатку нові</option>\n            <option value="title">За назвою</option>', '<option value="recent">Спочатку нові</option>\n            <option value="title" selected>За назвою</option>'), {}),
         ('page-2', 'Сторінка 2', head + '<ul class="course-grid"><li class="card course-card"><h2><a href="course.html">Kotlin: корутини для бекенду</a></h2><p class="summary">Структурована конкурентність, канали та тестування корутин.</p><div class="card-foot"><span class="price num">1 190 ₴</span><span class="muted">Новий курс · 7 уроків</span><a class="more" href="course.html" aria-label="Детальніше: Kotlin: корутини для бекенду">Детальніше</a></div></li></ul><nav class="pager" aria-label="Сторінки каталогу"><span class="muted num">7–7 із 7</span><span class="pager-links"><a class="btn btn-secondary" href="catalog.html">← Попередня</a></span></nav>'),
         ('loading', 'Завантаження', head_nocount.replace('<form class="search-row"', '<form class="search-row" inert') +
          '<p class="sr-only" role="status">Завантажуємо курси</p>' + loading_cards),
