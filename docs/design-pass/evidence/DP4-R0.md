@@ -94,8 +94,8 @@ The 32 px title ended 1 px above the search field at desktop widths (CC-3 assert
 
 ## Regression predicates not re-run here
 
-The CC-3/4/8 geometry predicates (incl. the exact three title rects at 1920), the 390 decision-box fold and sign-in limits, the dark 390/200 % scan and the admin-viewer menu at 200 % are e2e assertions (`catalog.spec.ts`, `enrollment.spec.ts`, `accessibility.spec.ts`); they run in the ordered `make check` and are NOT_TESTED until it runs.
+The CC-3/4/8 geometry predicates (incl. the exact three title rects at 1920), the 390 decision-box fold and sign-in limits, the dark 390/200 % scan and the admin-viewer menu at 200 % are e2e assertions (`catalog.spec.ts`, `enrollment.spec.ts`, `accessibility.spec.ts`); they ran in the ordered `make check` on `90555604` (attempt 3, 2026-12-03): **GATE_EXIT=0, e2e 202 passed (27.4 min)**, frontend unit 1765 passed. Attempts 1–2 failed on Kiri environment issues (smoke burst under the e2e overlay; a BuildKit lease error), recorded in the task record.
 
 ## Not done here
 
-Ordered `make check` (needs the owner's consent), independent Codex code review, PR.
+Code review round 3 (Codex), PR.
