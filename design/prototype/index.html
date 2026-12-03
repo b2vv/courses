@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта екранів — прототип CourseForge</title>
+<link rel="stylesheet" href="styles/prototype.css">
+</head>
+<body>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <span>Статичний HTML + CSS, відкривається як файли. Дані вигадані.</span>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<main id="main" class="site-main shell" tabindex="-1">
+  <div class="flow measure">
+    <div class="page-head">
+      <h1>Карта екранів</h1>
+      <p class="lede">Прототип продукту CourseForge за функціональним переліком екранів (<code>SCREENS.md</code>). Крок 1 — напрям: три ключові екрани. Решта з’явиться на кроці 2, після схвалення власником.</p>
+    </div>
+
+    <section class="section" aria-labelledby="g-client">
+      <h2 id="g-client">Гість і студент</h2>
+      <ul class="rule-list map-list">
+        <li class="review"><a href="client/catalog.html">Каталог курсів</a><span class="muted small">/courses — пошук, сортування, картки, сторінки</span></li>
+        <li class="review"><a href="client/course.html">Сторінка курсу</a><span class="muted small">/courses/&lt;slug&gt; — опис, програма, відгуки, блок рішення (стан A7, гість)</span></li>
+        <li class="review"><a href="learn/lesson.html">Урок</a><span class="muted small">/learn/&lt;slug&gt;/&lt;урок&gt; — плеєр, матеріали, транскрипт, обговорення, відгуки, зміст</span></li>
+        <li class="review"><span>Головна, вхід, реєстрація, пошта, пароль, акаунт, замовлення, «Моє навчання», 404</span><span class="chip chip-neutral" style="justify-self:start">крок 2</span></li>
+      </ul>
+    </section>
+    <section class="section" aria-labelledby="g-teach">
+      <h2 id="g-teach">Викладач (/teach)</h2>
+      <p class="muted">Робоче місце курсу, учні, редактор документа уроку — крок 2 (темна поверхня).</p>
+    </section>
+    <section class="section" aria-labelledby="g-admin">
+      <h2 id="g-admin">Адміністратор (/admin)</h2>
+      <p class="muted">Курси, редактор курсу, конструктор документа, аналітика, користувачі, учні, скарги, повернення — крок 2 (темна поверхня).</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

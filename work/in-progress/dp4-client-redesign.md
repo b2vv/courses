@@ -3,7 +3,7 @@
 Index row: [`work/tasks.md`](../tasks.md) DP4. Owner request 2026-11-30: the design is 70–80 % done; write a brief and run a Fable agent for a redesign, as a separate task.
 Brief: [`docs/design-pass/redesign-brief.md`](../../docs/design-pass/redesign-brief.md).
 Depends on: DP2 §19 slices merged (same files, one writer).
-Status: **re-scoped 2026-12-03** — DP4 is now a «static HTML MVP prototype from a functional screen inventory»; the in-app redesign (R0–R3) is shelved. Next action: the orchestrator session courses-14 writes the functional screen inventory and the new brief; this session waits for it. Owner: the repository owner.
+Status: **prototype step 1 (direction) done, waiting for the owner** (2026-12-03). Brief `design/prototype/BRIEF.md`, inventory `design/prototype/SCREENS.md` (orchestrator courses-14, main `b71e9ea2`). Next action: the owner answers P1–P3 in `design/prototype/README.md`; on yes — step 2, all screens area by area. Owner: the repository owner.
 
 ## Re-scope (2026-12-03)
 
@@ -53,3 +53,10 @@ Non-goals: per-screen font-size literals (34 values) other than the global `h1/h
 **Planning review.** Global CSS = risky under plan §1 and AGENTS.md: independent plan critique by Codex (`codex exec`, independent_subagent route) on this block before code; findings and verdict recorded below. Post-code: browser evidence (4 viewports + 320 + 200 % + light/dark + keyboard), `interface-review`, ordered `make check` with the owner's consent, independent Codex code review.
 
 **Readiness:** BLOCKED on the plan critique verdict (owner of the next step: this session).
+
+## Prototype step 1 — direction (2026-12-03)
+
+- Brief from courses-14 (owner-approved scope 2026-12-03): static HTML + CSS prototype in `design/prototype/` only; step 1 = design read + catalog, course page and lesson composed, shown to the owner, wait for yes.
+- Done: `styles/prototype.css` (tokens light/dark, shell, controls, catalog, course, lesson components, states), `client/catalog.html`, `client/course.html` (guest A7), `learn/lesson.html` (active member), `index.html` (map), `README.md` (design read, tokens, grid, components, checks, not shown, questions P1–P3). Direction carried over from the in-app Q0 «робочий зошит».
+- Checked: Playwright Chromium on `file://`, 4 pages × (1440, 1024, 768, 390, 320 light; 1440, 390 dark; 390 and 1440 at 200 %) = 36 renders, 0 horizontal overflow; contrast of every text pair ≥ 4.5:1 computed from the token hex values; Tab order at 1440 with a visible ring on every stop.
+- Not checked: forced colours, real screen reader, Safari/Firefox; 1024/768 dark and 200 % at 768. Not done: the other screens and states (step 2), the independent Codex review (after step 2).

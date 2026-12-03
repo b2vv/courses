@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог курсів — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <nav aria-label="Стани екрана">
+    <a href="catalog.html" aria-current="page">Список</a>
+    <span class="muted">Завантаження · Помилка · Порожньо · За межами списку — крок 2</span>
+  </nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<a class="skip-link" href="#main">До основного вмісту</a>
+
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../index.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація">
+      <a href="catalog.html" aria-current="page">Каталог</a>
+    </nav>
+    <div class="header-end header-wide">
+      <a class="btn btn-primary" href="#login">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+    </div>
+    <details class="header-menu">
+      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
+      <div class="header-menu-panel" role="group" aria-label="Меню">
+        <nav aria-label="Основна навігація"><a href="catalog.html" aria-current="page">Каталог</a></nav>
+        <a class="btn btn-primary btn-block" href="#login">Увійти</a>
+        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false">EN</button></fieldset>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main id="main" class="site-main shell page-container" tabindex="-1">
+  <div class="catalog-head">
+    <div class="page-head">
+      <h1>Каталог курсів</h1>
+      <p class="lede">Оберіть тему для наступного кроку у розробці.</p>
+      <p class="muted small num">7 курсів</p>
+    </div>
+    <search>
+      <form class="search-row" action="catalog.html" method="get">
+        <div class="field">
+          <label for="q">Знайти курс</label>
+          <input class="input" id="q" name="q" type="search" maxlength="100" placeholder="Назва або тема">
+        </div>
+        <div class="field field-sort">
+          <label for="sort">Сортування</label>
+          <select class="select" id="sort" name="sort">
+            <option value="recent" selected>Спочатку нові</option>
+            <option value="title">За назвою</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Знайти</button>
+      </form>
+    </search>
+  </div>
+
+  <ul class="course-grid">
+    <li class="card course-card">
+      <h2><a href="course.html">Go: конкурентність без болю</a></h2>
+      <p class="summary">Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.</p>
+      <div class="card-foot">
+        <span class="price num">1 890 ₴</span>
+        <span class="muted"><span aria-hidden="true"><span class="stars">★</span> 4,7 (3)</span><span class="sr-only">Рейтинг 4,7 з 5, 3 оцінки</span> · 8 уроків</span>
+        <a class="more" href="course.html" aria-label="Детальніше: Go: конкурентність без болю">Детальніше</a>
+      </div>
+    </li>
+    <li class="card course-card">
+      <h2><a href="course.html">Postgres: індекси й плани запитів</a></h2>
+      <p class="summary">Як читати EXPLAIN, будувати індекси, що справді працюють, і не боятися повільних запитів.</p>
+      <div class="card-foot">
+        <span class="price num">990 ₴</span>
+        <span class="muted">Новий курс · 6 уроків</span>
+        <a class="more" href="course.html" aria-label="Детальніше: Postgres: індекси й плани запитів">Детальніше</a>
+      </div>
+    </li>
+    <li class="card course-card">
+      <h2><a href="course.html">React: доступні інтерфейси</a></h2>
+      <p class="summary">Створюйте зрозумілі інтерфейси з React, TypeScript і клавіатурною навігацією.</p>
+      <div class="card-foot">
+        <span class="price">Безкоштовно</span>
+        <span class="muted"><span aria-hidden="true"><span class="stars">★</span> 4,9 (12)</span><span class="sr-only">Рейтинг 4,9 з 5, 12 оцінок</span> · 11 уроків</span>
+        <a class="more" href="course.html" aria-label="Детальніше: React: доступні інтерфейси">Детальніше</a>
+      </div>
+    </li>
+    <li class="card course-card">
+      <h2><a href="course.html">Системний дизайн на практиці</a></h2>
+      <p class="summary">Навчіться обирати прості архітектурні рішення й перевіряти їхні обмеження.</p>
+      <div class="card-foot">
+        <span class="price">Безкоштовно</span>
+        <span class="chip chip-neutral">Скоро буде</span>
+        <a class="more" href="course.html" aria-label="Детальніше: Системний дизайн на практиці">Детальніше</a>
+      </div>
+    </li>
+    <li class="card course-card">
+      <h2><a href="course.html">Go: фундамент надійного бекенду</a></h2>
+      <p class="summary">Побудуйте HTTP API з чіткими межами домену, PostgreSQL і перевірками.</p>
+      <div class="card-foot">
+        <span class="price num">1 290 ₴</span>
+        <span class="muted"><span aria-hidden="true"><span class="stars">★</span> 4,5 (8)</span><span class="sr-only">Рейтинг 4,5 з 5, 8 оцінок</span> · 14 уроків</span>
+        <a class="more" href="course.html" aria-label="Детальніше: Go: фундамент надійного бекенду">Детальніше</a>
+      </div>
+    </li>
+    <li class="card course-card">
+      <h2><a href="course.html">TypeScript для бекенд-розробників</a></h2>
+      <p class="summary">Строга типізація, валідація зовнішніх даних і помилки, які ловить компілятор, а не користувач.</p>
+      <div class="card-foot">
+        <span class="price num">1 490 ₴</span>
+        <span class="muted">Новий курс · 9 уроків</span>
+        <a class="more" href="course.html" aria-label="Детальніше: TypeScript для бекенд-розробників">Детальніше</a>
+      </div>
+    </li>
+  </ul>
+
+  <nav class="pager" aria-label="Сторінки каталогу">
+    <span class="muted num">1–6 із 7</span>
+    <span class="pager-links"><a class="btn btn-secondary" href="catalog.html">Наступна →</a></span>
+  </nav>
+</main>
+
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../index.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання">
+      <strong>Навчання</strong>
+      <a href="catalog.html">Каталог</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
