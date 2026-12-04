@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Каталог курсів</span>
-  <nav aria-label="Стани екрана"><a href="catalog.html">Список</a><a href="catalog--sorted.html">Сортування за назвою</a><a href="catalog--page-2.html">Сторінка 2</a><a href="catalog--loading.html">Завантаження</a><a href="catalog--error.html" aria-current="page">Помилка</a><a href="catalog--empty.html">Нічого не знайдено</a><a href="catalog--past-end.html">Сторінка за межами списку</a></nav>
+  <nav aria-label="Стани екрана"><a href="catalog.html">Список</a><a href="catalog--search.html">Пошук «go»: 2 курси</a><a href="catalog--sorted.html">Сортування за назвою</a><a href="catalog--sorted-page-2.html">За назвою, сторінка 2</a><a href="catalog--page-2.html">Сторінка 2</a><a href="catalog--loading.html">Завантаження</a><a href="catalog--error.html" aria-current="page">Помилка</a><a href="catalog--empty.html">Нічого не знайдено</a><a href="catalog--past-end.html">Сторінка за межами списку</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -22,14 +22,13 @@
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
     <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
-    <details class="header-menu">
-      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
-      <div class="header-menu-panel" role="group" aria-label="Меню">
-        <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
-        <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
-      </div>
-    </details>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
+      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
   </div>
 </header>
 <main id="main" class="site-main shell page-container" tabindex="-1">
@@ -40,14 +39,14 @@
       
     </div>
     <search>
-      <form class="search-row" action="catalog.html" method="get">
+      <form class="search-row" action="catalog--search.html" method="get">
         <div class="field">
           <label for="q">Знайти курс</label>
           <input class="input" id="q" name="q" type="search" maxlength="100" placeholder="Назва або тема">
         </div>
         <div class="field field-sort">
           <label for="sort">Сортування</label>
-          <select class="select" id="sort" name="sort">
+          <select class="select" id="sort" name="sort" onchange="location.href=this.value==='title'?'catalog--sorted.html':'catalog.html'">
             <option value="recent" selected>Спочатку нові</option>
             <option value="title">За назвою</option>
           </select>

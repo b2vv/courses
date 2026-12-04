@@ -53,7 +53,7 @@ USERS = {
 }
 
 
-def client_header(path: str, viewer: str, current: str) -> str:
+def client_header(path: str, viewer: str, current: str, shell_state: str = '') -> str:
     L = lambda p: rel(path, p)
     nav = [('client/catalog.html', 'Каталог', 'catalog')]
     if viewer != 'guest':
@@ -73,13 +73,14 @@ def client_header(path: str, viewer: str, current: str) -> str:
             extra = f'<a class="btn btn-quiet" href="{L("admin/courses.html")}">В адмінку</a>'
         if viewer == 'instructor':
             extra = f'<a class="btn btn-quiet" href="{L("teach/workspace--index.html")}">Кабінет викладача</a>'
+        out_btn = (f'<button class="btn btn-quiet" type="button" disabled><span class="spinner" aria-hidden="true"></span>Виходимо…</button>'
+                   if shell_state == 'signing-out' else f'<a class="btn btn-quiet" href="{L("client/shell--signing-out.html")}">Вийти</a>')
         ident = (f'<span class="identity-name">{name}</span>'
-                 f'<a class="btn btn-quiet" href="{L("client/account.html")}">Акаунт</a>{extra}'
-                 f'<a class="btn btn-quiet" href="{L("client/catalog.html")}">Вийти</a>')
+                 f'<a class="btn btn-quiet" href="{L("client/account.html")}">Акаунт</a>{extra}' + out_btn)
         ident_menu = (f'<span class="identity-name">{name}</span>'
                       f'<a class="btn btn-secondary" href="{L("client/account.html")}">Акаунт</a>'
-                      + extra.replace('btn-quiet', 'btn-secondary') +
-                      f'<a class="btn btn-secondary" href="{L("client/catalog.html")}">Вийти</a>')
+                      + extra.replace('btn-quiet', 'btn-secondary')
+                      + out_btn.replace('btn-quiet', 'btn-secondary'))
         beside = ''
     return f'''<header class="site-header">
   <div class="shell header-row">
@@ -87,14 +88,13 @@ def client_header(path: str, viewer: str, current: str) -> str:
     <nav class="primary-nav header-wide" aria-label="Основна навігація">{nav_html}</nav>
     <div class="header-end header-wide">{ident}{lang}</div>
     {beside}
-    <details class="header-menu">
-      <summary class="btn btn-secondary">{ICON['menu']}Меню</summary>
-      <div class="header-menu-panel" role="group" aria-label="Меню">
-        <nav aria-label="Основна навігація">{nav_html}</nav>
-        {ident_menu}
-        {lang}
-      </div>
-    </details>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()">{ICON['menu']}Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація">{nav_html}</nav>
+      {ident_menu}
+      {lang}
+    </dialog>
   </div>
 </header>'''
 
@@ -139,16 +139,19 @@ def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_fil
 
 def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[str, str]],
           surface: str = 'client', viewer: str = 'guest', current: str = '', banner: bool = False,
-          after_main: str = '', area: str = 'client', group: str = '', description: str = '') -> None:
+          after_main: str = '', area: str = 'client', group: str = '', description: str = '',
+          shell_state: str = '') -> None:
+    """shell_state: '' | 'signing-out' (the shell's «Вийти» shows its pending label) | 'signout-failed'
+    (the shell shows the sign-out failure toast)."""
     css = rel(path, 'styles/prototype.css')
     if surface == 'client':
-        chrome_top = client_header(path, viewer, current) + (banner_unverified() if banner else '')
+        chrome_top = client_header(path, viewer, current, shell_state) + (banner_unverified() if banner else '')
         main = f'<main id="main" class="site-main shell page-container" tabindex="-1">\n{body}\n</main>'
         chrome_bottom = client_footer(path, viewer)
         html_attr = ''
         body_cls = ''
     else:
-        chrome_top, main, chrome_bottom = admin_shell(path, viewer, current, body)
+        chrome_top, main, chrome_bottom = admin_shell(path, viewer, current, body, shell_state)
         html_attr = ' data-theme="dark" data-surface="admin"'
         body_cls = ' class="admin-body"'
     # an open dialog makes the rest of the page inert, as the modal does in the product
@@ -293,23 +296,26 @@ def dialog(title, inner, labelled='dlg-title'):
     for lbl in closing:
         inner = inner.replace(f'<button class="btn btn-secondary" type="button">{lbl}</button>',
                               f'<button class="btn btn-secondary" type="button" onclick="this.closest(\'dialog\').close()">{lbl}</button>')
-    return f'''<dialog class="dialog card" aria-labelledby="{labelled}">
+    return f'''<dialog class="dialog card" id="dlg" aria-labelledby="{labelled}">
   <h2 id="{labelled}">{title}</h2>
   {inner}
 </dialog>
-<script>document.querySelector('dialog').showModal();</script>'''
+<script>(function(){{var d=document.getElementById('dlg');d.addEventListener('close',function(){{var t=document.querySelector('[data-opens-dialog]');if(t)t.focus();}});d.showModal();}})();</script>'''
 
 
 def messages(groups):
     """A screen's remaining copy from SCREENS.md, shown together: each alert and each in-flight
     button label as it renders in the product. groups: [(heading, [(kind, text)])],
-    kind = error | success | warning | info | pending."""
+    kind = error | success | warning | info | pending | pending-secondary | pending-danger | announce | plain."""
     out = ['<div class="msg-sheet"><p class="muted small">Прототип: усі повідомлення й стани кнопок цього екрана з SCREENS.md, як вони виглядають у продукті. На робочих станах екрана показано по одному прикладу.</p>']
     for head, items in groups:
         rows = []
         for kind, text in items:
-            if kind == 'pending':
-                rows.append(f'<li><button class="btn btn-primary" type="button" disabled><span class="spinner" aria-hidden="true"></span>{text}</button></li>')
+            if kind.startswith('pending'):
+                style = {'pending': 'primary', 'pending-secondary': 'secondary', 'pending-danger': 'danger'}[kind]
+                rows.append(f'<li><button class="btn btn-{style}" type="button" disabled><span class="spinner" aria-hidden="true"></span>{text}</button></li>')
+            elif kind == 'announce':
+                rows.append(f'<li><output class="announce" role="status">{text}</output> <span class="muted small">(оголошення для читача екрана)</span></li>')
             elif kind == 'plain':
                 rows.append(f'<li><p class="muted">{text}</p></li>')
             else:
@@ -365,24 +371,34 @@ def admin_nav(path, viewer, current):
     return nav
 
 
-def admin_shell(path, viewer, current, body):
+def admin_shell(path, viewer, current, body, shell_state=''):
     teach = path.startswith('teach/')
     title = 'Кабінет викладача' if teach else 'Адміністрування'
     name = USERS.get(viewer, USERS['admin'])[0] if viewer != 'guest' else ''
     nav = admin_nav(path, viewer, current)
+    drawer_nav = nav.replace('id="', 'id="drawer-')
+    out_btn = ('<button class="btn btn-secondary" type="button" disabled><span class="spinner" aria-hidden="true"></span>Виходимо…</button>'
+               if shell_state == 'signing-out' else
+               f'<a class="btn btn-secondary" href="{rel(path, "admin/shell--signing-out.html")}">Вийти</a>')
+    toast = ''
+    if shell_state == 'signout-failed':
+        toast = ('<div class="toast" role="status">' + ICON['info'] +
+                 '<p>Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.</p>'
+                 '<button class="icon-btn icon-btn-plain" type="button" aria-label="Закрити" onclick="this.parentNode.remove()">' + ICON['x'] + '</button></div>')
     top = f'''<div class="admin-layout">
 <aside class="side" aria-label="Бічна панель">{nav}</aside>
 <div class="admin-main">
 <header class="topbar">
-  <details class="drawer">
-    <summary class="icon-btn icon-btn-plain" aria-label="Основна навігація"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-    <div class="drawer-panel" role="dialog" aria-label="Основна навігація">{nav}</div>
-  </details>
+  <button class="icon-btn icon-btn-plain drawer" type="button" aria-label="Основна навігація" aria-haspopup="dialog" onclick="document.getElementById('drawer').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <dialog class="drawer-panel" id="drawer" aria-label="Основна навігація">
+    <button class="btn btn-secondary drawer-close" type="button" onclick="this.closest('dialog').close()">{ICON['x']}Закрити меню</button>
+    {drawer_nav}
+  </dialog>
   <p class="topbar-title">{title}</p>
   <span class="identity-name">{name}</span>
   <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
-  <a class="btn btn-secondary" href="{rel(path, 'client/catalog.html')}">Вийти</a>
-</header>'''
+  {out_btn}
+</header>{toast}'''
     main = f'<main id="main" class="admin-content" tabindex="-1">\n{body}\n</main>'
     bottom = '</div>\n</div>'
     return top, main, bottom

@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Сторінка курсу</span>
-  <nav aria-label="Стани екрана"><a href="course.html">A7 · Гість</a><a href="course--guest-free.html">A7 · Гість, безкоштовний курс</a><a href="course--checking.html">A1 · Перевіряємо доступ</a><a href="course--unavailable.html">A2 · Доступ не перевірено</a><a href="course--owner.html">A3 · Автор курсу</a><a href="course--admin.html">A4 · Адміністратор</a><a href="course--member.html">A5 · Учасник</a><a href="course--member-blocked.html">A5 · Учасника обмежено</a><a href="course--report.html">A5 · Скарга на викладача</a><a href="course--report-sent.html">A5 · Скаргу надіслано</a><a href="course--soon.html">A6 · Скоро буде</a><a href="course--enrol.html">A8 · Записатися (безкоштовний)</a><a href="course--enrol-unverified.html">A8 · Пошту не підтверджено</a><a href="course--buy.html">A9 · Купити</a><a href="course--buy-error.html">A9 · Купити не вдалося</a><a href="course--loading.html">Сторінка завантажується</a><a href="course--not-found.html">Курс не знайдено</a><a href="course--failure.html">Не вдалося завантажити</a><a href="course--reviews-none.html">Відгуків ще немає</a><a href="course--reviews-error.html">Відгуки не завантажились</a><a href="course--reviews-more-error.html" aria-current="page">Наступна сторінка відгуків не завантажилась</a><a href="course--messages.html">Усі повідомлення</a></nav>
+  <nav aria-label="Стани екрана"><a href="course.html">A7 · Гість</a><a href="course--guest-free.html">A7 · Гість, безкоштовний курс (React)</a><a href="course--postgres.html">A7 · Гість: Postgres</a><a href="course--go-backend.html">A7 · Гість: Go, фундамент</a><a href="course--typescript.html">A7 · Гість: TypeScript</a><a href="course--kotlin.html">A7 · Гість: Kotlin</a><a href="course--checking.html">A1 · Перевіряємо доступ</a><a href="course--unavailable.html">A2 · Доступ не перевірено</a><a href="course--owner.html">A3 · Автор курсу</a><a href="course--owner-empty.html">A3 · Автор, уроків ще немає</a><a href="course--admin.html">A4 · Адміністратор</a><a href="course--admin-empty.html">A4 · Адміністратор, уроків ще немає</a><a href="course--member.html">A5 · Учасник</a><a href="course--member-empty.html">A5 · Учасник, уроків ще немає</a><a href="course--member-blocked.html">A5 · Учасника обмежено</a><a href="course--report.html">A5 · Скарга на викладача</a><a href="course--report-sent.html">A5 · Скаргу надіслано</a><a href="course--review-reporting.html">Відгук: надсилаємо скаргу</a><a href="course--review-reported.html">Відгук: скаргу надіслано</a><a href="course--review-report-error.html">Відгук: скаргу не надіслано</a><a href="course--review-report-blocked.html">Відгук: учасника обмежено</a><a href="course--soon.html">A6 · Скоро буде</a><a href="course--enrol.html">A8 · Записатися (безкоштовний)</a><a href="course--enrol-pending.html">A8 · Записуємо</a><a href="course--enrol-error.html">A8 · Записатися не вдалося</a><a href="course--enrol-unverified.html">A8 · Пошту не підтверджено</a><a href="course--review-report-refused.html">Відгук: скарга не для учасника</a><a href="course--buy.html">A9 · Купити</a><a href="course--buy-pending.html">A9 · Створюємо замовлення</a><a href="course--buy-error.html">A9 · Купити не вдалося</a><a href="course--buy-unverified.html">A9 · Пошту не підтверджено</a><a href="course--loading.html">Сторінка завантажується</a><a href="course--not-found.html">Курс не знайдено</a><a href="course--failure.html">Не вдалося завантажити</a><a href="course--reviews-more-pending.html">Відгуки: завантажуємо ще</a><a href="course--reviews-more.html">Відгуки: показано всі</a><a href="course--reviews-none.html">Відгуків ще немає</a><a href="course--reviews-error.html">Відгуки не завантажились</a><a href="course--reviews-more-error.html" aria-current="page">Наступна сторінка відгуків не завантажилась</a><a href="course--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -22,14 +22,13 @@
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
     <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
-    <details class="header-menu">
-      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
-      <div class="header-menu-panel" role="group" aria-label="Меню">
-        <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
-        <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
-      </div>
-    </details>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
+      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
   </div>
 </header>
 <main id="main" class="site-main shell page-container" tabindex="-1">
@@ -115,7 +114,7 @@
             <div class="review-foot"><span class="chip chip-neutral">пройдено 100 %</span></div>
           </li>
         </ul>
-        <div class="stack-sm"><button class="btn btn-secondary" type="button">Показати ще</button><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Не вдалося завантажити відгуки</p></div><button class="btn btn-quiet" type="button">Спробувати ще раз</button></div>
+        <div class="stack-sm"><a class="btn btn-secondary" href="course--reviews-more.html">Показати ще</a><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Не вдалося завантажити відгуки</p></div><a class="btn btn-quiet" href="course--reviews-more.html">Спробувати ще раз</a></div>
       </section>
     </div>
   </div>

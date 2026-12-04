@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Підтвердження нової пошти — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Підтвердження нової пошти</span>
+  <nav aria-label="Стани екрана"><a href="email-change.html">Пошту змінено</a><a href="email-change--offline.html">Немає з’єднання</a><a href="email-change--checking.html">Перевіряємо</a><a href="email-change--taken.html">Адреса зайнята</a><a href="email-change--dead.html">Посилання не працює</a><a href="email-change--failed.html">Інша помилка</a><a href="email-change--origin.html" aria-current="page">Запит відхилено (безпека)</a><a href="email-change--messages.html">Усі повідомлення</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+<div class="auth-wrap">
+  <section class="card auth-card">
+    <p class="eyebrow">Підтвердження пошти</p>
+    <h1>Не вдалося перевірити посилання</h1>
+    
+    <div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Запит відхилено з міркувань безпеки.</p></div><div class="actions"><a class="btn btn-primary" href="account.html">Перейти до налаштувань акаунта</a></div>
+  </section>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

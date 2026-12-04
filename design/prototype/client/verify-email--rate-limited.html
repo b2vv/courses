@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Підтвердження пошти</span>
-  <nav aria-label="Стани екрана"><a href="verify-email.html">Підтверджено (студент)</a><a href="verify-email--guest.html">Підтверджено (гість)</a><a href="verify-email--offline.html">Немає з’єднання</a><a href="verify-email--checking.html">Перевіряємо</a><a href="verify-email--already.html">Уже підтверджено</a><a href="verify-email--dead-guest.html">Посилання не працює (гість)</a><a href="verify-email--dead-signed.html">Посилання не працює (студент)</a><a href="verify-email--rate-limited.html" aria-current="page">Забагато спроб</a><a href="verify-email--failed.html">Інша помилка</a><a href="verify-email--messages.html">Усі повідомлення</a></nav>
+  <nav aria-label="Стани екрана"><a href="verify-email.html">Підтверджено (студент)</a><a href="verify-email--guest.html">Підтверджено (гість)</a><a href="verify-email--verified-session.html">Підтверджено, сеанс ще перевіряється</a><a href="verify-email--verified-offline.html">Підтверджено, немає з’єднання</a><a href="verify-email--offline.html">Немає з’єднання</a><a href="verify-email--checking.html">Перевіряємо</a><a href="verify-email--already.html">Уже підтверджено</a><a href="verify-email--dead-guest.html">Посилання не працює (гість)</a><a href="verify-email--dead-guest-sending.html">Гість: надсилаємо лист</a><a href="verify-email--dead-guest-sent.html">Гість: запит прийнято</a><a href="verify-email--rate-limited.html" aria-current="page">Забагато спроб</a><a href="verify-email--dead-guest-failed.html">Гість: лист не надіслано</a><a href="verify-email--dead-signed.html">Посилання не працює (студент)</a><a href="verify-email--dead-signed-sending.html">Студент: надсилаємо лист</a><a href="verify-email--dead-signed-sent.html">Студент: запит прийнято</a><a href="verify-email--dead-signed-ended.html">Студент: сеанс завершився</a><a href="verify-email--dead-session-failed.html">Посилання не працює, сеанс не прочитано</a><a href="verify-email--failed.html">Інша помилка</a><a href="verify-email--origin.html">Запит відхилено (безпека)</a><a href="verify-email--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -22,14 +22,13 @@
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
     <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
-    <details class="header-menu">
-      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
-      <div class="header-menu-panel" role="group" aria-label="Меню">
-        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-        <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
-      </div>
-    </details>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
   </div>
 </header>
 <main id="main" class="site-main shell page-container" tabindex="-1">
@@ -38,7 +37,7 @@
     <p class="eyebrow">Підтвердження пошти</p>
     <h1>Посилання не працює</h1>
     <p class="muted">Посилання недійсне або вже використане.</p>
-    <form class="form-stack" action="verify-email.html"><div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" placeholder="you@example.com" required maxlength="254"></div><button class="btn btn-primary" type="submit">Надіслати лист знову</button></form><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Забагато спроб. Спробуйте трохи пізніше.</p></div>
+    <form class="form-stack" action="verify-email--dead-guest-sent.html"><div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" placeholder="you@example.com" required maxlength="254"></div><button class="btn btn-primary" type="submit">Надіслати лист знову</button></form><div class="callout callout-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><p>Забагато спроб. Спробуйте трохи пізніше.</p></div>
   </section>
 </div>
 </main>

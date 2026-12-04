@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Горутини і планувальник Go · Go: конкурентність без болю — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Урок · обговорення</span>
+  <nav aria-label="Стани екрана"><a href="lesson--d-moment.html">Чернетка з моментом</a><a href="lesson--d-typed.html">Чернетка без моменту</a><a href="lesson--d-posting.html">Публікуємо</a><a href="lesson--d-post-error.html">Не опубліковано, чернетку збережено</a><a href="lesson--d-posted.html">Опубліковано, поле очищено</a><a href="lesson--d-reply.html">Відповідь: форма</a><a href="lesson--d-replied.html">Відповідь надіслано</a><a href="lesson--d-edit.html">Зміна коментаря</a><a href="lesson--d-remove.html">Видалити коментар?</a><a href="lesson--d-removing.html">Видаляємо</a><a href="lesson--d-removed.html" aria-current="page">Коментар видалено</a><a href="lesson--d-reported-root.html">Поскаржено (коментар)</a><a href="lesson--d-reported.html">Поскаржено (відповідь)</a><a href="lesson--d-more.html">Показано ще</a><a href="lesson--d-more-error.html">Наступна сторінка: помилка</a><a href="lesson--d-refresh-error.html">Не оновилось, дані збережено</a><a href="lesson--d-loading.html">Завантаження</a><a href="lesson--d-error.html">Помилка завантаження</a><a href="lesson--d-empty.html">Порожньо</a><a href="lesson--d-nonmember.html">Не учасник пише</a><a href="lesson--d-blocked.html">Учасника заблоковано</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--preview.html">» Урок · без доступу та пошта</a><a href="lesson--l12.html">» Урок · інші уроки та курси</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+  <div class="with-rail">
+    <div class="lesson-col flow" style="gap: var(--space-10)">
+      <div class="lesson-head">
+        <a class="crumb jump-outline" href="#course-outline">Зміст курсу</a>
+        <p class="course-name">Go: конкурентність без болю</p>
+        <h1>Горутини і планувальник Go</h1>
+      </div>
+
+      <section class="section" aria-labelledby="video-h" style="gap: 0">
+        <h2 id="video-h" class="sr-only">Відео уроку</h2>
+        <div class="player">
+          <div class="player-stage" role="group" aria-label="Керування відео" tabindex="-1"><a class="stage-link" href="lesson--playing.html" tabindex="-1" aria-hidden="true"></a><span class="player-big" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></span></div>
+          <div class="player-chrome">
+            <div class="scrub">
+              <span>4:12</span>
+              <span class="scrub-rail"><input class="seek-rails" type="range" min="0" max="690" value="252" step="1" aria-label="Позиція відтворення" aria-valuetext="4:12 з 11:30" style="--played:36.5%;--buffered:54.5%"></span>
+              <span>11:30</span>
+            </div>
+            <div class="player-controls">
+              <a class="icon-btn" href="lesson--playing.html" aria-label="Відтворити"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></a>
+              <a class="icon-btn" href="lesson--muted.html" aria-label="Вимкнути звук"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></a>
+              <input class="volume" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Гучність">
+              <span class="spacer"></span>
+              <a class="icon-btn" href="lesson--settings.html" aria-label="Налаштування" aria-haspopup="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></a>
+              <a class="icon-btn pip" href="lesson--pip.html" aria-label="Картинка в картинці"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></a>
+              <a class="icon-btn" href="lesson--fullscreen.html" aria-label="На весь екран"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></a>
+            </div>
+          </div>
+        </div>
+        <nav class="lesson-bar" aria-label="Навігація уроками">
+          <span class="muted">Урок 1.1 з 8</span>
+          <span class="grow"></span>
+          <a class="neighbour" href="lesson--l12.html"><span class="sr-only">Наступний урок: </span>Канали: буферизовані й небуферизовані <span aria-hidden="true">→</span></a>
+        </nav>
+        <details class="keys">
+          <summary>Клавіші плеєра</summary>
+          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Цей прототип статичний: клавіші нічого не роблять, а їхні результати показано окремими станами — <a href="lesson--playing.html">відтворення</a>, <a href="lesson--skip.html">−10</a> / <a href="lesson--skip-forward.html">+10</a>, <a href="lesson--seek.html">перемотування</a>, <a href="lesson--muted.html">звук вимкнено</a>, <a href="lesson--fullscreen.html">повний екран</a>.</p>
+          <dl>
+            <dt><kbd>Пробіл</kbd> / <kbd>k</kbd></dt><dd>Відтворити / пауза</dd>
+            <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>−5 / +5 с</dd>
+            <dt><kbd>j</kbd> / <kbd>l</kbd></dt><dd>−10 / +10 с</dd>
+            <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Початок / кінець</dd>
+            <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Гучність ±5%</dd>
+            <dt><kbd>,</kbd> / <kbd>.</kbd></dt><dd>Кадр назад / вперед (на паузі)</dd>
+            <dt><kbd>&lt;</kbd> / <kbd>&gt;</kbd></dt><dd>Повільніше / швидше</dd>
+            <dt><kbd>f</kbd></dt><dd>На весь екран</dd>
+            <dt><kbd>m</kbd></dt><dd>Вимкнути / увімкнути звук</dd>
+            <dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd>Перейти до 0–90% тривалості</dd>
+          </dl>
+        </details>
+      </section>
+
+      <section class="section measure" aria-labelledby="materials-h">
+        <h2 id="materials-h">Матеріали уроку</h2>
+        <div class="prose">
+          <p>Горутина — це легкий потік виконання, яким керує рантайм Go, а не операційна система. Стек горутини починається з кількох кілобайтів і росте за потреби, тому програма може тримати сотні тисяч горутин одночасно.</p>
+          <p>Докладніше — у статті <a href="https://go.dev/doc/effective_go#goroutines" target="_blank" rel="noopener">Effective Go: Goroutines<span class="sr-only"> (відкривається в новій вкладці)</span></a>.</p>
+          <h3>Модель G-M-P</h3>
+          <ul>
+            <li><b>G</b> — горутина: функція й її стек;</li>
+            <li><b>M</b> — потік операційної системи;</li>
+            <li><b>P</b> — логічний процесор, кількість задає <code>GOMAXPROCS</code>.</li>
+          </ul>
+          <figure class="figure">
+            <img class="figure-img" src="../assets/gmp-scheduler.svg" alt="Схема: три логічні процесори P, у кожного своя черга горутин G, і кожен прив’язаний до потоку операційної системи M" width="520" height="170">
+            <figcaption>Планувальник роздає горутини з локальних черг процесорів P потокам M.</figcaption>
+          </figure>
+          <div class="task">
+            <span class="task-label">Завдання</span>
+            <p>Запустіть програму з <code>GODEBUG=schedtrace=1000</code> і порівняйте вивід за <code>GOMAXPROCS=1</code> та <code>GOMAXPROCS=4</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section measure" aria-labelledby="transcript-heading">
+        <h2 id="transcript-heading">Транскрипт</h2>
+        <div class="transcript-tools">
+          <form class="field" role="search" action="lesson--t-search.html">
+            <label for="t-search">Пошук у транскрипті</label>
+            <input class="input" id="t-search" type="search" placeholder="Слово або фраза">
+          </form>
+        </div>
+        <ol class="transcript-lines">
+          <li><button class="t-line" type="button"><span class="t-time">0:00</span><span><span class="sr-only">Перейти до 0:00. </span>Сьогодні подивимося, як Go запускає горутини.</span></button></li>
+          <li><button class="t-line" type="button"><span class="t-time">0:42</span><span><span class="sr-only">Перейти до 0:42. </span>Горутина не є потоком операційної системи.</span></button></li>
+          <li><button class="t-line" type="button" aria-current="true"><span class="t-time">4:05</span><span><span class="sr-only">Перейти до 4:05. </span>Коли горутина блокується на системному виклику, P передається іншому потоку.</span></button></li>
+          <li><button class="t-line" type="button"><span class="t-time">5:20</span><span><span class="sr-only">Перейти до 5:20. </span>Тому один повільний виклик не зупиняє решту програми.</span></button></li>
+        </ol>
+      </section>
+
+      <section class="section measure" aria-labelledby="discussion-h">
+        <div class="section-head"><h2 id="discussion-h">Обговорення</h2><span class="muted small">4 коментарі</span></div>
+        <form class="composer" action="lesson--d-posted.html">
+          <span class="avatar" aria-hidden="true">ОК</span>
+          <div class="composer-field">
+            <label class="sr-only" for="comment">Коментар</label>
+            <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
+            <div class="composer-tools">
+              <a class="btn btn-quiet" href="lesson--d-moment.html">Додати момент 4:12</a>
+              <span class="grow"></span>
+              <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
+            </div>
+          </div>
+        </form>
+        <ul class="thread">
+          <li class="comment">
+            <span class="avatar" aria-hidden="true">АМ</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><button class="moment" type="button"><span class="sr-only">Перейти до </span>3:05</button></div>
+              <p>Чому <code>runtime.Gosched()</code> майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.</p>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reply.html">Відповісти</a><a class="btn btn-quiet" href="lesson--d-reported-root.html">Поскаржитись</a></div>
+              <ul class="replies">
+                <li class="comment">
+            <span class="avatar" aria-hidden="true">ВК</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
+              <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
+            </div>
+          </li>
+                <li class="comment">
+            <span class="avatar" aria-hidden="true">ОК</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
+              <p class="muted"><i>Коментар видалено</i></p>
+            </div>
+          </li>
+              </ul>
+            </div>
+          </li>
+          <li class="comment">
+            <span class="avatar" aria-hidden="true">—</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Колишній учасник</span><time class="muted" datetime="2026-12-01">1 груд. 2026 р.</time></div>
+              <p class="muted"><i>Коментар видалено</i></p>
+            </div>
+          </li>
+        </ul>
+        <div class="more-row"><a class="btn btn-secondary" href="lesson--d-more.html">Показати ще</a></div>
+      </section>
+
+      <section class="section measure" aria-labelledby="own-review-h">
+        <h2 id="own-review-h">Ваш відгук</h2>
+        <form class="section review-form" action="lesson--r-has.html" style="gap: var(--space-4)">
+          <fieldset class="rating">
+            <legend>Оцінка</legend>
+            <div class="rating-row">
+              <input type="radio" name="stars" id="s1" value="1"><label for="s1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">1 з 5</span></label>
+              <input type="radio" name="stars" id="s2" value="2"><label for="s2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">2 з 5</span></label>
+              <input type="radio" name="stars" id="s3" value="3"><label for="s3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">3 з 5</span></label>
+              <input type="radio" name="stars" id="s4" value="4" checked><label for="s4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">4 з 5</span></label>
+              <input type="radio" name="stars" id="s5" value="5"><label for="s5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">5 з 5</span></label>
+              <span class="rating-value" aria-hidden="true">4 з 5</span>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="review-body">Текст відгуку</label>
+            <textarea class="textarea" id="review-body" aria-describedby="review-hint" maxlength="2000">Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.</textarea>
+            <div style="display:flex;gap:var(--space-3)"><span class="field-hint" id="review-hint">Мінімум 20 символів</span><span class="counter">79 / 2000</span></div>
+          </div>
+          <div><button class="btn btn-primary" type="submit">Зберегти</button></div>
+        </form>
+      </section>
+
+      <section class="section measure" aria-labelledby="reviews-h">
+        <h2 id="reviews-h">Відгуки</h2>
+        <ul class="rule-list">
+          <li class="review">
+            <div class="review-head"><span class="avatar" aria-hidden="true">АМ</span><span class="who">Андрій Мельник</span><span class="stars" aria-hidden="true">★★★★<span class="off">★</span></span><span class="sr-only">4 з 5</span><time class="muted small" datetime="2026-11-30">30 лист. 2026 р.</time></div>
+            <p>Дуже практично, особливо worker pool. Хотілося б більше про профілювання.</p>
+            <div class="review-foot"><span class="chip chip-neutral">пройдено 75 %</span></div>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <nav class="rail" id="course-outline" aria-labelledby="outline-h">
+      <div class="card outline">
+        <div class="outline-head">
+          <h2 id="outline-h">Зміст курсу <span class="muted small num" aria-hidden="true">1 / 8</span></h2>
+          <span class="progress" role="img" aria-label="Переглянуто 1 урок з 8"><span style="inline-size: 12.5%"></span></span>
+        </div>
+        <p class="outline-module">01 · Основи конкурентності</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson.html" aria-current="page"><span class="state-dot done" aria-hidden="true"></span><span>1.1 Горутини і планувальник Go<span class="tags"><span class="chip chip-success">Переглянуто</span><span class="chip">Поточний урок</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--l12.html"><span class="state-dot" aria-hidden="true"></span><span>1.2 Канали: буферизовані й небуферизовані</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l13.html"><span class="state-dot" aria-hidden="true"></span><span>1.3 select і таймаути</span></a></li>
+        </ol>
+        <p class="outline-module">02 · Контекст і скасування</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson--l21.html"><span class="state-dot" aria-hidden="true"></span><span>2.1 Пакет context на практиці</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l22.html"><span class="state-dot" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера</span></a></li>
+        </ol>
+        <p class="outline-module">03 · Патерни</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson--l31.html"><span class="state-dot" aria-hidden="true"></span><span>3.1 Worker pool</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l32.html"><span class="state-dot" aria-hidden="true"></span><span>3.2 Pipeline і fan-out/fan-in</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l33.html"><span class="state-dot" aria-hidden="true"></span><span>3.3 Пошук гонок даних з -race</span></a></li>
+        </ol>
+      </div>
+    </nav>
+  </div>
+
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

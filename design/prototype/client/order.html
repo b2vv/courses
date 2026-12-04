@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Оплата курсу</span>
-  <nav aria-label="Стани екрана"><a href="order--pending.html">Очікує оплати</a><a href="order.html" aria-current="page">Оплачено</a><a href="order--failed.html">Оплата не пройшла</a><a href="order--reopened.html">Спроба вже відкрита</a><a href="order--checkout-error.html">Помилка переходу до оплати</a><a href="order--loading.html">Завантаження</a><a href="order--error.html">Помилка завантаження</a><a href="order--not-found.html">Не знайдено</a><a href="order--session.html">Перевіряємо сеанс</a><a href="order--session-failed.html">Сеанс не перевірено</a><a href="order--messages.html">Усі повідомлення</a></nav>
+  <nav aria-label="Стани екрана"><a href="order--pending.html">Очікує оплати</a><a href="order.html" aria-current="page">Оплачено</a><a href="order--checkout-going.html">Переходимо до оплати</a><a href="order--failed.html">Оплата не пройшла</a><a href="order--retrying.html">Створюємо нове замовлення</a><a href="order--retry-error.html">Нове замовлення не створено</a><a href="order--retry.html">Нове замовлення після невдалої оплати</a><a href="order--reopened.html">Спроба вже відкрита</a><a href="order--checkout-error.html">Помилка переходу до оплати</a><a href="order--loading.html">Завантаження</a><a href="order--error.html">Помилка завантаження</a><a href="order--not-found.html">Не знайдено</a><a href="order--session.html">Перевіряємо сеанс</a><a href="order--session-failed.html">Сеанс не перевірено</a><a href="order--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -20,16 +20,15 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
-    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/catalog.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     
-    <details class="header-menu">
-      <summary class="btn btn-secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</summary>
-      <div class="header-menu-panel" role="group" aria-label="Меню">
-        <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
-        <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/catalog.html">Вийти</a>
-        <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
-      </div>
-    </details>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
   </div>
 </header>
 <main id="main" class="site-main shell page-container" tabindex="-1">

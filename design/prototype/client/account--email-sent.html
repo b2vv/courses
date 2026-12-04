@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Налаштування акаунта — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Налаштування акаунта</span>
+  <nav aria-label="Стани екрана"><a href="account.html">2FA вимкнено</a><a href="account--pending.html">Зберігаємо / надсилаємо</a><a href="account--password-saved.html">Пароль змінено</a><a href="account--email-sent.html" aria-current="page">Лист для зміни пошти надіслано</a><a href="account--saved.html">Пароль і пошту змінено</a><a href="account--errors.html">Помилки форм</a><a href="account--errors-2.html">Помилки форм: пароль слабкий, пошта не підтверджена</a><a href="account--errors-3.html">Помилки форм: пароль той самий, забагато спроб</a><a href="account--password-uncertain.html">Пароль: результат невідомий</a><a href="account--2fa-setup.html">2FA: налаштування</a><a href="account--2fa-setup-error.html">2FA: невірний код</a><a href="account--2fa-setup-unknown.html">2FA: налаштування, стан невідомий</a><a href="account--2fa-codes.html">2FA: резервні коди</a><a href="account--2fa-copied.html">2FA: коди скопійовано</a><a href="account--2fa-copy-failed.html">2FA: не вдалося скопіювати</a><a href="account--2fa-on.html">2FA увімкнено</a><a href="account--2fa-on-errors.html">2FA увімкнено: помилки кодів</a><a href="account--2fa-regen-uncertain.html">2FA: нові коди, результат невідомий</a><a href="account--2fa-new-codes.html">2FA: нові резервні коди</a><a href="account--2fa-new-copied.html">2FA: нові коди скопійовано</a><a href="account--2fa-unknown.html">2FA: стан невідомий</a><a href="account--messages.html">Усі повідомлення</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+<div class="page-head measure"><p class="eyebrow">Акаунт</p><h1>Налаштування акаунта</h1></div>
+<div class="settings-grid">
+  <section class="card settings-card" aria-labelledby="pw-h">
+    <div class="settings-card-head"><h2 id="pw-h">Змінити пароль</h2><p class="muted small">Після зміни інші сеанси буде завершено.</p></div>
+    <form class="form-stack" action="account--password-saved.html">
+      <div class="field"><label for="cur">Поточний пароль</label><input class="input" type="password" id="cur" required autocomplete="current-password"></div>
+      <div class="field"><label for="new">Новий пароль</label><input class="input" type="password" id="new" required autocomplete="new-password"></div>
+      
+      <div><button class="btn btn-primary" type="submit">Змінити пароль</button></div>
+    </form>
+  </section>
+  <section class="card settings-card" aria-labelledby="em-h">
+    <div class="settings-card-head"><h2 id="em-h">Змінити електронну пошту</h2><p class="muted small">Поточна пошта: <b>olena@example.com</b></p></div>
+    <form class="form-stack" action="account--email-sent.html">
+      <div class="field"><label for="newmail">Нова електронна пошта</label><input class="input" type="email" id="newmail" required autocomplete="email"></div>
+      <div class="callout callout-success" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><p>Підтвердіть зміну за посиланням у листі на нову адресу. Якщо листа немає кілька хвилин, перевірте спам і запросіть зміну ще раз.</p></div><p class="small">Демо: <a href="email-change.html">посилання з листа на нову адресу</a></p>
+      <div><button class="btn btn-secondary" type="submit">Змінити пошту</button></div>
+    </form>
+  </section>
+  <section class="card settings-card" aria-labelledby="tfa-h">
+    <div class="settings-card-head"><h2 id="tfa-h">Двофакторна автентифікація</h2></div>
+    <p>Захист 2FA ще не ввімкнено.</p><div><a class="btn btn-primary" href="account--2fa-setup.html">Увімкнути 2FA</a></div>
+  </section>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

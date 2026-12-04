@@ -36,7 +36,7 @@
         </nav>
         <details class="keys">
           <summary>Клавіші плеєра</summary>
-          <p class="muted small">Працюють, коли фокус на кадрі (клацніть по відео).</p>
+          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Цей прототип статичний: клавіші нічого не роблять, а їхні результати показано окремими станами — <a href="lesson--playing.html">відтворення</a>, <a href="lesson--skip.html">−10</a> / <a href="lesson--skip-forward.html">+10</a>, <a href="lesson--seek.html">перемотування</a>, <a href="lesson--muted.html">звук вимкнено</a>, <a href="lesson--fullscreen.html">повний екран</a>.</p>
           <dl>
             <dt><kbd>Пробіл</kbd> / <kbd>k</kbd></dt><dd>Відтворити / пауза</dd>
             <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>−5 / +5 с</dd>
@@ -77,11 +77,10 @@
       <section class="section measure" aria-labelledby="transcript-heading">
         <h2 id="transcript-heading">Транскрипт</h2>
         <div class="transcript-tools">
-          <div class="field">
+          <form class="field" role="search" action="lesson--t-search.html">
             <label for="t-search">Пошук у транскрипті</label>
             <input class="input" id="t-search" type="search" placeholder="Слово або фраза">
-          </div>
-          <button class="btn btn-secondary" type="button">Стежити за відтворенням</button>
+          </form>
         </div>
         <ol class="transcript-lines">
           <li><button class="t-line" type="button"><span class="t-time">0:00</span><span><span class="sr-only">Перейти до 0:00. </span>Сьогодні подивимося, як Go запускає горутини.</span></button></li>
@@ -93,13 +92,13 @@
 
       <section class="section measure" aria-labelledby="discussion-h">
         <div class="section-head"><h2 id="discussion-h">Обговорення</h2><span class="muted small">4 коментарі</span></div>
-        <form class="composer" action="lesson.html">
+        <form class="composer" action="lesson--d-posted.html">
           <span class="avatar" aria-hidden="true">ОК</span>
           <div class="composer-field">
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <button class="btn btn-quiet" type="button">Додати момент 4:12</button>
+              <a class="btn btn-quiet" href="lesson--d-moment.html">Додати момент 4:12</a>
               <span class="grow"></span>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
@@ -111,14 +110,14 @@
             <div class="comment-body">
               <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><button class="moment" type="button"><span class="sr-only">Перейти до </span>3:05</button></div>
               <p>Чому <code>runtime.Gosched()</code> майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.</p>
-              <div class="comment-acts"><button class="btn btn-quiet" type="button">Відповісти</button><button class="btn btn-quiet" type="button">Поскаржитись</button></div>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reply.html">Відповісти</a><a class="btn btn-quiet" href="lesson--d-reported-root.html">Поскаржитись</a></div>
               <ul class="replies">
                 <li class="comment">
                   <span class="avatar" aria-hidden="true">ВК</span>
                   <div class="comment-body">
                     <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
                     <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
-                    <div class="comment-acts"><button class="btn btn-quiet" type="button">Поскаржитись</button></div>
+                    <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
                   </div>
                 </li>
                 <li class="comment">
@@ -126,12 +125,7 @@
                   <div class="comment-body">
                     <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
                     <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
-                    <div class="comment-acts"><button class="btn btn-quiet" type="button">Змінити</button><button class="btn btn-quiet" type="button">Видалити</button></div>
-                    <div class="confirm-inline" role="group" aria-label="Підтвердження">
-                      <span>Видалити коментар?</span>
-                      <button class="btn btn-danger" type="button">Видалити</button>
-                      <button class="btn btn-secondary" type="button">Скасувати</button>
-                    </div>
+                    <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--d-remove.html">Видалити</a></div>
                   </div>
                 </li>
               </ul>
@@ -145,12 +139,12 @@
             </div>
           </li>
         </ul>
-        <div><button class="btn btn-secondary" type="button">Показати ще</button></div>
+        <div class="more-row"><a class="btn btn-secondary" href="lesson--d-more.html">Показати ще</a></div>
       </section>
 
       <section class="section measure" aria-labelledby="own-review-h">
         <h2 id="own-review-h">Ваш відгук</h2>
-        <form class="section" action="lesson.html" style="gap: var(--space-4)">
+        <form class="section review-form" action="lesson--r-has.html" style="gap: var(--space-4)">
           <fieldset class="rating">
             <legend>Оцінка</legend>
             <div class="rating-row">

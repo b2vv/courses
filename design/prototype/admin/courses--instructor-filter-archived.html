@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="uk" data-theme="dark" data-surface="admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адміністрування курсів — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body class="admin-body">
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Курси (адмінка)</span>
+  <nav aria-label="Стани екрана"><a href="courses.html">Список (адміністратор), сортування «Оновлено»</a><a href="courses--sort-title.html">Сортування за назвою А–Я</a><a href="courses--sort-students.html">Сортування за студентами</a><a href="courses--sort-price.html">Сортування за ціною</a><a href="courses--filter-draft.html">Фільтр «Чернетка»</a><a href="courses--filter-published.html">Фільтр «Опубліковано»</a><a href="courses--filter-archived.html">Фільтр «В архіві»</a><a href="courses--search.html">Пошук «бекенд»: знайдено 2</a><a href="courses--paged.html">Багато курсів: сторінка 1 з 2</a><a href="courses--page-2.html">Багато курсів: сторінка 2 з 2</a><a href="courses--instructor.html">Список (викладач, свої курси)</a><a href="courses--instructor-sort-title.html">Викладач: сортування за назвою</a><a href="courses--instructor-sort-students.html">Викладач: сортування за студентами</a><a href="courses--instructor-sort-price.html">Викладач: сортування за ціною</a><a href="courses--instructor-filter-draft.html">Викладач: фільтр «Чернетка»</a><a href="courses--instructor-filter-published.html">Викладач: фільтр «Опубліковано»</a><a href="courses--instructor-filter-archived.html" aria-current="page">Викладач: фільтр «В архіві» — нічого</a><a href="courses--instructor-search.html">Викладач: пошук «бекенд»</a><a href="courses--instructor-delete.html">Викладач: видалити чернетку</a><a href="courses--instructor-deleted.html">Викладач: курс видалено</a><a href="courses--create.html">Створити курс</a><a href="courses--create-errors.html">Створити: помилки</a><a href="courses--create-slug-taken.html">Створити: slug уже зайнятий</a><a href="courses--delete.html">Видалити чернетку</a><a href="courses--deleted.html">Курс видалено (Kubernetes)</a><a href="courses--deleted-new.html">Курс видалено з редактора (новий курс)</a><a href="courses--loading.html">Завантаження</a><a href="courses--error.html">Помилка</a><a href="courses--empty.html">Курсів ще немає</a><a href="courses--empty-filtered.html">Нічого не знайдено</a><a href="courses--not-found.html">404 в адмінці</a><a href="courses--messages.html">Усі повідомлення</a></nav>
+  <span class="muted">Лише темна тема</span>
+</div>
+<div class="page-part">
+<div class="admin-layout">
+<aside class="side" aria-label="Бічна панель"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></aside>
+<div class="admin-main">
+<header class="topbar">
+  <button class="icon-btn icon-btn-plain drawer" type="button" aria-label="Основна навігація" aria-haspopup="dialog" onclick="document.getElementById('drawer').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <dialog class="drawer-panel" id="drawer" aria-label="Основна навігація">
+    <button class="btn btn-secondary drawer-close" type="button" onclick="this.closest('dialog').close()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Закрити меню</button>
+    <div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Адмінка</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../admin/courses.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v14H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></svg>Курси</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../admin/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div><p class="side-group">Модерація</p><div class="side-links"><a href="../admin/reports.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Скарги учасників</a><a href="../admin/refunds.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>Повернення</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a>
+  </dialog>
+  <p class="topbar-title">Адміністрування</p>
+  <span class="identity-name">Віктор Коваленко</span>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+  <a class="btn btn-secondary" href="../admin/shell--signing-out.html">Вийти</a>
+</header>
+<main id="main" class="admin-content" tabindex="-1">
+<div class="admin-head"><div class="page-head"><p class="eyebrow">Керування вмістом</p><h1>Курси</h1><p class="muted">Керуйте курсами, доступами й публікаціями в одному місці.</p></div><div class="actions"><a class="btn btn-primary" href="courses--create.html">Створити курс</a></div></div><dl class="summary-strip" aria-label="Підсумок курсів"><div><dt>Курси</dt><dd class="num">2</dd></div><div><dt>Опубліковано</dt><dd class="num">1</dd></div><div><dt>Чернеток</dt><dd class="num">1</dd></div></dl><div class="filter-bar"><search><form class="search-row" action="courses--instructor-search.html"><div class="field"><label for="q">Пошук курсів</label><input class="input" type="search" id="q" placeholder="Назва курсу"></div><button class="btn btn-secondary" type="submit">Знайти</button></form></search>
+<nav class="segmented" aria-label="Фільтр за статусом курсу"><a class="seg-item seg-link" href="courses--instructor.html"><span>Усі</span></a><a class="seg-item seg-link" href="courses--instructor-filter-draft.html"><span>Чернетка</span></a><a class="seg-item seg-link" href="courses--instructor-filter-published.html"><span>Опубліковано</span></a><a class="seg-item seg-link" href="courses--instructor-filter-archived.html" aria-current="true"><span>В архіві</span></a></nav><span class="muted small">Курсів: 0</span>
+<div class="field mobile-sort"><label for="sort-m">Сортувати</label><select class="select" id="sort-m"><option selected>Оновлено: спершу нові</option><option>Назва: А–Я</option><option>Студенти: спершу більше</option><option>Ціна: спершу дорожчі</option></select></div></div><div class="state" role="status">
+  <span class="state-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>
+  <h2>Курсів не знайдено</h2>
+  <p class="muted">Змініть пошук або статус чи очистьте фільтри.</p>
+  <a class="btn btn-secondary" href="courses--instructor.html">Очистити фільтри</a>
+</div>
+</main>
+</div>
+</div>
+</div>
+
+</body>
+</html>

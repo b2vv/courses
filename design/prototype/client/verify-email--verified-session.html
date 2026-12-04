@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Підтвердження пошти — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Підтвердження пошти</span>
+  <nav aria-label="Стани екрана"><a href="verify-email.html">Підтверджено (студент)</a><a href="verify-email--guest.html">Підтверджено (гість)</a><a href="verify-email--verified-session.html" aria-current="page">Підтверджено, сеанс ще перевіряється</a><a href="verify-email--verified-offline.html">Підтверджено, немає з’єднання</a><a href="verify-email--offline.html">Немає з’єднання</a><a href="verify-email--checking.html">Перевіряємо</a><a href="verify-email--already.html">Уже підтверджено</a><a href="verify-email--dead-guest.html">Посилання не працює (гість)</a><a href="verify-email--dead-guest-sending.html">Гість: надсилаємо лист</a><a href="verify-email--dead-guest-sent.html">Гість: запит прийнято</a><a href="verify-email--rate-limited.html">Забагато спроб</a><a href="verify-email--dead-guest-failed.html">Гість: лист не надіслано</a><a href="verify-email--dead-signed.html">Посилання не працює (студент)</a><a href="verify-email--dead-signed-sending.html">Студент: надсилаємо лист</a><a href="verify-email--dead-signed-sent.html">Студент: запит прийнято</a><a href="verify-email--dead-signed-ended.html">Студент: сеанс завершився</a><a href="verify-email--dead-session-failed.html">Посилання не працює, сеанс не прочитано</a><a href="verify-email--failed.html">Інша помилка</a><a href="verify-email--origin.html">Запит відхилено (безпека)</a><a href="verify-email--messages.html">Усі повідомлення</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
+      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+<div class="auth-wrap">
+  <section class="card auth-card">
+    <p class="eyebrow">Підтвердження пошти</p>
+    <h1>Пошту підтверджено</h1>
+    
+    <p class="muted small" role="status"><span class="spinner" aria-hidden="true"></span>Перевіряємо сеанс</p>
+  </section>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

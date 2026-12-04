@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог курсів — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Каталог курсів</span>
+  <nav aria-label="Стани екрана"><a href="catalog.html">Список</a><a href="catalog--search.html">Пошук «go»: 2 курси</a><a href="catalog--sorted.html">Сортування за назвою</a><a href="catalog--sorted-page-2.html" aria-current="page">За назвою, сторінка 2</a><a href="catalog--page-2.html">Сторінка 2</a><a href="catalog--loading.html">Завантаження</a><a href="catalog--error.html">Помилка</a><a href="catalog--empty.html">Нічого не знайдено</a><a href="catalog--past-end.html">Сторінка за межами списку</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
+    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html" aria-current="page">Каталог</a></nav>
+      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+  <div class="catalog-head">
+    <div class="page-head">
+      <h1>Каталог курсів</h1>
+      <p class="lede">Оберіть тему для наступного кроку у розробці.</p>
+      <p class="muted small num">7 курсів</p>
+    </div>
+    <search>
+      <form class="search-row" action="catalog--search.html" method="get">
+        <div class="field">
+          <label for="q">Знайти курс</label>
+          <input class="input" id="q" name="q" type="search" maxlength="100" placeholder="Назва або тема">
+        </div>
+        <div class="field field-sort">
+          <label for="sort">Сортування</label>
+          <select class="select" id="sort" name="sort" onchange="location.href=this.value==='title'?'catalog--sorted.html':'catalog.html'">
+            <option value="recent">Спочатку нові</option>
+            <option value="title" selected>За назвою</option>
+          </select>
+        </div>
+        <input type="hidden" name="limit" value="20"><button class="btn btn-primary" type="submit">Знайти</button>
+      </form>
+    </search>
+  </div>
+
+  <ul class="course-grid">
+    <li class="card course-card">
+      <h2><a href="course--soon.html">Системний дизайн на практиці</a></h2>
+      <p class="summary">Навчіться обирати прості архітектурні рішення й перевіряти їхні обмеження.</p>
+      <div class="card-foot">
+        <span class="price">Безкоштовно</span>
+        <span class="chip chip-neutral">Скоро буде</span>
+        <a class="more" href="course--soon.html" aria-label="Детальніше: Системний дизайн на практиці">Детальніше</a>
+      </div>
+    </li>
+  </ul>
+  <nav class="pager" aria-label="Сторінки каталогу"><span class="muted num">7–7 із 7</span><span class="pager-links"><a class="btn btn-secondary" href="catalog--sorted.html">← Попередня</a></span></nav>
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

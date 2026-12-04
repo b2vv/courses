@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="uk" data-theme="dark" data-surface="admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Робоче місце інструктора — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body class="admin-body">
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Робоче місце курсу</span>
+  <nav aria-label="Стани екрана"><a href="workspace.html">Робоче місце · Go: конкурентність без болю</a><a href="workspace--course-backend.html">Інший курс: Go: фундамент надійного бекенду</a><a href="workspace--course-react.html">Інший курс: React (уроків ще немає)</a><a href="workspace--program-loading.html">Програма завантажується</a><a href="workspace--program-error.html">Програма: помилка</a><a href="workspace--comments-more.html">Коментарі: наступна порція</a><a href="workspace--comment-removed.html">Прибраний коментар у стрічці (застарілі англ. підписи)</a><a href="workspace--queue-more.html">Черга: наступна порція</a><a href="workspace--queue-dismissed.html">Черга: скарги відхилено</a><a href="workspace--queue-removed.html">Черга: коментар прибрано</a><a href="workspace--queue-author-blocked.html">Черга: автора заблоковано</a><a href="workspace--queue-author-unblocked.html">Черга: автора розблоковано</a><a href="workspace--queue-review-unblocked.html" aria-current="page">Черга: автора відгуку розблоковано</a><a href="workspace--queue-review-blocked.html">Черга: автора відгуку знову заблоковано</a><a href="workspace--queue-review-dismissed.html">Черга: скаргу на відгук відхилено</a><a href="workspace--admin.html">Адміністратор у робочому місці (є «Зняти»)</a><a href="workspace--admin-review-removed.html">Адміністратор: відгук знято</a><a href="workspace--admin-review-dismissed.html">Адміністратор: скаргу на відгук відхилено</a><a href="workspace--roster.html">Учасники: вихідний стан</a><a href="workspace--roster-blocked.html">Учасники: Олену заблоковано</a><a href="workspace--roster-unblocked.html">Учасники: Андрія розблоковано</a><a href="workspace--roster-more.html">Учасники: наступна порція</a><a href="workspace--roster-loading.html">Учасники: завантаження</a><a href="workspace--roster-error.html">Учасники: помилка</a><a href="workspace--report.html">Поскаржитися на учня</a><a href="workspace--report-invalid.html">Скарга: порожня причина</a><a href="workspace--report-sent.html">Скаргу надіслано</a><a href="workspace--block-error.html">Помилка блокування</a><a href="workspace--empty.html">Порожні списки</a><a href="workspace--failure.html">Не вдалося завантажити</a><a href="workspace--index.html">/teach без курсу (порожньо, так у продукті)</a><a href="workspace--messages.html">Усі повідомлення</a></nav>
+  <span class="muted">Лише темна тема</span>
+</div>
+<div class="page-part">
+<div class="admin-layout">
+<aside class="side" aria-label="Бічна панель"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Кабінет викладача</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../teach/workspace--index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>Модерація</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../teach/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></aside>
+<div class="admin-main">
+<header class="topbar">
+  <button class="icon-btn icon-btn-plain drawer" type="button" aria-label="Основна навігація" aria-haspopup="dialog" onclick="document.getElementById('drawer').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <dialog class="drawer-panel" id="drawer" aria-label="Основна навігація">
+    <button class="btn btn-secondary drawer-close" type="button" onclick="this.closest('dialog').close()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Закрити меню</button>
+    <div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Кабінет викладача</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../teach/workspace--index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>Модерація</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../teach/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a>
+  </dialog>
+  <p class="topbar-title">Кабінет викладача</p>
+  <span class="identity-name">Віктор Коваленко</span>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+  <a class="btn btn-secondary" href="../admin/shell--signing-out.html">Вийти</a>
+</header>
+<main id="main" class="admin-content" tabindex="-1">
+<div class="page-head"><h1>Робоче місце інструктора</h1></div>
+<div class="workspace-grid">
+<section class="card ed-card" aria-labelledby="w-prog"><h2 id="w-prog">Модулі та уроки</h2><p class="muted small">Go: конкурентність без болю</p><h3 class="h-mod">Основи конкурентності</h3><div class="lesson-links"><a class="btn btn-secondary" href="lesson-builder.html">Горутини і планувальник Go</a><a class="btn btn-secondary" href="lesson-builder--lesson-channels.html">Канали: буферизовані й небуферизовані</a><a class="btn btn-secondary" href="lesson-builder--lesson-select.html">select і таймаути</a></div><h3 class="h-mod">Контекст і скасування</h3><div class="lesson-links"><a class="btn btn-secondary" href="lesson-builder--lesson-context.html">Пакет context на практиці</a><a class="btn btn-secondary" href="lesson-builder--lesson-shutdown.html">Graceful shutdown HTTP-сервера</a></div></section>
+<section class="card ed-card" aria-labelledby="w-queue"><h2 id="w-queue">Черга модерації</h2><ul class="queue-list"><li class="card queue-card"><div class="row-between"><h3>Андрій Мельник · коментар</h3><span class="chip chip-warning">Скарг: 2</span></div><p>Ось повний курс без оплати: [посилання прибрано]</p><p class="muted small">Урок: Горутини і планувальник Go · 1:42</p>
+<div class="actions"><a class="btn btn-secondary" href="workspace--queue-dismissed.html">Відхилити скарги</a><a class="btn btn-danger" href="workspace--queue-removed.html">Прибрати коментар</a><a class="btn btn-danger" href="workspace--queue-author-blocked.html">Заблокувати автора</a></div></li><li class="card queue-card"><div class="row-between"><h3>Колишній учасник · відгук <span class="stars" aria-hidden="true">★<span class="off">★★★★</span></span><span class="sr-only">1 з 5</span></h3><span class="chip chip-warning">Скарг: 1</span></div><p>Нічого корисного, все є в документації.</p>
+<div class="actions"><a class="btn btn-secondary" href="workspace--queue-review-dismissed.html">Відхилити скаргу</a><a class="btn btn-danger" href="workspace--queue-review-blocked.html">Заблокувати автора</a></div></li></ul><div><a class="btn btn-secondary" href="workspace--queue-more.html">Показати ще</a></div></section>
+<section class="card ed-card" aria-labelledby="w-com"><h2 id="w-com">Коментарі курсу</h2><ul class="feed"><li><p class="small muted">Горутини і планувальник Go · 3:05 · 2 груд. 2026, 18:40</p><p><b>Андрій Мельник:</b> Чому runtime.Gosched() майже ніколи не потрібен у сучасному Go?</p></li><li><p class="small muted">Пакет context на практиці · 1 груд. 2026, 09:15</p><p><b>Олена Ковальчук:</b> А якщо контекст скасовано всередині транзакції?</p></li></ul><div><a class="btn btn-secondary" href="workspace--comments-more.html">Показати ще</a></div></section>
+<section class="card ed-card" aria-labelledby="w-roster"><h2 id="w-roster">Учасники</h2><ul class="queue-list"><li class="card roster-card"><h3>Олена Ковальчук</h3><p class="small">Активний · <span class="muted">Записався: 12 лист. 2026, 10:20</span></p>
+<span class="progress" role="progressbar" aria-label="38% пройдено" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:38%"></span></span><span class="muted small num">38% пройдено</span>
+<div class="actions"><a class="btn btn-danger" href="workspace--roster-blocked.html">Заблокувати</a><a class="btn btn-quiet" href="workspace--report.html" data-opens-dialog>Поскаржитися</a></div></li><li class="card roster-card"><h3>Андрій Мельник</h3><p class="small">Заблокований · <span class="muted">Записався: 3 лист. 2026, 18:02</span></p>
+<span class="progress" role="progressbar" aria-label="72% пройдено" aria-valuenow="72" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:72%"></span></span><span class="muted small num">72% пройдено</span>
+<div class="actions"><a class="btn btn-secondary" href="workspace--roster-unblocked.html">Розблокувати</a><a class="btn btn-quiet" href="workspace--report.html">Поскаржитися</a></div></li></ul><div><a class="btn btn-secondary" href="workspace--roster-more.html">Показати ще</a></div></section>
+</div>
+</main>
+</div>
+</div>
+</div>
+
+</body>
+</html>

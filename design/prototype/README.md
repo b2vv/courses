@@ -44,9 +44,13 @@ Not checked: Safari / Firefox, a real screen reader, forced-colours on every pag
 
 Copy coverage: every screen with error, result or in-flight copy in `SCREENS.md` has a state «Усі повідомлення» that renders each of those strings as it appears in the product (alerts, success lines, disabled in-flight buttons, notes for behaviour that a static file cannot show). The main states show one example each; the sheet carries the rest instead of one file per string.
 
+### Review round 2 → round 3 (owner 2026-12-04: «Так, деталізуй»)
+
+Round 2 left 35 items partly resolved and 1 not resolved, all asking for visible variants rather than copy. Every one now has its own state files, live links or wired outcomes: the compact header menu and the admin/teach drawer are native modal dialogs («Меню» / «Закрити меню»); «Вийти» leads to «Виходимо…» and a sign-out-failure state (client `client/shell*`, back office `admin/shell*`, with the route-pending, guard-failure and 404 guards); dialog and form primary actions lead to their outcome states and closing a dialog returns focus to its trigger; filtered, sorted and paged lists show different rows; each course and lesson title opens its own page; the player, transcript, discussion, reviews, editor (video, audio, ASR/transcript, access, structure, lifecycle), builders, users, learners, reports, refunds and analytics show each branch as a file. The map now lists 604 pages.
+
 ### Static-prototype limits
 
-Dialogs open as native modals (`showModal()`: focus inside, Esc and «Скасувати»/«Закрити» close them, the page behind is inert); menus and the player are shown in each state as separate files. The compact header menu and the admin drawer use `<details>`, so they open without script.
+Dialogs open as native modals (`showModal()`: focus inside, Esc and «Скасувати»/«Закрити» close them and hide them, the page behind is inert); on close, focus returns to the control that opens the dialog on that page. The compact header menu («Меню», closed by «Закрити меню») and the admin/teach drawer are native modal dialogs too. The player and other dynamic states are shown as separate files, one per state. Course entry (`/learn/<slug>`) redirects to the lesson to continue and has no screen of its own (`SCREENS.md` §2.1, route table), so «Почати навчання», «Перейти до курсу» and «Повернутися до курсу» lead straight to that lesson; the entry's own outcomes (empty, denied, changed, unavailable) are the `learn/course-entry*` states.
 
 ## Owner feedback 2026-12-03
 
