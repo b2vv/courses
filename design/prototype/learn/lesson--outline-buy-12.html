@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Урок · без доступу та пошта</span>
-  <nav aria-label="Стани екрана"><a href="lesson--preview.html">Відкритий урок 1.1, не учасник</a><a href="lesson--preview-22.html">Відкритий урок 2.2, не учасник</a><a href="lesson--locked.html">Урок 1.2 після покупки</a><a href="lesson--locked-13.html">Урок 1.3 після покупки</a><a href="lesson--locked-21.html">Урок 2.1 після покупки</a><a href="lesson--locked-31.html">Урок 3.1 після покупки</a><a href="lesson--locked-32.html">Урок 3.2 після покупки</a><a href="lesson--locked-33.html">Урок 3.3 після покупки</a><a href="lesson--locked-no-price.html">Ціна невідома: «Купити курс» вимкнено</a><a href="lesson--locked-pending.html">Створюємо замовлення…</a><a href="lesson--locked-error.html">Купівля не вдалася</a><a href="lesson--outline-buy.html">Купити з бічної колонки (усі уроки відкриті)</a><a href="lesson--outline-buy-12.html" aria-current="page">Курс з відкритими уроками: урок 1.2</a><a href="lesson--email-gate.html">Пошту не підтверджено</a><a href="lesson--email-gate-sending.html">Пошта: надсилаємо</a><a href="lesson--email-gate-sent.html">Пошта: запит прийнято</a><a href="lesson--email-gate-session.html">Пошта: сеанс завершився</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--l12.html">» Урок · інші уроки та курси</a></nav>
+  <nav aria-label="Стани екрана"><a href="lesson--preview.html">Відкритий урок 1.1, не учасник</a><a href="lesson--preview-playing.html">Відкритий урок 1.1, не учасник: відтворення</a><a href="lesson--preview-22.html">Відкритий урок 2.2, не учасник</a><a href="lesson--preview-22-playing.html">Відкритий урок 2.2, не учасник: відтворення</a><a href="lesson--locked.html">Урок 1.2 після покупки</a><a href="lesson--locked-13.html">Урок 1.3 після покупки</a><a href="lesson--locked-21.html">Урок 2.1 після покупки</a><a href="lesson--locked-31.html">Урок 3.1 після покупки</a><a href="lesson--locked-32.html">Урок 3.2 після покупки</a><a href="lesson--locked-33.html">Урок 3.3 після покупки</a><a href="lesson--locked-no-price.html">Ціна невідома: «Купити курс» вимкнено</a><a href="lesson--locked-pending.html">Створюємо замовлення…</a><a href="lesson--locked-error.html">Купівля не вдалася</a><a href="lesson--outline-buy.html">SQL: купити з бічної колонки (усі уроки відкриті)</a><a href="lesson--outline-buy-playing.html">SQL: купити з бічної колонки (усі уроки відкриті): відтворення</a><a href="lesson--outline-buy-12.html" aria-current="page">SQL: урок 1.2, курс з відкритими уроками</a><a href="lesson--outline-buy-12-playing.html">SQL: урок 1.2, курс з відкритими уроками: відтворення</a><a href="lesson--email-gate.html">Пошту не підтверджено</a><a href="lesson--email-gate-sending.html">Пошта: надсилаємо</a><a href="lesson--email-gate-sent.html">Пошта: запит прийнято</a><a href="lesson--email-gate-session.html">Пошта: сеанс завершився</a><a href="lesson--email-gate-banner-closed.html">Пошта: банер закрито, екран підтвердження лишається</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--l12.html">» Урок · інші уроки Go</a><a href="lesson--react.html">» Урок · курс React</a><a href="lesson--backend-11.html">» Урок · курс бекенду (обмежено)</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -43,7 +43,7 @@
       <section class="section" aria-labelledby="video-h" style="gap: 0">
         <h2 id="video-h" class="sr-only">Відео уроку</h2>
         <div class="player">
-          <div class="player-stage" role="group" aria-label="Керування відео" tabindex="-1"><span class="player-big" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></span></div>
+          <div class="player-stage" role="group" aria-label="Керування відео" tabindex="-1"><a class="stage-link" href="lesson--outline-buy-12-playing.html" tabindex="-1" aria-hidden="true"></a><span class="player-big" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></span></div>
           <div class="player-chrome">
             <div class="scrub">
               <span>0:00</span>
@@ -51,13 +51,13 @@
               <span>9:05</span>
             </div>
             <div class="player-controls">
-              <button class="icon-btn" type="button" aria-label="Відтворити"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button>
-              <button class="icon-btn" type="button" aria-label="Вимкнути звук" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+              <a class="icon-btn" href="lesson--outline-buy-12-playing.html" aria-label="Відтворити"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></a>
+              <button class="icon-btn" type="button" aria-label="Вимкнути звук" aria-pressed="false" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
               <input class="volume" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Гучність">
               <span class="spacer"></span>
-              <button class="icon-btn" type="button" aria-label="Налаштування" aria-haspopup="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
-              <button class="icon-btn pip" type="button" aria-label="Картинка в картинці"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
-              <button class="icon-btn" type="button" aria-label="На весь екран"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="Налаштування" aria-haspopup="menu" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+              <button class="icon-btn pip" type="button" aria-label="Картинка в картинці" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="На весь екран" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
             </div>
           </div>
         </div>
@@ -68,7 +68,7 @@
         </nav>
         <details class="keys">
           <summary>Клавіші плеєра</summary>
-          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Кожен стан плеєра показано окремою сторінкою на <a href="lesson.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
+          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Тут відтворення й пауза цього уроку показані окремими сторінками; звук, налаштування, картинка в картинці, повний екран, перехід за реплікою транскрипту та дії в обговоренні недоступні в прототипі на цьому уроці — їх показано окремими станами на <a href="lesson.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
           <dl>
             <dt><kbd>Пробіл</kbd> / <kbd>k</kbd></dt><dd>Відтворити / пауза</dd>
             <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>−5 / +5 с</dd>
@@ -92,18 +92,19 @@
 
       <section class="section measure" aria-labelledby="discussion-h">
         <h2 id="discussion-h">Обговорення</h2>
-        <form class="composer" action="lesson--outline-buy-12.html">
+        <form class="composer">
           <span class="avatar" aria-hidden="true">ОК</span>
           <div class="composer-field">
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <button class="btn btn-quiet" type="button">Додати момент 0:00</button>
+              <button class="btn btn-quiet" type="button" disabled>Додати момент 0:00</button>
               <span class="grow"></span>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
           </div>
         </form>
+        <p class="field-hint">Публікацію коментаря, момент і дії з коментарями показано на <a href="lesson--d-typed.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
         <p class="muted">Коментарів ще немає.</p>
       </section>
 
@@ -114,7 +115,7 @@
 
       <section class="section measure" aria-labelledby="reviews-h">
         <h2 id="reviews-h">Відгуки</h2>
-        <p><a href="../client/course.html#reviews-heading">Читати відгуки на сторінці курсу</a></p>
+        <p class="muted">Інших відгуків ще немає</p>
       </section>
     </div>
 
@@ -123,7 +124,7 @@
         <div class="outline-head">
           <h2 id="outline-h">Зміст курсу</h2>
         </div>
-        <div class="outline-buy"><a class="btn btn-primary btn-block" href="../client/order--pending.html">Купити курс</a></div>
+        <div class="outline-buy"><a class="btn btn-primary btn-block" href="../client/order--sql.html">Купити курс</a></div>
         <p class="outline-module">01 · Запити</p>
         <ol>
           <li><a class="outline-lesson" href="lesson--outline-buy.html"><span class="state-dot" aria-hidden="true"></span><span>1.1 SELECT і фільтрація</span></a></li>

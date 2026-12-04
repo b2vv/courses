@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тести з контейнером · Go: фундамент надійного бекенду — CourseForge</title>
+<link rel="stylesheet" href="../styles/prototype.css">
+</head>
+<body>
+<a class="skip-link" href="#main">До основного вмісту</a>
+<div class="proto-bar" role="region" aria-label="Прототип">
+  <strong>Прототип · демо-дані</strong>
+  <a href="../index.html">← Карта екранів</a>
+  <span class="proto-screen">Урок · курс бекенду (обмежено)</span>
+  <nav aria-label="Стани екрана"><a href="lesson--backend-11.html">Бекенд (обмежено) · урок 1.1</a><a href="lesson--backend-11-playing.html">Бекенд (обмежено) · урок 1.1: відтворення</a><a href="lesson--backend-12.html">Бекенд (обмежено) · урок 1.2</a><a href="lesson--backend-12-playing.html">Бекенд (обмежено) · урок 1.2: відтворення</a><a href="lesson--backend-13.html">Бекенд (обмежено) · урок 1.3</a><a href="lesson--backend-13-playing.html">Бекенд (обмежено) · урок 1.3: відтворення</a><a href="lesson--backend-14.html">Бекенд (обмежено) · урок 1.4</a><a href="lesson--backend-14-playing.html">Бекенд (обмежено) · урок 1.4: відтворення</a><a href="lesson--backend-15.html">Бекенд (обмежено) · урок 1.5</a><a href="lesson--backend-15-playing.html">Бекенд (обмежено) · урок 1.5: відтворення</a><a href="lesson--backend-21.html">Бекенд (обмежено) · урок 2.1</a><a href="lesson--backend-21-playing.html">Бекенд (обмежено) · урок 2.1: відтворення</a><a href="lesson--backend-22.html">Бекенд (обмежено) · урок 2.2</a><a href="lesson--backend-22-playing.html">Бекенд (обмежено) · урок 2.2: відтворення</a><a href="lesson--backend-23.html">Бекенд (обмежено) · урок 2.3</a><a href="lesson--backend-23-playing.html">Бекенд (обмежено) · урок 2.3: відтворення</a><a href="lesson--backend-24.html">Бекенд (обмежено) · урок 2.4</a><a href="lesson--backend-24-playing.html">Бекенд (обмежено) · урок 2.4: відтворення</a><a href="lesson--backend.html">Бекенд (обмежено) · урок 3.1</a><a href="lesson--backend-playing.html">Бекенд (обмежено) · урок 3.1: відтворення</a><a href="lesson--backend-32.html">Бекенд (обмежено) · урок 3.2</a><a href="lesson--backend-32-playing.html">Бекенд (обмежено) · урок 3.2: відтворення</a><a href="lesson--backend-33.html">Бекенд (обмежено) · урок 3.3</a><a href="lesson--backend-33-playing.html" aria-current="page">Бекенд (обмежено) · урок 3.3: відтворення</a><a href="lesson--backend-41.html">Бекенд (обмежено) · урок 4.1</a><a href="lesson--backend-41-playing.html">Бекенд (обмежено) · урок 4.1: відтворення</a><a href="lesson--backend-42.html">Бекенд (обмежено) · урок 4.2</a><a href="lesson--backend-42-playing.html">Бекенд (обмежено) · урок 4.2: відтворення</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--preview.html">» Урок · без доступу та пошта</a><a href="lesson--l12.html">» Урок · інші уроки Go</a><a href="lesson--react.html">» Урок · курс React</a></nav>
+  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+</div>
+<div class="page-part">
+<header class="site-header">
+  <div class="shell header-row">
+    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
+    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    
+    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
+    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
+      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
+      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+    </dialog>
+  </div>
+</header>
+<main id="main" class="site-main shell page-container" tabindex="-1">
+  <div class="with-rail">
+    <div class="lesson-col flow" style="gap: var(--space-10)">
+      <div class="lesson-head">
+        <a class="crumb jump-outline" href="#course-outline">Зміст курсу</a>
+        <p class="course-name">Go: фундамент надійного бекенду</p>
+        <h1>Тести з контейнером</h1>
+      </div>
+
+      <section class="section" aria-labelledby="video-h" style="gap: 0">
+        <h2 id="video-h" class="sr-only">Відео уроку</h2>
+        <div class="player">
+          <div class="player-stage" role="group" aria-label="Керування відео" tabindex="-1"><a class="stage-link" href="lesson--backend-33.html" tabindex="-1" aria-hidden="true"></a></div>
+          <div class="player-chrome">
+            <div class="scrub">
+              <span>0:01</span>
+              <span class="scrub-rail"><input class="seek-rails" type="range" min="0" max="600" value="1" step="1" aria-label="Позиція відтворення" aria-valuetext="0:01 з 14:05" style="--played:0.2%;--buffered:18.2%"></span>
+              <span>14:05</span>
+            </div>
+            <div class="player-controls">
+              <a class="icon-btn" href="lesson--backend-33.html" aria-label="Пауза"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5v14M16.5 5v14"/></svg></a>
+              <button class="icon-btn" type="button" aria-label="Вимкнути звук" aria-pressed="false" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+              <input class="volume" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Гучність">
+              <span class="spacer"></span>
+              <button class="icon-btn" type="button" aria-label="Налаштування" aria-haspopup="menu" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+              <button class="icon-btn pip" type="button" aria-label="Картинка в картинці" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="На весь екран" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <nav class="lesson-bar" aria-label="Навігація уроками">
+          <a class="neighbour" href="lesson--backend-32.html"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>Запити без ORM</a>
+          <span class="muted">Урок 3.3 з 14</span>
+          <span class="grow"></span>
+          <a class="neighbour" href="lesson--backend-41.html"><span class="sr-only">Наступний урок: </span>Інтеграційні тести <span aria-hidden="true">→</span></a>
+        </nav>
+        <details class="keys">
+          <summary>Клавіші плеєра</summary>
+          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Тут відтворення й пауза цього уроку показані окремими сторінками; звук, налаштування, картинка в картинці, повний екран, перехід за реплікою транскрипту та дії в обговоренні недоступні в прототипі на цьому уроці — їх показано окремими станами на <a href="lesson.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
+          <dl>
+            <dt><kbd>Пробіл</kbd> / <kbd>k</kbd></dt><dd>Відтворити / пауза</dd>
+            <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>−5 / +5 с</dd>
+            <dt><kbd>j</kbd> / <kbd>l</kbd></dt><dd>−10 / +10 с</dd>
+            <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Початок / кінець</dd>
+            <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Гучність ±5%</dd>
+            <dt><kbd>,</kbd> / <kbd>.</kbd></dt><dd>Кадр назад / вперед (на паузі)</dd>
+            <dt><kbd>&lt;</kbd> / <kbd>&gt;</kbd></dt><dd>Повільніше / швидше</dd>
+            <dt><kbd>f</kbd></dt><dd>На весь екран</dd>
+            <dt><kbd>m</kbd></dt><dd>Вимкнути / увімкнути звук</dd>
+            <dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd>Перейти до 0–90% тривалості</dd>
+          </dl>
+        </details>
+      </section>
+
+
+      <section class="section measure" aria-labelledby="transcript-heading">
+        <h2 id="transcript-heading">Транскрипт</h2>
+        <p class="muted">У цього уроку ще немає транскрипту.</p>
+      </section>
+
+      <section class="section measure" aria-labelledby="discussion-h">
+        <h2 id="discussion-h">Обговорення</h2>
+        <form class="composer">
+          <span class="avatar" aria-hidden="true">ОК</span>
+          <div class="composer-field">
+            <label class="sr-only" for="comment">Коментар</label>
+            <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
+            <div class="composer-tools">
+              <button class="btn btn-quiet" type="button" disabled>Додати момент 0:01</button>
+              <span class="grow"></span>
+              <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
+            </div>
+          </div>
+        </form>
+        <p class="field-hint">Публікацію коментаря, момент і дії з коментарями показано на <a href="lesson--d-typed.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
+        <p class="muted">Коментарів ще немає.</p>
+      </section>
+
+      <section class="section measure" aria-labelledby="own-review-h">
+        <h2 id="own-review-h">Ваш відгук</h2>
+        <form class="section review-form" style="gap: var(--space-4)">
+          <fieldset class="rating">
+            <legend>Оцінка</legend>
+            <div class="rating-row">
+              <input type="radio" name="stars" id="s1" value="1"><label for="s1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">1 з 5</span></label><input type="radio" name="stars" id="s2" value="2"><label for="s2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">2 з 5</span></label><input type="radio" name="stars" id="s3" value="3"><label for="s3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">3 з 5</span></label><input type="radio" name="stars" id="s4" value="4" checked><label for="s4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">4 з 5</span></label><input type="radio" name="stars" id="s5" value="5"><label for="s5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">5 з 5</span></label>
+              <span class="rating-value" aria-hidden="true">4 з 5</span>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="review-body">Текст відгуку</label>
+            <textarea class="textarea" id="review-body" aria-describedby="review-hint" maxlength="2000">Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.</textarea>
+            <div style="display:flex;gap:var(--space-3)"><span class="field-hint" id="review-hint">Мінімум 20 символів</span><span class="counter">78 / 2000</span></div>
+          </div>
+          <div><button class="btn btn-primary" type="submit" disabled>Зберегти</button></div>
+          <p class="field-hint">Збереження відгуку показано на <a href="lesson--r-has.html">уроці 1.1</a>.</p>
+        </form>
+      </section>
+
+      <section class="section measure" aria-labelledby="reviews-h">
+        <h2 id="reviews-h">Відгуки</h2>
+        <ul class="rule-list">
+          <li class="review">
+            <div class="review-head"><span class="avatar" aria-hidden="true">АМ</span><span class="who">Андрій Мельник</span><span class="stars" aria-hidden="true">★★★★<span class="off">★</span></span><span class="sr-only">4 з 5</span><time class="muted small" datetime="2026-11-30">30 лист. 2026 р.</time></div>
+            <p>Дуже практично, особливо worker pool. Хотілося б більше про профілювання.</p>
+            <div class="review-foot"><span class="chip chip-neutral">пройдено 75 %</span></div>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <nav class="rail" id="course-outline" aria-labelledby="outline-h">
+      <div class="card outline">
+        <div class="outline-head">
+          <h2 id="outline-h">Зміст курсу <span class="muted small num" aria-hidden="true">9 / 14</span></h2>
+          <span class="progress" role="img" aria-label="Переглянуто 9 уроків з 14"><span style="inline-size: 64.3%"></span></span>
+        </div>
+        <p class="outline-module">01 · HTTP API</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson--backend-11.html"><span class="state-dot done" aria-hidden="true"></span><span>1.1 Маршрутизація і обробники<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-12.html"><span class="state-dot done" aria-hidden="true"></span><span>1.2 Валідація запитів<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-13.html"><span class="state-dot done" aria-hidden="true"></span><span>1.3 Коди помилок<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-14.html"><span class="state-dot done" aria-hidden="true"></span><span>1.4 Middleware<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-15.html"><span class="state-dot done" aria-hidden="true"></span><span>1.5 Тести обробників<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+        </ol>
+        <p class="outline-module">02 · Домен і межі</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson--backend-21.html"><span class="state-dot done" aria-hidden="true"></span><span>2.1 Сутності й правила<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-22.html"><span class="state-dot done" aria-hidden="true"></span><span>2.2 Порти й адаптери<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-23.html"><span class="state-dot done" aria-hidden="true"></span><span>2.3 Транзакції<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-24.html"><span class="state-dot done" aria-hidden="true"></span><span>2.4 Помилки домену<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
+        </ol>
+        <p class="outline-module">03 · PostgreSQL</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson--backend.html"><span class="state-dot" aria-hidden="true"></span><span>3.1 Міграції</span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-32.html"><span class="state-dot" aria-hidden="true"></span><span>3.2 Запити без ORM</span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-33.html" aria-current="page"><span class="state-dot" aria-hidden="true"></span><span>3.3 Тести з контейнером<span class="tags"><span class="chip">Поточний урок</span></span></span></a></li>
+        </ol>
+        <p class="outline-module">04 · Перевірки</p>
+        <ol>
+          <li><a class="outline-lesson" href="lesson--backend-41.html"><span class="state-dot" aria-hidden="true"></span><span>4.1 Інтеграційні тести</span></a></li>
+          <li><a class="outline-lesson" href="lesson--backend-42.html"><span class="state-dot" aria-hidden="true"></span><span>4.2 CI-гейт</span></a></li>
+        </ol>
+      </div>
+    </nav>
+  </div>
+
+</main>
+<footer class="site-footer">
+  <div class="shell footer-row">
+    <div class="footer-brand">
+      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
+      <p>Знання, які стають практикою.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
+  </div>
+</footer>
+</div>
+
+</body>
+</html>

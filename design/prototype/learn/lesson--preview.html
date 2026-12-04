@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Урок · без доступу та пошта</span>
-  <nav aria-label="Стани екрана"><a href="lesson--preview.html" aria-current="page">Відкритий урок 1.1, не учасник</a><a href="lesson--preview-22.html">Відкритий урок 2.2, не учасник</a><a href="lesson--locked.html">Урок 1.2 після покупки</a><a href="lesson--locked-13.html">Урок 1.3 після покупки</a><a href="lesson--locked-21.html">Урок 2.1 після покупки</a><a href="lesson--locked-31.html">Урок 3.1 після покупки</a><a href="lesson--locked-32.html">Урок 3.2 після покупки</a><a href="lesson--locked-33.html">Урок 3.3 після покупки</a><a href="lesson--locked-no-price.html">Ціна невідома: «Купити курс» вимкнено</a><a href="lesson--locked-pending.html">Створюємо замовлення…</a><a href="lesson--locked-error.html">Купівля не вдалася</a><a href="lesson--outline-buy.html">Купити з бічної колонки (усі уроки відкриті)</a><a href="lesson--outline-buy-12.html">Курс з відкритими уроками: урок 1.2</a><a href="lesson--email-gate.html">Пошту не підтверджено</a><a href="lesson--email-gate-sending.html">Пошта: надсилаємо</a><a href="lesson--email-gate-sent.html">Пошта: запит прийнято</a><a href="lesson--email-gate-session.html">Пошта: сеанс завершився</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--l12.html">» Урок · інші уроки та курси</a></nav>
+  <nav aria-label="Стани екрана"><a href="lesson--preview.html" aria-current="page">Відкритий урок 1.1, не учасник</a><a href="lesson--preview-playing.html">Відкритий урок 1.1, не учасник: відтворення</a><a href="lesson--preview-22.html">Відкритий урок 2.2, не учасник</a><a href="lesson--preview-22-playing.html">Відкритий урок 2.2, не учасник: відтворення</a><a href="lesson--locked.html">Урок 1.2 після покупки</a><a href="lesson--locked-13.html">Урок 1.3 після покупки</a><a href="lesson--locked-21.html">Урок 2.1 після покупки</a><a href="lesson--locked-31.html">Урок 3.1 після покупки</a><a href="lesson--locked-32.html">Урок 3.2 після покупки</a><a href="lesson--locked-33.html">Урок 3.3 після покупки</a><a href="lesson--locked-no-price.html">Ціна невідома: «Купити курс» вимкнено</a><a href="lesson--locked-pending.html">Створюємо замовлення…</a><a href="lesson--locked-error.html">Купівля не вдалася</a><a href="lesson--outline-buy.html">SQL: купити з бічної колонки (усі уроки відкриті)</a><a href="lesson--outline-buy-playing.html">SQL: купити з бічної колонки (усі уроки відкриті): відтворення</a><a href="lesson--outline-buy-12.html">SQL: урок 1.2, курс з відкритими уроками</a><a href="lesson--outline-buy-12-playing.html">SQL: урок 1.2, курс з відкритими уроками: відтворення</a><a href="lesson--email-gate.html">Пошту не підтверджено</a><a href="lesson--email-gate-sending.html">Пошта: надсилаємо</a><a href="lesson--email-gate-sent.html">Пошта: запит прийнято</a><a href="lesson--email-gate-session.html">Пошта: сеанс завершився</a><a href="lesson--email-gate-banner-closed.html">Пошта: банер закрито, екран підтвердження лишається</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--l12.html">» Урок · інші уроки Go</a><a href="lesson--react.html">» Урок · курс React</a><a href="lesson--backend-11.html">» Урок · курс бекенду (обмежено)</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -43,7 +43,7 @@
       <section class="section" aria-labelledby="video-h" style="gap: 0">
         <h2 id="video-h" class="sr-only">Відео уроку</h2>
         <div class="player">
-          <div class="player-stage" role="group" aria-label="Керування відео" tabindex="-1"><span class="player-big" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></span></div>
+          <div class="player-stage" role="group" aria-label="Керування відео" tabindex="-1"><a class="stage-link" href="lesson--preview-playing.html" tabindex="-1" aria-hidden="true"></a><span class="player-big" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></span></div>
           <div class="player-chrome">
             <div class="scrub">
               <span>4:12</span>
@@ -51,13 +51,13 @@
               <span>11:30</span>
             </div>
             <div class="player-controls">
-              <button class="icon-btn" type="button" aria-label="Відтворити"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button>
-              <button class="icon-btn" type="button" aria-label="Вимкнути звук" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+              <a class="icon-btn" href="lesson--preview-playing.html" aria-label="Відтворити"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></a>
+              <button class="icon-btn" type="button" aria-label="Вимкнути звук" aria-pressed="false" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
               <input class="volume" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Гучність">
               <span class="spacer"></span>
-              <button class="icon-btn" type="button" aria-label="Налаштування" aria-haspopup="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
-              <button class="icon-btn pip" type="button" aria-label="Картинка в картинці"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
-              <button class="icon-btn" type="button" aria-label="На весь екран"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="Налаштування" aria-haspopup="menu" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+              <button class="icon-btn pip" type="button" aria-label="Картинка в картинці" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="На весь екран" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
             </div>
           </div>
         </div>
@@ -68,7 +68,7 @@
         </nav>
         <details class="keys">
           <summary>Клавіші плеєра</summary>
-          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Стани плеєра показано окремими сторінками на <a href="lesson.html">уроці учасника</a>.</p>
+          <p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Тут відтворення й пауза цього уроку показані окремими сторінками; звук, налаштування, картинка в картинці, повний екран, перехід за реплікою транскрипту та дії в обговоренні недоступні в прототипі на цьому уроці — їх показано окремими станами на <a href="lesson.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
           <dl>
             <dt><kbd>Пробіл</kbd> / <kbd>k</kbd></dt><dd>Відтворити / пауза</dd>
             <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>−5 / +5 с</dd>
@@ -109,16 +109,17 @@
       <section class="section measure" aria-labelledby="transcript-heading">
         <h2 id="transcript-heading">Транскрипт</h2>
         <div class="transcript-tools">
-          <form class="field" role="search" action="lesson--t-search.html">
+          <form class="field" role="search">
             <label for="t-search">Пошук у транскрипті</label>
-            <input class="input" id="t-search" type="search" placeholder="Слово або фраза">
+            <input class="input" id="t-search" type="search" placeholder="Слово або фраза" disabled aria-describedby="t-search-hint">
+            <p class="field-hint" id="t-search-hint">Пошук у транскрипті показано на <a href="lesson--t-search.html">уроці 1.1</a>.</p>
           </form>
         </div>
         <ol class="transcript-lines">
-          <li><button class="t-line" type="button"><span class="t-time">0:00</span><span><span class="sr-only">Перейти до 0:00. </span>Сьогодні подивимося, як Go запускає горутини.</span></button></li>
-          <li><button class="t-line" type="button"><span class="t-time">0:42</span><span><span class="sr-only">Перейти до 0:42. </span>Горутина не є потоком операційної системи.</span></button></li>
-          <li><button class="t-line" type="button" aria-current="true"><span class="t-time">4:05</span><span><span class="sr-only">Перейти до 4:05. </span>Коли горутина блокується на системному виклику, P передається іншому потоку.</span></button></li>
-          <li><button class="t-line" type="button"><span class="t-time">5:20</span><span><span class="sr-only">Перейти до 5:20. </span>Тому один повільний виклик не зупиняє решту програми.</span></button></li>
+          <li><button class="t-line" type="button" disabled><span class="t-time">0:00</span><span><span class="sr-only">Перейти до 0:00. </span>Сьогодні подивимося, як Go запускає горутини.</span></button></li>
+          <li><button class="t-line" type="button" disabled><span class="t-time">0:42</span><span><span class="sr-only">Перейти до 0:42. </span>Горутина не є потоком операційної системи.</span></button></li>
+          <li><button class="t-line" type="button" aria-current="true" disabled><span class="t-time">4:05</span><span><span class="sr-only">Перейти до 4:05. </span>Коли горутина блокується на системному виклику, P передається іншому потоку.</span></button></li>
+          <li><button class="t-line" type="button" disabled><span class="t-time">5:20</span><span><span class="sr-only">Перейти до 5:20. </span>Тому один повільний виклик не зупиняє решту програми.</span></button></li>
         </ol>
       </section>
 
@@ -130,26 +131,27 @@
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <button class="btn btn-quiet" type="button">Додати момент 4:12</button>
+              <button class="btn btn-quiet" type="button" disabled>Додати момент 4:12</button>
               <span class="grow"></span>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
           </div>
         </form>
+        <p class="field-hint">Публікацію коментаря, момент і дії з коментарями показано на <a href="lesson--d-typed.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>
         <ul class="thread">
           <li class="comment">
             <span class="avatar" aria-hidden="true">АМ</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><button class="moment" type="button"><span class="sr-only">Перейти до </span>3:05</button></div>
+              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><button class="moment" type="button" disabled><span class="sr-only">Перейти до </span>3:05</button></div>
               <p>Чому <code>runtime.Gosched()</code> майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.</p>
-              <div class="comment-acts"><button class="btn btn-quiet" type="button">Відповісти</button><button class="btn btn-quiet" type="button">Поскаржитись</button></div>
+              <div class="comment-acts"><button class="btn btn-quiet" type="button" disabled>Відповісти</button><button class="btn btn-quiet" type="button" disabled>Поскаржитись</button></div>
               <ul class="replies">
                 <li class="comment">
             <span class="avatar" aria-hidden="true">ВК</span>
             <div class="comment-body">
               <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
               <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
-              <div class="comment-acts"><button class="btn btn-quiet" type="button">Поскаржитись</button></div>
+              <div class="comment-acts"><button class="btn btn-quiet" type="button" disabled>Поскаржитись</button></div>
             </div>
           </li>
                 <li class="comment">
@@ -157,7 +159,7 @@
             <div class="comment-body">
               <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
               <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
-              <div class="comment-acts"><button class="btn btn-quiet" type="button">Змінити</button><button class="btn btn-quiet" type="button">Видалити</button></div>
+              <div class="comment-acts"><button class="btn btn-quiet" type="button" disabled>Змінити</button><button class="btn btn-quiet" type="button" disabled>Видалити</button></div>
             </div>
           </li>
               </ul>
@@ -181,7 +183,7 @@
 
       <section class="section measure" aria-labelledby="reviews-h">
         <h2 id="reviews-h">Відгуки</h2>
-        <p><a href="../client/course.html#reviews-heading">Читати відгуки на сторінці курсу</a></p>
+        <p><a href="../client/course--buy.html#reviews-heading">Читати відгуки на сторінці курсу</a></p>
       </section>
     </div>
 

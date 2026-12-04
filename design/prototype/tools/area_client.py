@@ -46,6 +46,11 @@ def build():
 
     # ------------------------------------------------------------ catalog
     cat = fix_links(load_src('catalog')).replace('<button class="btn btn-primary" type="submit">Знайти</button>', '<input type="hidden" name="limit" value="20"><button class="btn btn-primary" type="submit">Знайти</button>').replace('<a class="btn btn-secondary" href="catalog.html">Наступна →</a>', '<a class="btn btn-secondary" href="catalog--page-2.html">Наступна →</a>')
+    # static limit (README, 2026-12-04): a typed query does not change the results — the demo search is labelled
+    q_in = '<input class="input" id="q" name="q" type="search" maxlength="100" placeholder="Назва або тема">'
+    assert q_in in cat
+    cat = cat.replace(q_in, q_in.replace('placeholder="Назва або тема">', 'placeholder="Назва або тема" aria-describedby="q-hint">') +
+                      '\n          <p class="field-hint" id="q-hint">У прототипі пошук показує приклад для «go». Інший приклад: <a href="catalog--empty.html">запит без результатів</a>.</p>')
     head_end = cat.index('<ul class="course-grid">')
     head = cat[:head_end]
     loading_cards = '<ul class="course-grid" aria-hidden="true">' + ''.join(
@@ -64,10 +69,27 @@ def build():
     pager = lambda rng, links: f'<nav class="pager" aria-label="Сторінки каталогу"><span class="muted num">{rng}</span><span class="pager-links">{links}</span></nav>'
     grid = lambda cs: '<ul class="course-grid">\n    ' + '\n    '.join(cs) + '\n  </ul>\n  '
     go_cards = [c for c in cards if card_title(c).startswith('Go:')]
-    head_search = head.replace('placeholder="Назва або тема"', 'placeholder="Назва або тема" value="go"').replace('7 курсів', '2 курси')
+    sort_js = "location.href=this.value==='title'?'catalog--sorted.html':'catalog.html'"
+    assert sort_js in head
+
+    def with_query(h, q, n_txt, stem):
+        """The same head with a query kept: the sort select keeps it (SCREENS §2: change applies immediately, keeps typed text)."""
+        sorted_ = 'value="title" selected' in h
+        h = h.replace('placeholder="Назва або тема"', f'placeholder="Назва або тема" value="{q}"').replace('7 курсів', n_txt)
+        h = h.replace(sort_js, f"location.href=this.value==='title'?'{stem}-sorted.html':'{stem}.html'")
+        return h.replace('action="catalog--search.html"', 'action="catalog--search-sorted.html"') if sorted_ else h
+    # on the sorted list a submitted query keeps the sort
+    head_sorted = head_sorted.replace('action="catalog--search.html"', 'action="catalog--search-sorted.html"')
+    head_search = with_query(head, 'go', '2 курси', 'catalog--search')
+    head_search_sorted = with_query(head_sorted, 'go', '2 курси', 'catalog--search')
+    head_empty = with_query(head, 'kubernetes', '0 курсів', 'catalog--empty')
+    head_empty_sorted = with_query(head_sorted, 'kubernetes', '0 курсів', 'catalog--empty')
+    empty_body = empty_state('Курсів не знайдено', 'Спробуйте інший запит або поверніться до всіх курсів.',
+                             '<a class="btn btn-primary" href="catalog.html">Скинути пошук</a>', icon='search')
     screen('client/catalog', 'Каталог курсів', [
         ('', 'Список', cat),
         ('search', 'Пошук «go»: 2 курси', head_search + grid(go_cards)),
+        ('search-sorted', 'Пошук «go» за назвою: запит збережено', head_search_sorted + grid(sorted(go_cards, key=card_title))),
         ('sorted', 'Сортування за назвою', head_sorted + grid(by_title[:6]) +
          pager('1–6 із 7', '<a class="btn btn-secondary" href="catalog--sorted-page-2.html">Наступна →</a>'), {}),
         ('sorted-page-2', 'За назвою, сторінка 2', head_sorted + grid(by_title[6:]) +
@@ -78,9 +100,8 @@ def build():
         ('error', 'Помилка', head_nocount + error_state('Не вдалося завантажити курси',
          'Перевірте з’єднання та спробуйте ще раз. Ваш запит збережено в адресі сторінки.',
          '<a class="btn btn-secondary" href="catalog--error.html">Спробувати ще раз</a>')),
-        ('empty', 'Нічого не знайдено', head.replace('7 курсів', '0 курсів').replace('placeholder="Назва або тема"', 'placeholder="Назва або тема" value="kubernetes"') +
-         empty_state('Курсів не знайдено', 'Спробуйте інший запит або поверніться до всіх курсів.',
-                     '<a class="btn btn-primary" href="catalog.html">Скинути пошук</a>', icon='search')),
+        ('empty', 'Нічого не знайдено', head_empty + empty_body),
+        ('empty-sorted', 'Нічого не знайдено, за назвою', head_empty_sorted + empty_body),
         ('past-end', 'Сторінка за межами списку', head + empty_state('На цій сторінці немає курсів',
          'Список коротший за цю сторінку. Перейдіть до останньої сторінки з курсами.',
          '<a class="btn btn-primary" href="catalog--page-2.html">До останньої сторінки</a>', icon='search')),
@@ -102,7 +123,9 @@ def build():
     price = '<p class="price-big">1 890 ₴</p>'
     facts = '''<ul class="decide-facts"><li>''' + ICON['check'] + '''8 уроків у 3 модулях</li><li>''' + ICON['check'] + '''Перший урок можна переглянути до покупки</li></ul>'''
     # member «Почати навчання» → /learn/<slug>: the course entry redirects to the continue lesson (SCREENS 2.1)
-    learn_link = '<a class="btn btn-primary btn-block" href="../learn/lesson.html">Почати навчання</a>'
+    # Олена's continue lesson in Go is 1.2 (learn: 3 of 8 watched, first unwatched 1.2 — same target as «Моє навчання»)
+    learn_link = '<a class="btn btn-primary btn-block" href="../learn/lesson--l12.html">Почати навчання</a>'
+    admin_learn_link = '<a class="btn btn-primary btn-block" href="../learn/lesson.html">Почати навчання</a>'
     report_btn = '<a class="btn btn-quiet btn-block" href="course--report.html" data-opens-dialog>Поскаржитися на викладача</a>'
     soon_block = '<span class="chip chip-neutral">Скоро буде</span><p class="muted small">Уроки ще готуються. Курс відкриється, щойно з’явиться перший урок.</p>'
     spin = '<span class="spinner" aria-hidden="true"></span>'
@@ -122,8 +145,12 @@ def build():
         body = body.replace(rv_andrii_foot, '<div class="review-foot"><span class="chip chip-neutral">пройдено 75 %</span>' + (andrii or report_link(target)) + '</div>', 1)
         return body.replace(rv_former_foot, '<div class="review-foot"><span class="chip chip-neutral">пройдено 100 %</span>' + report_link(target) + '</div>\n          </li>\n        </ul>', 1)
 
-    def nonmember(body, andrii=None):  # signed in, not a member: Олена has no review here; reporting is refused
-        return signed(body, andrii, own=False, target='course--review-report-refused.html')
+    preview_member = 'href="../learn/lesson.html" aria-label="Горутини і планувальник Go — безкоштовний урок"'
+    assert preview_member in course
+
+    def nonmember(body, andrii=None):  # signed in, not a paid-Go member: the free lesson opens the non-member preview
+        body = body.replace(preview_member, 'href="../learn/lesson--preview.html" aria-label="Горутини і планувальник Go — безкоштовний урок"')
+        return signed(body, andrii, own=False, target='course--buy-review-report-refused.html')
 
     report_dialog = dialog('Поскаржитися на викладача', '''<form class="dialog-form" action="course--report-sent.html">
   ''' + field('Причина скарги', 'reason', textarea=True, maxlength='500', hint='До 500 символів.') + '''
@@ -273,6 +300,26 @@ def build():
     member_empty = other_course(*sd, decide='<h2 id="decide-title">Ви учасник</h2>' + soon_block + report_btn)
 
     member_box = '<h2 id="decide-title">Ви учасник</h2>' + learn_link + report_btn
+    # free enrolment is shown on the free React course (catalog: «Безкоштовно», 11 lessons); paid buying stays on Go
+    react_t = {'viewer': 'student', 'title': 'React: доступні інтерфейси — CourseForge', 'description': react[1]}
+    react_foot = re.compile(r'<div class="review-foot"><span class="chip chip-neutral">пройдено (\d+) %</span></div>')
+
+    def react_nm(decide, first=None):
+        """React as a signed-in non-member sees it: reporting a review is refused (A8 + review report refusal)."""
+        page = other_course(*react, decide=decide)
+        k = [0]
+
+        def foot(m):
+            k[0] += 1
+            ctl = first if (first and k[0] == 1) else report_link('course--review-report-refused.html')
+            return f'<div class="review-foot"><span class="chip chip-neutral">пройдено {m.group(1)} %</span>{ctl}</div>'
+        out = react_foot.sub(foot, page)
+        assert k[0] == 3
+        return out
+    react_member = other_course(*react, decide=('<h2 id="decide-title">Ви учасник</h2><a class="btn btn-primary btn-block" href="../learn/lesson--react.html">Почати навчання</a>'
+                                                '<button class="btn btn-quiet btn-block" type="button" disabled>Поскаржитися на викладача</button>'
+                                                '<p class="muted small">Скаргу на викладача показано на <a href="course--report.html">курсі «Go: конкурентність без болю»</a>.</p>'))
+    enrol_ok = '<a class="btn btn-primary btn-block" href="course--react-member.html">Записатися</a>'
     enrol_box = lambda ctl, extra='': ('<h2 id="decide-title">Готові почати?</h2><p class="price-big">Безкоштовно</p>' + ctl + extra +
                                        '<p class="muted small">Відкриємо перший незавершений урок за програмою курсу.</p>')
     buy_box = lambda ctl, extra='': '<h2 id="decide-title">Готові почати?</h2>' + price + ctl + extra + facts
@@ -289,7 +336,7 @@ def build():
         ('unavailable', 'A2 · Доступ не перевірено', box('<h2 id="decide-title">Готові почати?</h2>' + price + alert('Не вдалося перевірити доступ до курсу.') + '<a class="btn btn-secondary btn-block" href="course--checking.html">Спробувати ще раз</a>'), stu),
         ('owner', 'A3 · Автор курсу', box('<h2 id="decide-title">Це ваш курс</h2><a class="btn btn-primary btn-block" href="../teach/workspace.html">Редагувати курс</a>'), {'viewer': 'instructor'}),
         ('owner-empty', 'A3 · Автор, уроків ще немає', owner_empty, {'viewer': 'instructor', 'title': 'Системний дизайн на практиці — CourseForge'}),
-        ('admin', 'A4 · Адміністратор', box('<h2 id="decide-title">Готові почати?</h2>' + learn_link), {'viewer': 'admin'}),
+        ('admin', 'A4 · Адміністратор', box('<h2 id="decide-title">Готові почати?</h2>' + admin_learn_link), {'viewer': 'admin'}),
         ('admin-empty', 'A4 · Адміністратор, уроків ще немає', admin_empty, {'viewer': 'admin', 'title': 'Системний дизайн на практиці — CourseForge'}),
         ('member', 'A5 · Учасник', signed(box(member_box)), stu),
         ('member-empty', 'A5 · Учасник, уроків ще немає', member_empty, {'viewer': 'student', 'title': 'Системний дизайн на практиці — CourseForge'}),
@@ -302,16 +349,19 @@ def build():
         ('review-report-blocked', 'Відгук: учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2><p class="callout callout-warning small" role="status">' + ICON['info'] + 'Доступ до контенту відкрито, участь в обговореннях обмежено</p>' + learn_link + report_btn),
                                                                        report_link('course--review-report-blocked.html') + alert('Вас заблоковано в цьому курсі — відгуки та скарги на відгуки недоступні.'), target='course--review-report-blocked.html'), stu),
         ('soon', 'A6 · Скоро буде', soon_course, {'title': 'Системний дизайн на практиці — CourseForge'}),
-        ('enrol', 'A8 · Записатися (безкоштовний)', nonmember(box(enrol_box('<a class="btn btn-primary btn-block" href="course--member.html">Записатися</a>'))), stu),
-        ('enrol-pending', 'A8 · Записуємо', nonmember(box(enrol_box(f'<button class="btn btn-primary btn-block" type="button" disabled>{spin}Записатися</button>'))), stu),
-        ('enrol-error', 'A8 · Записатися не вдалося', nonmember(box(enrol_box('<a class="btn btn-primary btn-block" href="course--member.html">Записатися</a>', alert('На цей курс зараз не можна записатися.')))), stu),
-        ('enrol-unverified', 'A8 · Пошту не підтверджено', banner() + nonmember(box(enrol_box('<a class="btn btn-primary btn-block" href="course--member.html">Записатися</a>', alert('Підтвердіть пошту, щоб записатися на курс.')))), stu),
-        ('review-report-refused', 'Відгук: скарга не для учасника', nonmember(box(enrol_box('<a class="btn btn-primary btn-block" href="course--member.html">Записатися</a>')),
-                                                                                  report_link('course--review-report-refused.html') + alert('Щоб залишити відгук або поскаржитися на відгук, запишіться на курс.')), stu),
+        ('enrol', 'A8 · React (безкоштовний): записатися', react_nm(enrol_box(enrol_ok)), react_t),
+        ('enrol-pending', 'A8 · React: записуємо', react_nm(enrol_box(f'<button class="btn btn-primary btn-block" type="button" disabled>{spin}Записатися</button>')), react_t),
+        ('enrol-error', 'A8 · React: записатися не вдалося', react_nm(enrol_box(enrol_ok, alert('На цей курс зараз не можна записатися.'))), react_t),
+        ('enrol-unverified', 'A8 · React: пошту не підтверджено', banner() + react_nm(enrol_box(enrol_ok, alert('Підтвердіть пошту, щоб записатися на курс.'))), react_t),
+        ('react-member', 'A5 · React: записано, ви учасник', react_member, react_t),
+        ('review-report-refused', 'React: скарга на відгук не для учасника', react_nm(enrol_box(enrol_ok),
+                                                                                       report_link('course--review-report-refused.html') + alert('Щоб залишити відгук або поскаржитися на відгук, запишіться на курс.')), react_t),
         ('buy', 'A9 · Купити', nonmember(box(buy_box(buy_link))), stu),
         ('buy-pending', 'A9 · Створюємо замовлення', nonmember(box(buy_box(f'<button class="btn btn-primary btn-block" type="button" disabled>{spin}Купити курс</button>'))), stu),
         ('buy-error', 'A9 · Купити не вдалося', nonmember(box(buy_box(buy_link, alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.')))), stu),
         ('buy-unverified', 'A9 · Пошту не підтверджено', banner() + nonmember(box(buy_box(buy_link, alert('Підтвердіть пошту, щоб купити курс.')))), stu),
+        ('buy-review-report-refused', 'A9 · Go: скарга на відгук не для учасника', nonmember(box(buy_box(buy_link)),
+                                                                                             report_link('course--buy-review-report-refused.html') + alert('Щоб залишити відгук або поскаржитися на відгук, запишіться на курс.')), stu),
         ('loading', 'Сторінка завантажується', skeleton('Завантажуємо курс', 5, h1='Сторінка курсу')),
         ('not-found', 'Курс не знайдено', status_page('', 'Курс не знайдено', 'Можливо, його ще не опубліковано.', '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a>', label='404'), {'title': 'Сторінку не знайдено'}),
         ('failure', 'Не вдалося завантажити', status_page('', 'Не вдалося завантажити курс', 'Перевірте з’єднання та спробуйте ще раз.', '<a class="btn btn-primary" href="course.html">Спробувати ще раз</a><a class="btn btn-secondary" href="catalog.html">Перейти до каталогу</a>', alert=True)),
@@ -323,19 +373,23 @@ def build():
     ], title='Go: конкурентність без болю', current='catalog')
 
     # ------------------------------------------------------------ order
-    def order(status_html, actions, extra='', num='2026-1204'):
+    def order(status_html, actions, extra='', num='2026-1204', course_t='Go: конкурентність без болю', amount='1 890,00 ₴'):
         return f'''<div class="narrow">
   <section class="card order-card">
     <p class="eyebrow">Замовлення № {num}</p>
     <h1>Оплата курсу</h1>
-    <dl class="order-facts"><div><dt>Курс</dt><dd>Go: конкурентність без болю</dd></div><div><dt>Сума</dt><dd class="num">1 890,00 ₴</dd></div></dl>
+    <dl class="order-facts"><div><dt>Курс</dt><dd>{course_t}</dd></div><div><dt>Сума</dt><dd class="num">{amount}</dd></div></dl>
     {status_html}
     <div class="actions">{actions}</div>
     {extra}
   </section>
 </div>'''
     # «Повернутися до курсу» / «Перейти до курсу» → /learn/<slug>; the course entry opens the continue lesson (SCREENS 2.1, §4)
-    back = '<a class="btn btn-quiet" href="../learn/lesson.html">Повернутися до курсу</a>'
+    # until the order is paid the buyer is not a member: /learn/go opens the non-member view (the free lesson 1.1, SCREENS Part 2 §0)
+    back = '<a class="btn btn-quiet" href="../learn/lesson--preview.html">Повернутися до курсу</a>'
+    sql_back = '<a class="btn btn-quiet" href="../learn/lesson--outline-buy.html">Повернутися до курсу</a>'
+    sql_pay = ('<button class="btn btn-primary" type="button" disabled>Перейти до оплати</button>')
+    sql_note = '<p class="muted small">Перехід до оплати й оплачене замовлення показано на <a href="order--pending.html">замовленні курсу «Go: конкурентність без болю»</a>.</p>'
     st = lambda text, kind: f'<p class="order-status order-{kind}" role="status">{ICON["check"] if kind == "paid" else (ICON["x"] if kind == "failed" else ICON["info"])}{text}</p>'
     spin = '<span class="spinner" aria-hidden="true"></span>'
     pending_txt = st('Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.', 'pending')
@@ -345,12 +399,14 @@ def build():
     retry = '<a class="btn btn-primary" href="order--retry.html">Спробувати ще раз</a>'
     screen('client/order', 'Оплата курсу', [
         ('pending', 'Очікує оплати', order(pending_txt, go_pay + back)),
-        ('', 'Оплачено', order(st('Оплату зараховано — курс відкрито.', 'paid'), '<a class="btn btn-primary" href="../learn/lesson.html">Перейти до курсу</a>')),
+        ('', 'Оплачено', order(st('Оплату зараховано — курс відкрито.', 'paid'), '<a class="btn btn-primary" href="../learn/lesson--l12.html">Перейти до курсу</a>')),
+        ('sql', 'Інший курс: SQL, очікує оплати', order(pending_txt, sql_pay + sql_back, sql_note, num='2026-1206', course_t='SQL для бекенд-розробника', amount='690,00 ₴'), {'title': 'Оплата курсу — CourseForge'}),
         ('checkout-going', 'Переходимо до оплати', order(pending_txt, f'<button class="btn btn-primary" type="button" disabled>{spin}Переходимо до оплати…</button>' + back)),
         ('failed', 'Оплата не пройшла', order(failed_txt, retry + back)),
         ('retrying', 'Створюємо нове замовлення', order(failed_txt, f'<button class="btn btn-primary" type="button" disabled>{spin}Створюємо замовлення…</button>' + back)),
         ('retry-error', 'Нове замовлення не створено', order(failed_txt, retry + back, alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.'))),
-        ('retry', 'Нове замовлення після невдалої оплати', order(pending_txt, go_pay + back, num='2026-1205')),
+        ('retry', 'Нове замовлення після невдалої оплати', order(pending_txt, go_pay.replace('href="order.html"', 'href="order--retry-paid.html"') + back, num='2026-1205')),
+        ('retry-paid', 'Нове замовлення оплачено', order(st('Оплату зараховано — курс відкрито.', 'paid'), '<a class="btn btn-primary" href="../learn/lesson--l12.html">Перейти до курсу</a>', num='2026-1205')),
         ('reopened', 'Спроба вже відкрита', order(pending_txt, f'<button class="btn btn-primary" type="button" disabled>{spin}Переходимо до оплати…</button>' + back, alert('Ця спроба оплати вже відкрита. Створюємо нову спробу…', 'info'))),
         ('checkout-error', 'Помилка переходу до оплати', order(pending_txt, go_pay + back, alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.'))),
         ('loading', 'Завантаження', '<div class="narrow"><section class="card order-card" aria-busy="true"><h1>Оплата курсу</h1>' + skeleton('Завантажуємо замовлення…', 3) + '</section></div>'),
@@ -558,7 +614,9 @@ def build():
 
     sending = (f'<button class="btn btn-secondary" type="button" disabled>{spin}Надсилаємо…</button>'
                '<a class="btn btn-quiet" href="shell--banner-closed.html">Закрити</a>')
-    open_menu = "<script>document.getElementById('menu-card').showModal();</script>"
+    # auto-open snapshot: the menu opens on load; closing it returns focus to its trigger «Меню», as after a real click
+    open_menu = ("<script>(function(){var d=document.getElementById('menu-card');"
+                 "d.addEventListener('close',function(){var b=document.querySelector('.header-menu');if(b&&b.offsetParent)b.focus();else document.getElementById('main').focus();});d.showModal();})();</script>")
     toast_x = ('<div class="toast" role="status">' + ICON['info'] + '<p>Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.</p>'
                '<button class="icon-btn icon-btn-plain" type="button" aria-label="Закрити" onclick="this.closest(\'.toast\').remove()">' + ICON['x'] + '</button></div>')
     home_t = {'title': 'CourseForge — навчання через практику'}

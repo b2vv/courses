@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Оплата курсу</span>
-  <nav aria-label="Стани екрана"><a href="order--pending.html">Очікує оплати</a><a href="order.html">Оплачено</a><a href="order--checkout-going.html">Переходимо до оплати</a><a href="order--failed.html">Оплата не пройшла</a><a href="order--retrying.html" aria-current="page">Створюємо нове замовлення</a><a href="order--retry-error.html">Нове замовлення не створено</a><a href="order--retry.html">Нове замовлення після невдалої оплати</a><a href="order--reopened.html">Спроба вже відкрита</a><a href="order--checkout-error.html">Помилка переходу до оплати</a><a href="order--loading.html">Завантаження</a><a href="order--error.html">Помилка завантаження</a><a href="order--not-found.html">Не знайдено</a><a href="order--session.html">Перевіряємо сеанс</a><a href="order--session-failed.html">Сеанс не перевірено</a><a href="order--messages.html">Усі повідомлення</a></nav>
+  <nav aria-label="Стани екрана"><a href="order--pending.html">Очікує оплати</a><a href="order.html">Оплачено</a><a href="order--sql.html">Інший курс: SQL, очікує оплати</a><a href="order--checkout-going.html">Переходимо до оплати</a><a href="order--failed.html">Оплата не пройшла</a><a href="order--retrying.html" aria-current="page">Створюємо нове замовлення</a><a href="order--retry-error.html">Нове замовлення не створено</a><a href="order--retry.html">Нове замовлення після невдалої оплати</a><a href="order--retry-paid.html">Нове замовлення оплачено</a><a href="order--reopened.html">Спроба вже відкрита</a><a href="order--checkout-error.html">Помилка переходу до оплати</a><a href="order--loading.html">Завантаження</a><a href="order--error.html">Помилка завантаження</a><a href="order--not-found.html">Не знайдено</a><a href="order--session.html">Перевіряємо сеанс</a><a href="order--session-failed.html">Сеанс не перевірено</a><a href="order--messages.html">Усі повідомлення</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -38,7 +38,7 @@
     <h1>Оплата курсу</h1>
     <dl class="order-facts"><div><dt>Курс</dt><dd>Go: конкурентність без болю</dd></div><div><dt>Сума</dt><dd class="num">1 890,00 ₴</dd></div></dl>
     <p class="order-status order-failed" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Оплата не пройшла. Можна спробувати ще раз.</p>
-    <div class="actions"><button class="btn btn-primary" type="button" disabled><span class="spinner" aria-hidden="true"></span>Створюємо замовлення…</button><a class="btn btn-quiet" href="../learn/lesson.html">Повернутися до курсу</a></div>
+    <div class="actions"><button class="btn btn-primary" type="button" disabled><span class="spinner" aria-hidden="true"></span>Створюємо замовлення…</button><a class="btn btn-quiet" href="../learn/lesson--preview.html">Повернутися до курсу</a></div>
     
   </section>
 </div>

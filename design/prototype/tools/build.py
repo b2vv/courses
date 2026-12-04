@@ -379,7 +379,7 @@ def admin_shell(path, viewer, current, body, shell_state=''):
     drawer_nav = nav.replace('id="', 'id="drawer-')
     out_btn = ('<button class="btn btn-secondary" type="button" disabled><span class="spinner" aria-hidden="true"></span>Виходимо…</button>'
                if shell_state == 'signing-out' else
-               f'<a class="btn btn-secondary" href="{rel(path, "admin/shell--signing-out.html")}">Вийти</a>')
+               f'<a class="btn btn-secondary" href="{rel(path, ("admin" if viewer == "admin" else "teach") + "/shell--signing-out.html")}">Вийти</a>')
     toast = ''
     if shell_state == 'signout-failed':
         toast = ('<div class="toast" role="status">' + ICON['info'] +

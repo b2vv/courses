@@ -3834,3 +3834,27 @@ a.sort {
   margin: 0 0 var(--space-1);
   font-size: var(--text-sm);
 }
+
+/* r4 client+learn */
+a.t-line,
+a.moment {
+  text-decoration: none;
+}
+.icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.icon-btn:disabled:hover,
+.t-line:disabled:hover {
+  background: transparent;
+}
+.t-line:disabled,
+.moment:disabled {
+  cursor: default;
+}
+.t-line:disabled[aria-current='true'] {
+  background: var(--color-primary-soft);
+}
+.moment:disabled {
+  color: var(--color-muted);
+}

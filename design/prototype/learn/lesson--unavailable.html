@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Урок</span>
-  <nav aria-label="Стани екрана"><a href="lesson.html">Учасник · пауза</a><a href="lesson--playing.html">Відтворення</a><a href="lesson--playing-idle.html">Відтворення, панель прихована (2,5 с без руху)</a><a href="lesson--seek.html">Перемотування: буфер і час під вказівником</a><a href="lesson--skip.html">Підказка −10</a><a href="lesson--skip-forward.html">Підказка +10</a><a href="lesson--starting.html">Запускаємо…</a><a href="lesson--buffering.html">Буферизація</a><a href="lesson--muted.html">Звук вимкнено</a><a href="lesson--pip.html">Картинка в картинці</a><a href="lesson--fullscreen.html">На весь екран</a><a href="lesson--settings.html">Меню налаштувань</a><a href="lesson--settings-no-captions.html">Налаштування: доріжка без субтитрів</a><a href="lesson--upnext.html">Кінець · наступний урок</a><a href="lesson--upnext-cancelled.html">Кінець · автоперехід скасовано</a><a href="lesson--ended.html">Кінець · без наступного</a><a href="lesson--taken-over.html">Збій: інший пристрій</a><a href="lesson--denied.html">Збій: доступ зупинено</a><a href="lesson--unavailable.html" aria-current="page">Збій: відео недоступне</a><a href="lesson--processing.html">Відео готується</a><a href="lesson--video-failed.html">Відео не підготовлено</a><a href="lesson--document.html">Урок-документ без відео</a><a href="lesson--no-materials.html">Матеріали ще готуються</a><a href="lesson--messages.html">Усі повідомлення</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--preview.html">» Урок · без доступу та пошта</a><a href="lesson--l12.html">» Урок · інші уроки та курси</a></nav>
+  <nav aria-label="Стани екрана"><a href="lesson.html">Учасник · пауза</a><a href="lesson--playing.html">Відтворення</a><a href="lesson--playing-idle.html">Відтворення, панель прихована (2,5 с без руху)</a><a href="lesson--seek.html">Перемотування: буфер і час під вказівником</a><a href="lesson--skip.html">Підказка −10</a><a href="lesson--skip-forward.html">Підказка +10</a><a href="lesson--starting.html">Запускаємо…</a><a href="lesson--buffering.html">Буферизація</a><a href="lesson--muted.html">Звук вимкнено</a><a href="lesson--pip.html">Картинка в картинці</a><a href="lesson--fullscreen.html">На весь екран</a><a href="lesson--settings.html">Меню налаштувань</a><a href="lesson--settings-no-captions.html">Налаштування: доріжка без субтитрів</a><a href="lesson--upnext.html">Кінець · наступний урок</a><a href="lesson--upnext-cancelled.html">Кінець · автоперехід скасовано</a><a href="lesson--ended.html">Кінець · без наступного</a><a href="lesson--taken-over.html">Збій: інший пристрій</a><a href="lesson--denied.html">Збій: доступ зупинено</a><a href="lesson--unavailable.html" aria-current="page">Збій: відео недоступне</a><a href="lesson--processing.html">Відео готується</a><a href="lesson--video-failed.html">Відео не підготовлено</a><a href="lesson--document.html">Урок-документ без відео</a><a href="lesson--no-materials.html">Матеріали ще готуються</a><a href="lesson--messages.html">Усі повідомлення</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--preview.html">» Урок · без доступу та пошта</a><a href="lesson--l12.html">» Урок · інші уроки Go</a><a href="lesson--react.html">» Урок · курс React</a><a href="lesson--backend-11.html">» Урок · курс бекенду (обмежено)</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -96,14 +96,15 @@
         <div class="transcript-tools">
           <form class="field" role="search" action="lesson--t-search.html">
             <label for="t-search">Пошук у транскрипті</label>
-            <input class="input" id="t-search" type="search" placeholder="Слово або фраза">
+            <input class="input" id="t-search" type="search" placeholder="Слово або фраза" aria-describedby="t-search-hint">
+            <p class="field-hint" id="t-search-hint">У прототипі пошук показує приклад для «горутин». Інший приклад: <a href="lesson--t-search-none.html">нічого не знайдено</a>.</p>
           </form>
         </div>
         <ol class="transcript-lines">
-          <li><button class="t-line" type="button"><span class="t-time">0:00</span><span><span class="sr-only">Перейти до 0:00. </span>Сьогодні подивимося, як Go запускає горутини.</span></button></li>
-          <li><button class="t-line" type="button"><span class="t-time">0:42</span><span><span class="sr-only">Перейти до 0:42. </span>Горутина не є потоком операційної системи.</span></button></li>
-          <li><button class="t-line" type="button" aria-current="true"><span class="t-time">4:05</span><span><span class="sr-only">Перейти до 4:05. </span>Коли горутина блокується на системному виклику, P передається іншому потоку.</span></button></li>
-          <li><button class="t-line" type="button"><span class="t-time">5:20</span><span><span class="sr-only">Перейти до 5:20. </span>Тому один повільний виклик не зупиняє решту програми.</span></button></li>
+          <li><a class="t-line" href="lesson--at-000.html"><span class="t-time">0:00</span><span><span class="sr-only">Перейти до 0:00. </span>Сьогодні подивимося, як Go запускає горутини.</span></a></li>
+          <li><a class="t-line" href="lesson--at-042.html"><span class="t-time">0:42</span><span><span class="sr-only">Перейти до 0:42. </span>Горутина не є потоком операційної системи.</span></a></li>
+          <li><a class="t-line" href="lesson--at-405.html" aria-current="true"><span class="t-time">4:05</span><span><span class="sr-only">Перейти до 4:05. </span>Коли горутина блокується на системному виклику, P передається іншому потоку.</span></a></li>
+          <li><a class="t-line" href="lesson--at-520.html"><span class="t-time">5:20</span><span><span class="sr-only">Перейти до 5:20. </span>Тому один повільний виклик не зупиняє решту програми.</span></a></li>
         </ol>
       </section>
 
@@ -121,30 +122,31 @@
             </div>
           </div>
         </form>
+        <p class="field-hint">Приклад: <a href="lesson--d-typed.html">введено коментар</a> — кнопка «Опублікувати» стає активною.</p>
         <ul class="thread">
           <li class="comment">
             <span class="avatar" aria-hidden="true">АМ</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><button class="moment" type="button"><span class="sr-only">Перейти до </span>3:05</button></div>
+              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><a class="moment" href="lesson--at-305.html"><span class="sr-only">Перейти до </span>3:05</a></div>
               <p>Чому <code>runtime.Gosched()</code> майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.</p>
               <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reply.html">Відповісти</a><a class="btn btn-quiet" href="lesson--d-reported-root.html">Поскаржитись</a></div>
               <ul class="replies">
                 <li class="comment">
-                  <span class="avatar" aria-hidden="true">ВК</span>
-                  <div class="comment-body">
-                    <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
-                    <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
-                    <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
-                  </div>
-                </li>
+            <span class="avatar" aria-hidden="true">ВК</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
+              <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
+            </div>
+          </li>
                 <li class="comment">
-                  <span class="avatar" aria-hidden="true">ОК</span>
-                  <div class="comment-body">
-                    <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
-                    <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
-                    <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--d-remove.html">Видалити</a></div>
-                  </div>
-                </li>
+            <span class="avatar" aria-hidden="true">ОК</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
+              <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--d-remove.html">Видалити</a></div>
+            </div>
+          </li>
               </ul>
             </div>
           </li>
@@ -197,19 +199,19 @@
     <nav class="rail" id="course-outline" aria-labelledby="outline-h">
       <div class="card outline">
         <div class="outline-head">
-          <h2 id="outline-h">Зміст курсу <span class="muted small num" aria-hidden="true">1 / 8</span></h2>
-          <span class="progress" role="img" aria-label="Переглянуто 1 урок з 8"><span style="inline-size: 12.5%"></span></span>
+          <h2 id="outline-h">Зміст курсу <span class="muted small num" aria-hidden="true">3 / 8</span></h2>
+          <span class="progress" role="img" aria-label="Переглянуто 3 уроки з 8"><span style="inline-size: 37.5%"></span></span>
         </div>
         <p class="outline-module">01 · Основи конкурентності</p>
         <ol>
           <li><a class="outline-lesson" href="lesson.html" aria-current="page"><span class="state-dot done" aria-hidden="true"></span><span>1.1 Горутини і планувальник Go<span class="tags"><span class="chip chip-success">Переглянуто</span><span class="chip">Поточний урок</span></span></span></a></li>
           <li><a class="outline-lesson" href="lesson--l12.html"><span class="state-dot" aria-hidden="true"></span><span>1.2 Канали: буферизовані й небуферизовані</span></a></li>
-          <li><a class="outline-lesson" href="lesson--l13.html"><span class="state-dot" aria-hidden="true"></span><span>1.3 select і таймаути</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l13.html"><span class="state-dot done" aria-hidden="true"></span><span>1.3 select і таймаути<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
         </ol>
         <p class="outline-module">02 · Контекст і скасування</p>
         <ol>
           <li><a class="outline-lesson" href="lesson--l21.html"><span class="state-dot" aria-hidden="true"></span><span>2.1 Пакет context на практиці</span></a></li>
-          <li><a class="outline-lesson" href="lesson--l22.html"><span class="state-dot" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l22.html"><span class="state-dot done" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
         </ol>
         <p class="outline-module">03 · Патерни</p>
         <ol>

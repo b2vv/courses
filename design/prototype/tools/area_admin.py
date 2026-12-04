@@ -27,7 +27,7 @@ def iconbtn(name, label, kind='', href=''):
     cls = 'icon-btn icon-btn-plain' + (' icon-danger' if kind == 'danger' else '')
     if href:
         return f'<a class="{cls}" href="{href}" aria-label="{label}" title="{label}">{ic(name)}</a>'
-    return f'<button class="{cls}" type="button" aria-label="{label}" title="{label}">{ic(name)}</button>'
+    return f'<button class="{cls}" type="button" aria-label="{label}" title="{label}" disabled>{ic(name)}</button>'  # N04: no outcome in the prototype → disabled
 
 
 def page_head(eyebrow, h1, lede, actions=''):
@@ -91,9 +91,26 @@ def build():
         """The control that opens an auto-open dialog state gets focus back when the dialog closes."""
         return body.replace(f'href="{href}"', f'href="{href}" data-opens-dialog', 1)
 
+    import re as _re
+
+    def disable_links(html, keep=()):
+        """Every <a class="btn…"> / icon link in `html` becomes a disabled button (keeps hrefs listed in `keep`)."""
+        def sub(m):
+            cls, href, rest, inner = m.group(1), m.group(2), m.group(3), m.group(4)
+            if href in keep:
+                return m.group(0)
+            return f'<button class="{cls}" type="button"{rest} disabled>{inner}</button>'
+        return _re.sub(r'<a class="((?:btn|icon-btn)[^"]*)" href="([^"]*)"([^>]*)>(.*?)</a>', sub, html, flags=_re.S)
+
+    def nav_select(fid, label, options, cls='field field-inline'):
+        """A select that navigates on change (same one-line pattern as the catalog sort). options: [(file, text, selected)]."""
+        opts = ''.join(f'<option value="{f}"{" selected" if s else ""}>{t}</option>' for f, t, s in options)
+        return f'<div class="{cls}"><label for="{fid}">{label}</label><select class="select" id="{fid}" onchange="location.href=this.value">{opts}</select></div>'
+
     # ============================================================ admin course list
     LIST = ['go', 'pg', 'k8s', 'ts', 'sd']
     preview_href = '../client/course--admin.html'
+    PREVIEW = {'go': preview_href, 'pg': '../client/course--postgres.html', 'ts': '../client/course--typescript.html'}  # courses with a public page in the prototype
 
     def course_rows(keys, inst=False):
         out = []
@@ -102,8 +119,8 @@ def build():
             t, s = c['t'], c['s']
             edit = ef(ed_sfx(k, inst=inst))
             acts = iconbtn('edit', f'Редагувати курс «{t}»', href=edit)
-            if s == 'published':
-                acts += iconbtn('eye', f'Переглянути курс «{t}»', href={'pg': '../client/course--postgres.html', 'ts': '../client/course--typescript.html', 'sd': '../client/course--soon.html'}.get(k, preview_href))
+            if s == 'published' and k in PREVIEW:
+                acts += iconbtn('eye', f'Переглянути курс «{t}»', href=PREVIEW[k])
             if s == 'draft':
                 acts += iconbtn('trash', f'Видалити чернетку «{t}»', 'danger', href='courses--instructor-delete.html' if inst else 'courses--delete.html')
             out.append(f'<tr><th scope="row"><a class="cell-title" href="{edit}">{t}</a><span class="muted small">уроків: {c["l"]}</span></th>'
@@ -125,11 +142,11 @@ def build():
     ]
 
     def more_rows(items, first=0):
-        # these courses have no editor pages in the prototype: their rows link to the map entry «Інший курс»
+        # N04: these courses have no editor pages in the prototype: title is plain text, «Редагувати» is disabled (note under the table)
         out = []
         for i, (t, s, l, n, p) in enumerate(items, first):
-            acts = iconbtn('edit', f'Редагувати курс «{t}»', href='course-editor--other.html')
-            out.append(f'<tr><th scope="row"><a class="cell-title" href="course-editor--other.html">{t}</a><span class="muted small">уроків: {l}</span></th>'
+            acts = f'<button class="icon-btn icon-btn-plain" type="button" aria-label="Редагувати курс «{t}» (у прототипі недоступно)" title="У прототипі недоступно" disabled>{ic("edit")}</button>'
+            out.append(f'<tr><th scope="row"><span class="cell-title">{t}</span><span class="muted small">уроків: {l}</span></th>'
                        f'<td>{pill(*st[s])}</td><td class="num">{n}</td><td class="num">{p}</td><td class="muted small num">{18 - i // 2:02d}.11.2026, 1{i % 10}:00</td><td><span class="row-actions">{acts}</span></td></tr>')
         return ''.join(out)
 
@@ -152,12 +169,13 @@ def build():
 
     def filters(q='', status='Усі', count=5, sort='recent', inst=False):
         pre = 'courses--instructor-' if inst else 'courses--'
-        sort_opts = ''.join(f'<option{" selected" if k == sort else ""}>{lbl}</option>' for k, lbl in [('recent', 'Оновлено: спершу нові'), ('title', 'Назва: А–Я'), ('students', 'Студенти: спершу більше'), ('price', 'Ціна: спершу дорожчі')])
+        sort_files = {'recent': 'courses--instructor.html' if inst else 'courses.html', 'title': pre + 'sort-title.html', 'students': pre + 'sort-students.html', 'price': pre + 'sort-price.html'}
+        sort_sel = nav_select('sort-m', 'Сортувати', [(sort_files[k], lbl, k == sort) for k, lbl in [('recent', 'Оновлено: спершу нові'), ('title', 'Назва: А–Я'), ('students', 'Студенти: спершу більше'), ('price', 'Ціна: спершу дорожчі')]], 'field mobile-sort')
         seg_links = {'Усі': 'courses--instructor.html' if inst else 'courses.html', 'Чернетка': pre + 'filter-draft.html', 'Опубліковано': pre + 'filter-published.html', 'В архіві': pre + 'filter-archived.html'}
         seg = ''.join(f'<a class="seg-item seg-link" href="{h}"{" aria-current=\"true\"" if o == status else ""}><span>{o}</span></a>' for o, h in seg_links.items())
-        return f'''<div class="filter-bar"><search><form class="search-row" action="{pre}search.html">{field('Пошук курсів', 'q', 'search', placeholder='Назва курсу', required=False, value=q)}<button class="btn btn-secondary" type="submit">Знайти</button></form></search>
+        return f'''<div class="filter-bar"><search><form class="search-row" action="{pre}search.html">{field('Пошук курсів', 'q', 'search', placeholder='Назва курсу', required=False, value=q, hint='У прототипі пошук показує приклад для «бекенд».')}<button class="btn btn-secondary" type="submit">Знайти</button></form></search>
 <nav class="segmented" aria-label="Фільтр за статусом курсу">{seg}</nav><span class="muted small">Курсів: {count}</span>
-<div class="field mobile-sort"><label for="sort-m">Сортувати</label><select class="select" id="sort-m">{sort_opts}</select></div></div>'''
+{sort_sel}</div>'''
     head = page_head('Керування вмістом', 'Курси', 'Керуйте курсами, доступами й публікаціями в одному місці.', '<a class="btn btn-primary" href="courses--create.html">Створити курс</a>')
     summary = strip([('Курси', 5), ('Опубліковано', 3), ('Чернеток', 1)], 'Підсумок курсів')
     sort_key = {'title': lambda k: C[k]['t'], 'students': lambda k: -C[k]['n'], 'price': lambda k: -int(C[k]['pv'] or 0)}
@@ -196,7 +214,8 @@ def build():
         table = course_table(rows, sort, inst=True) if keys else empty_state('Курсів не знайдено', 'Змініть пошук або статус чи очистьте фільтри.', '<a class="btn btn-secondary" href="courses--instructor.html">Очистити фільтри</a>', icon='search')
         return head + s + filters(q, status, len(keys), sort, inst=True) + msg + table
     big_strip = strip([('Курси', 25), ('Опубліковано', 15), ('Чернеток', 6)], 'Підсумок курсів')
-    more_head = f'<tr><th scope="row"><a class="cell-title" href="{ef(BASE["more"])}">{C["more"]["t"]}</a><span class="muted small">уроків: 7</span></th><td>{pill(*st["published"])}</td><td class="num">64</td><td class="num">1 290 грн</td><td class="muted small num">19.11.2026, 10:00</td><td><span class="row-actions">{iconbtn("edit", "Редагувати курс «" + C["more"]["t"] + "»", href=ef(BASE["more"]))}{iconbtn("eye", "Переглянути курс «" + C["more"]["t"] + "»", href=preview_href)}</span></td></tr>'
+    more_head = f'<tr><th scope="row"><a class="cell-title" href="{ef(BASE["more"])}">{C["more"]["t"]}</a><span class="muted small">уроків: 7</span></th><td>{pill(*st["published"])}</td><td class="num">64</td><td class="num">1 290 грн</td><td class="muted small num">19.11.2026, 10:00</td><td><span class="row-actions">{iconbtn("edit", "Редагувати курс «" + C["more"]["t"] + "»", href=ef(BASE["more"]))}</span></td></tr>'
+    paged_note = f'<p class="proto-note muted small">Прототип: редактори 19 додаткових курсів не відтворено — їхня назва не є посиланням, а «Редагувати» вимкнено. Повний редактор: «{C["more"]["t"]}» (<a href="{ef(BASE["more"])}">відкрити</a>) і п’ять курсів першої таблиці.</p>'
     page1 = course_rows(LIST) + more_head + more_rows(MORE[:14])
     page2 = more_rows(MORE[14:], 14)
     screen('admin/courses', 'Курси (адмінка)', [
@@ -208,8 +227,8 @@ def build():
         ('filter-published', 'Фільтр «Опубліковано»', head + summary + filters(status='Опубліковано', count=3) + course_table(course_rows(['go', 'pg', 'ts']))),
         ('filter-archived', 'Фільтр «В архіві»', head + summary + filters(status='В архіві', count=1) + course_table(course_rows(['sd']))),
         ('search', 'Пошук «бекенд»: знайдено 2', head + summary + filters('бекенд', count=2) + course_table(course_rows(['k8s', 'ts']))),
-        ('paged', 'Багато курсів: сторінка 1 з 2', head + big_strip + filters(count=25) + course_table(page1, pager=('1', '2', '', 'courses--page-2.html'))),
-        ('page-2', 'Багато курсів: сторінка 2 з 2', head + big_strip + filters(count=25) + course_table(page2, pager=('2', '2', 'courses--paged.html', ''))),
+        ('paged', 'Багато курсів: сторінка 1 з 2', head + big_strip + filters(count=25) + course_table(page1, pager=('1', '2', '', 'courses--page-2.html')) + paged_note),
+        ('page-2', 'Багато курсів: сторінка 2 з 2', head + big_strip + filters(count=25) + course_table(page2, pager=('2', '2', 'courses--paged.html', '')) + paged_note),
         ('instructor', 'Список (викладач, свої курси)', i_listing(), I),
         ('instructor-sort-title', 'Викладач: сортування за назвою', i_listing(sort='title'), I),
         ('instructor-sort-students', 'Викладач: сортування за студентами', i_listing(sort='students'), I),
@@ -234,12 +253,26 @@ def build():
     ], surface='admin', viewer='admin', current='courses', area='admin', title='Адміністрування курсів')
 
     # ============================================================ back-office shell and guards (SCREENS.md §1, Part 4 §0)
-    open_drawer = '<script>document.getElementById(\'drawer\').showModal();</script>'
+    # R04: the auto-opened drawer returns focus to its trigger (the top-bar menu button) when it closes
+    open_drawer = "<script>(function(){var d=document.getElementById('drawer');d.addEventListener('close',function(){var b=document.querySelector('button.drawer');if(b&&b.offsetParent)b.focus();else document.getElementById('main').focus();});d.showModal();})();</script>"
+    # N05/A01: a failed sign-out still ends the session locally → the app shows a signed-out (guest, client) page with the failure toast
+    signed_out_home = '''<section class="home-hero" aria-labelledby="home-h">
+  <div class="home-copy">
+    <span class="chip chip-outline">Практичне навчання для розробників</span>
+    <h1 id="home-h">Навички, які працюють у <em>production</em></h1>
+    <p class="lede">Від першого рішення до надійної системи. Поглиблюйте знання архітектури, бекенду та інтерфейсів на практиці.</p>
+    <div class="actions"><a class="btn btn-primary" href="../client/catalog.html">Переглянути курси <span aria-hidden="true">↗</span></a></div>
+  </div>
+</section>
+<p class="proto-note muted small">Прототип: сервер не підтвердив вихід, але сеанс у браузері вже завершено — застосунок показує головну сторінку для гостя.</p>'''
+    so_toast = ('<div class="toast" role="status">' + ICON['info'] + '<p>Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.</p>'
+                '<button class="icon-btn icon-btn-plain" type="button" aria-label="Закрити" onclick="this.closest(\'.toast\').remove()">' + ICON['x'] + '</button></div>')
+    signed_out_kw = {'surface': 'client', 'viewer': 'guest', 'current': '', 'after_main': so_toast, 'title': 'CourseForge — навчання через практику'}
     nf = lambda back: status_page('', 'Сторінку не знайдено', 'Можливо, посилання застаріло або сторінку перенесли.', f'<a class="btn btn-primary" href="{back}">Повернутися до адміністрування</a>', label='404')
     screen('admin/shell', 'Оболонка адмінки', [
         ('', 'Меню відкрите (модальне, «Закрити меню»)', full, {'after_main': open_drawer}),
         ('signing-out', 'Вихід: «Виходимо…»', full, {'shell_state': 'signing-out'}),
-        ('signout-failed', 'Вихід не підтверджено (сповіщення)', full, {'shell_state': 'signout-failed'}),
+        ('signout-failed', 'Вихід не підтверджено: сеанс завершено локально (гостьова сторінка + сповіщення)', signed_out_home, dict(signed_out_kw)),
         ('route-pending', 'Перевіряємо сеанс (ProtectedRoutePending)', skeleton('Перевіряємо сеанс', 3, h1='Адміністрування'), {'current': ''}),
         ('guard-failure', 'Сеанс не перевірено (ProtectedRouteFailure)', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="shell--guard-failure.html">Спробувати ще раз</a>', h='h1'), {'current': ''}),
         ('student', 'Студент відкрив /admin → 404', nf('courses.html'), {'viewer': 'student', 'current': ''}),
@@ -254,12 +287,16 @@ def build():
     ok = lambda text: f'<p class="callout callout-success" role="status" tabindex="-1">{ICON["check"]}{text}</p>'
     bad = lambda text: f'<p class="callout callout-error" role="alert">{ICON["alert"]}{text}</p>'
     note = lambda text: f'<p class="proto-note muted small">{text}</p>'
-    btn = lambda text, href='', kind='secondary', extra='': f'<a class="btn btn-{kind}" href="{href}"{extra}>{text}</a>' if href else f'<button class="btn btn-{kind}" type="button"{extra}>{text}</button>'
+    # N04: a control without an outcome snapshot renders disabled
+    btn = lambda text, href='', kind='secondary', extra='': f'<a class="btn btn-{kind}" href="{href}"{extra}>{text}</a>' if href else f'<button class="btn btn-{kind}" type="button"{extra}{"" if "disabled" in extra else " disabled"}>{text}</button>'
 
     def ed_head(key, status=None, inst=False):
         status = status or C[key]['s']
         lbl, kind = st[status]
-        prev = f'<a class="btn btn-secondary" href="{preview_href}">Перегляд</a>' if status == 'published' else ''
+        prev = ''
+        if status == 'published':
+            prev = (f'<a class="btn btn-secondary" href="{PREVIEW[key]}">Перегляд</a>' if key in PREVIEW else
+                    '<button class="btn btn-secondary" type="button" disabled title="Публічну сторінку цього курсу в прототипі не відтворено">Перегляд</button>')
         back = 'courses--instructor.html' if inst else 'courses.html'
         return f'''<a class="crumb" href="{back}"><span aria-hidden="true">←</span> Усі курси</a>
 {page_head('Робоча область курсу', C[key]['t'], 'Відредагуйте деталі та підготуйте курс до публікації.', pill(lbl, kind) + prev)}'''
@@ -270,17 +307,18 @@ def build():
             f'<a href="{h}"{" aria-current=\"page\"" if n == active else ""}>{n}</a>' for n, h in names) + '</nav>'
 
     def savebar(dirty=False, save=''):
-        return (f'<div class="savebar" role="region" aria-label="Збереження"><span class="muted small" aria-live="polite">{"Незбережені зміни" if dirty else ""}</span>'
+        clean = '' if dirty else '<span class="proto-note muted small">Прототип: вимкнені кнопки цієї сторінки показано в інших станах; збереження — у стані <a href="course-editor--dirty.html">«Незбережені зміни»</a>.</span>'
+        return (f'<div class="savebar" role="region" aria-label="Збереження"><span class="muted small" aria-live="polite">{"Незбережені зміни" if dirty else ""}</span>{clean}'
                 f'{btn("Зберегти зміни", save if dirty else "", "primary")}</div>')
 
-    def overview(key, status=None, inst=False, dirty=False, msg='', price_state=None, price_val=None, price_now=None, price_save=''):
+    def overview(key, status=None, inst=False, dirty=False, msg='', price_state=None, price_val=None, price_now=None, price_save='', price_tag=''):
         c = C[key]
         status = status or c['s']
         price_state = price_state or ('paid' if c['pv'] else 'free')
         slug_hint = 'Slug залишається незмінним після першої публікації.' if status != 'draft' else 'Використовуйте малі латинські літери, цифри й одинарні дефіси.'
         owner = (f'<div class="field"><label for="owner">Власник</label><input class="input" id="owner" value="{c["owner"]}" readonly></div>' if inst else
                  '<div class="field"><label for="owner">Власник</label><select class="select" id="owner">' + ''.join(f'<option{" selected" if o == c["owner"] else ""}>{o}</option>' for o in ('Віктор Коваленко', 'Ірина Адмін')) + '</select></div>')
-        trans = btn(TRANS[status], '', 'primary', ' disabled') if dirty else btn(TRANS[status], ef(ed_sfx(key, 'result', inst, NEXT_ST[status])), 'primary')
+        trans = btn(TRANS[status], '', 'primary', ' disabled') if dirty else btn(TRANS[status], ef(ed_sfx(key, 'result', inst, NEXT_ST[status]) + price_tag), 'primary')
         status_note = '<p class="muted small">Збережіть зміни, перш ніж змінювати статус.</p>' if dirty else ''
         price = ''
         if not inst:
@@ -292,10 +330,13 @@ def build():
             if price_state == 'paid':
                 make_free = btn('Зробити безкоштовним', '', 'secondary', ' disabled') if dirty else btn('Зробити безкоштовним', ef(free_sfx(key)))
             val = price_val if price_val is not None else (c['pv'] if price_state == 'paid' else '')
+            typed = ''
+            if key == 'go' and price_state == 'paid' and not dirty and not price_save and price_val is None:
+                typed = '<p class="small"><a href="course-editor--price-edit.html">Приклад: введено нову ціну 2190</a> <span class="muted">(у прототипі введене значення не вмикає кнопку)</span></p>'
             price = f'''<section class="card ed-card" aria-labelledby="price-h"><div class="card-head"><h2 id="price-h">Ціна курсу</h2><span class="chip chip-outline">Зберігається одразу</span></div>
       <p>{cur}</p>{free_note}{dirty_note}
       {field('Ціна, грн', 'price', inputmode='decimal', value=val, required=False, hint='Ціле число або з копійками, наприклад 1890 чи 1890,50.')}
-      <div class="actions">{save_price}{make_free}</div></section>'''
+      {typed}<div class="actions">{save_price}{make_free}</div></section>'''
         danger = ''
         if status == 'draft':
             danger = f'''<section class="card ed-card danger-card" aria-labelledby="del-h"><h2 id="del-h">Видалити чернетку</h2><p class="muted">Видалення курсу незворотне, і видалити можна лише чернетку.</p><div>{btn('Видалити чернетку', ef(DEL[(key, inst)]), 'danger')}</div></section>'''
@@ -325,7 +366,8 @@ def build():
     VLBL = {'none': 'Немає відео', 'created': 'Завантаження створено', 'uploading': 'Завантаження', 'interrupted': 'Завантаження', 'queued': 'У черзі',
             'queued-overdue': 'У черзі', 'processing': 'Обробка', 'processing-overdue': 'Обробка', 'awaiting': 'Очікує аудіодоріжку', 'ready': 'Готово', 'failed': 'Помилка'}
 
-    def video_card(state, uid='v', fname='goroutines-scheduler.mp4'):
+    def video_card(state, uid='v', fname='goroutines-scheduler.mp4', links=None):
+        links = links or {}
         hdr = '<div class="card-head"><h4>Відео уроку</h4><span class="chip chip-outline">Зберігається одразу</span></div>'
         if state == 'unsaved':
             return f'<section class="sub-card" aria-label="Відео уроку"><div class="card-head"><h4>Відео уроку</h4></div><p class="muted small">Збережіть курс, перш ніж додавати відео до цього уроку.</p></section>'
@@ -333,7 +375,8 @@ def build():
             return f'<section class="sub-card" aria-label="Відео уроку">{hdr}<p class="muted small" role="status"><span class="spinner" aria-hidden="true"></span> Завантажуємо стан відео…</p></section>'
         guide = '<p class="muted small">MP4, MOV або MKV, до 2 ГіБ.</p>'
         pick = lambda t: f'<label class="btn btn-secondary file-btn">{t}<input type="file" accept="video/mp4,video/quicktime,video/x-matroska"></label>'
-        retry = '<button class="btn btn-secondary" type="button">Повторити обробку відео</button>'
+        retry = btn('Повторити обробку відео', links.get('retry', ''), 'secondary', '' if links.get('retry') else ' disabled')
+        cancel = btn('Скасувати завантаження', links.get('cancel', ''), 'danger', '' if links.get('cancel') else ' disabled')
         name = f'<p class="muted small">{fname}</p>'
         indet = f'<div class="meter"><span class="small" id="{uid}-pr">Обробка відео</span><progress max="100" aria-labelledby="{uid}-pr"></progress></div>'
         meter = lambda v, t: f'<div class="meter"><span class="small" id="{uid}-up">Завантаження відео</span><progress value="{v}" max="100" aria-labelledby="{uid}-up">{v}%</progress><span class="small muted num">{t}</span></div>'
@@ -343,7 +386,7 @@ def build():
             'created': (name + meter(0, '0% · 0 з 2,00 ГіБ'), ''),
             'uploading': (name + meter(62, '62% · 1,24 з 2,00 ГіБ'), ''),
             'interrupted': (name + '<p class="callout callout-warning small">' + ICON['info'] + 'Завантаження перервано. Оберіть той самий файл, щоб продовжити, або скасуйте й почніть знову.</p>',
-                            pick('Обрати файл для продовження') + '<button class="btn btn-danger" type="button">Скасувати завантаження</button>' + guide),
+                            pick('Обрати файл для продовження') + cancel + guide),
             'queued': (name + indet, ''),
             'queued-overdue': (name + indet, retry),
             'processing': (name + indet, ''),
@@ -375,7 +418,7 @@ def build():
         elif state == 'uploading':
             extra = f'<div class="meter full"><span class="small" id="{uid}">Завантаження аудіо</span><progress value="45" max="100" aria-labelledby="{uid}">45%</progress><span class="small muted num">45% · 104 з 230 МіБ</span></div>'
         else:
-            acts = '<label class="btn btn-secondary file-btn">Обрати файл для продовження<input type="file" accept="audio/mp4,audio/mpeg,audio/aac"></label><button class="btn btn-danger" type="button">Скасувати завантаження</button>'
+            acts = '<label class="btn btn-secondary file-btn">Обрати файл для продовження<input type="file" accept="audio/mp4,audio/mpeg,audio/aac"></label>' + btn('Скасувати завантаження', links.get('cancel', ''), 'danger', '' if links.get('cancel') else ' disabled')
             extra = '<p class="muted small full">M4A, MP3 або AAC, до 500 МіБ.</p>'
         return f'<li><span><b>{name}</b> {pills}</span>{sw if state == "ready" else ""}<span class="row-actions">{acts}</span>{extra}</li>'
 
@@ -386,7 +429,9 @@ def build():
         rows = {
             'default': [track('Українська', default=True, links=uk_links), track('Англійська', links=en_links), track('Польська', 'processing', uid='t-pl')],
             'renamed': [track('Українська', default=True, links=uk_links), track('Англійська (США)', links=en_links), track('Польська', 'processing', uid='t-pl')],
-            'upload': [track('Українська', default=True, links=uk_links), track('Англійська', links=en_links), track('Німецька', 'uploading', uid='t-de'), track('Французька', 'interrupted')],
+            'upload': [track('Українська', default=True, links=uk_links), track('Англійська', links=en_links), track('Німецька', 'uploading', uid='t-de'), track('Французька', 'interrupted', links=L({'cancel': 'course-editor--audio-cancelled.html'}))],
+            'cancelled': [track('Українська', default=True, links=uk_links), track('Англійська', links=en_links), track('Німецька', 'uploading', uid='t-de')],
+            'renamed-uk': [track('Українська (оригінал)', default=True, links=uk_links), track('Англійська', links=en_links), track('Польська', 'processing', uid='t-pl')],
             'deleted': [track('Українська', default=True, last=True, links=uk_links), track('Польська', 'processing', uid='t-pl')],
             'default-en': [track('Англійська', default=True, links=L({'edit': 'course-editor--audio-edit.html'})), track('Українська', links=L({'default': 'course-editor--lessons.html', 'edit': 'course-editor--audio-edit-uk.html'}))],
             'und': [track('Українська', default=True, links=uk_links), track('Англійська', links=en_links), track('Не визначено')],
@@ -394,12 +439,13 @@ def build():
             'awaiting': [],
         }[kind]
         used = {'default': ['Українська', 'Англійська', 'Польська'], 'renamed': ['Українська', 'Англійська', 'Польська'], 'upload': ['Українська', 'Англійська', 'Німецька', 'Французька'],
-                'deleted': ['Українська', 'Польська'], 'default-en': ['Українська', 'Англійська'], 'und': ['Українська', 'Англійська', 'Не визначено'], 'pl': ['Українська', 'Англійська', 'Польська'], 'awaiting': []}[kind]
+                'deleted': ['Українська', 'Польська'], 'cancelled': ['Українська', 'Англійська', 'Німецька'], 'renamed-uk': ['Українська', 'Англійська', 'Польська'], 'default-en': ['Українська', 'Англійська'], 'und': ['Українська', 'Англійська', 'Не визначено'], 'pl': ['Українська', 'Англійська', 'Польська'], 'awaiting': []}[kind]
         free = [lng for lng in LANGS if lng not in used]
         valid = kind == 'upload'
         opts = ''.join(f'<option{" selected" if valid and lng == "Іспанська" else ""}>{lng}</option>' for lng in free)
         pick = ('<label class="btn btn-secondary file-btn">Завантажити аудіо<input type="file" accept="audio/mp4,audio/mpeg,audio/aac"></label><p class="muted small">M4A, MP3 або AAC, до 500 МіБ.</p>' if valid else
-                '<button class="btn btn-secondary" type="button" disabled>Завантажити аудіо</button><p class="muted small">Оберіть мову й введіть назву, щоб вибрати файл.</p>')
+                '<button class="btn btn-secondary" type="button" disabled>Завантажити аудіо</button><p class="muted small">Оберіть мову й введіть назву, щоб вибрати файл.</p>' +
+                (f'<p class="small"><a href="{ef("audio-upload")}">Приклад: обрано мову й введено назву «Іспанська»</a> <span class="muted">(у прототипі введене значення не вмикає кнопку)</span></p>' if links and kind != 'awaiting' else ''))
         hint = '<p class="muted small">Перша готова аудіодоріжка зробить відео доступним для перегляду.</p>' if kind == 'awaiting' else ''
         lst = f'<ul class="track-list">{"".join(rows)}</ul>' if rows else ''
         return f'''<section class="sub-card" aria-label="Аудіодоріжки"><h4>Аудіодоріжки</h4>{hint}{lst}
@@ -484,8 +530,8 @@ def build():
         return dict(t=t, v=v, tr=tr, pre=pre, saved=saved)
     GO_MODS = [
         ('Основи конкурентності', [Ls('Горутини і планувальник Go', pre=True), Ls('Канали: буферизовані й небуферизовані', 'none', False), Ls('select і таймаути', 'processing', False)]),
-        ('Синхронізація', [Ls('Mutex і RWMutex'), Ls('sync.WaitGroup і errgroup'), Ls('Атомарні операції', 'awaiting', False)]),
-        ('Конкурентність у сервісах', [Ls('context і скасування'), Ls('Graceful shutdown', 'failed', False)]),
+        ('Контекст і скасування', [Ls('Пакет context на практиці'), Ls('Graceful shutdown HTTP-сервера', 'failed', False)]),
+        ('Патерни', [Ls('Worker pool'), Ls('Pipeline і fan-out/fan-in'), Ls('Пошук гонок даних з -race', 'awaiting', False)]),
     ]
     EXPAND = {}  # lesson title -> state where that lesson is expanded
     for mi, (_, ls) in enumerate(GO_MODS, 1):
@@ -515,7 +561,7 @@ def build():
                     if not les['saved']:
                         inner = video_card('unsaved')
                     else:
-                        inner = video_card(v)
+                        inner = video_card(v, links={'retry': ef('video-retried')} if links and v in ('failed', 'queued-overdue', 'processing-overdue') else None)
                         if v == 'ready':
                             inner += audio(o.get('aud', 'default'), links)
                         elif v == 'awaiting':
@@ -544,7 +590,7 @@ def build():
         add_m = btn(ic('plus') + 'Додати модуль', ef('module-added') if default and links else '')
         return f'''<section class="card ed-card" aria-labelledby="prog-h"><div class="card-head"><h2 id="prog-h">Модулі та уроки</h2><span class="muted small">{nm} {plural(nm)}</span></div>
   {''.join(out)}
-  <div>{add_m}</div>
+  <div>{add_m}</div>{note('Прототип: переміщення, видалення й додавання показано на модулі 1 і першому уроці модуля 1; інші такі кнопки вимкнені.') if default and links else ''}
 </section>'''
 
     # ---- materials library «Матеріали курсу» (admin only)
@@ -585,29 +631,34 @@ def build():
         return dialog(title, f'<p class="muted">{text}</p><div class="dialog-actions"><button class="btn btn-secondary" type="button">Скасувати</button><a class="btn btn-danger" href="{href}">{confirm}</a></div>')
 
     # ---- access tab «Видати доступ до курсу» (§3f)
-    USERS_FOUND = [('Андрій Мельник', 'andrii@example.com'), ('Андріана Бойко', 'andriana@example.com'), ('Андрій Ткач', 'a.tkach@example.com')]
+    USERS_FOUND = [('Андрій Мельник', 'andrii@example.com', 'melnyk'), ('Андріана Бойко', 'andriana@example.com', 'boiko'), ('Андрій Ткач', 'a.tkach@example.com', 'tkach')]
 
-    def grant(key='go', state='empty', inst=False):
+    def grant(key='go', state='empty', inst=False, who=0):
+        """who: index in USERS_FOUND of the chosen person (A09: each option has its own selected/done state)."""
         if inst:
             return ed_head(key, inst=True) + tabs('Доступ', key, True) + '<div class="editor-stack"></div>'
         a = lambda s: ef(ed_sfx(key, 'access') + '-' + s)
-        chosen = 'Андрій Мельник — andrii@example.com'
+        tail = '' if who == 0 else '-' + USERS_FOUND[who][2]
+        name, mail = USERS_FOUND[who][:2]
+        chosen = f'{name} — {mail}'
         val = {'search': 'Андр', 'searching': 'Андр', 'selected': chosen, 'error': chosen}.get(state, '')
         reason = 'Стипендія для учасника бета-тесту' if state in ('selected', 'error') else ''
-        expanded = state in ('search', 'searching')
         u_err = '<p class="field-error" id="gu-err">' + ICON['alert'] + 'Оберіть користувача зі списку.</p>' if state == 'invalid' else ''
         lst = ''
         if state == 'search':
-            opts = ''.join(f'<li role="presentation"><a role="option" aria-selected="false" href="{a("selected")}">{n} — {e}</a></li>' for n, e in USERS_FOUND)
-            lst = f'<ul class="combo-list" role="listbox" id="gu-list" aria-label="Користувачі">{opts}</ul>'
+            opts = ''.join(f'<li><a href="{a("selected" + ("" if i == 0 else "-" + t))}">{n} — {e}</a></li>' for i, (n, e, t) in enumerate(USERS_FOUND))
+            lst = f'<ul class="combo-list" id="gu-list" aria-label="Знайдені користувачі">{opts}</ul>'
         elif state == 'searching':
             lst = '<p class="combo-list muted small" id="gu-list" role="status"><span class="spinner" aria-hidden="true"></span> Шукаємо…</p>'
-        out = {'done': f'<output class="callout callout-success" role="status">{ICON["check"]}Доступ видано: Андрій Мельник.</output>',
+        example = ''
+        if key == 'go' and state in ('empty', 'invalid'):
+            example = f'<p class="small"><a href="{a("search")}">Приклад: введено «Андр» — список користувачів</a> <span class="muted">(у прототипі введення не відкриває список)</span></p>'
+        out = {'done': f'<output class="callout callout-success" role="status">{ICON["check"]}Доступ видано: {name}.</output>',
                'error': bad('У цього користувача вже є доступ до курсу.')}.get(state, '')
-        action = {'selected': a('done'), 'error': a('error')}.get(state, a('invalid'))
+        action = {'selected': a('done' + tail), 'error': a('error')}.get(state, a('invalid'))
         desc = 'gu-h gu-err' if u_err else 'gu-h'
-        combo = (f'<div class="field combo"><label for="gu">Користувач</label><input class="input" id="gu" role="combobox" aria-autocomplete="list" aria-expanded="{"true" if expanded else "false"}"'
-                 f'{" aria-controls=\"gu-list\"" if expanded else ""} aria-describedby="{desc}"{" aria-invalid=\"true\"" if u_err else ""} value="{val}"><p class="field-hint" id="gu-h">Почніть вводити ім’я або email.</p>{u_err}{lst}</div>')
+        combo = (f'<div class="field combo"><label for="gu">Користувач</label><input class="input" id="gu" autocomplete="off"'
+                 f' aria-describedby="{desc}"{" aria-invalid=\"true\"" if u_err else ""} value="{val}"><p class="field-hint" id="gu-h">Почніть вводити ім’я або email.</p>{u_err}{example}{lst}</div>')
         return f'''{ed_head(key)}{tabs('Доступ', key)}
 <div class="editor-stack narrow-left"><section class="card ed-card" aria-labelledby="grant-h"><div class="card-head"><h2 id="grant-h">Видати доступ до курсу</h2><span class="chip chip-outline">Зберігається одразу</span></div>
   <p class="muted small">Без оплати: доступ відкривається одразу, а видача записується в журнал разом із вашим обліковим записом і причиною.</p>
@@ -615,7 +666,8 @@ def build():
     {combo}
     {field('Причина', 'gr', textarea=True, maxlength='500', required=False, hint='Обов’язково, до 500 символів — вона лишиться в журналі.', value=reason, error='Вкажіть причину видачі.' if state == 'invalid' else '')}
     {out}
-    <div><button class="btn btn-primary" type="submit">Видати доступ</button></div>
+    <div><button class="btn btn-primary" type="submit"{' disabled' if key != 'go' else ''}>Видати доступ</button></div>
+  {'<p class="muted small proto-note">Прототип: видачу доступу показано на курсі Go: <a href="' + ef(ed_sfx('go', 'access')) + '">вкладка «Доступ»</a>.</p>' if key != 'go' else ''}
   </form></section></div>'''
 
     # ---- variants
@@ -653,7 +705,9 @@ def build():
         ('saved', 'Зміни збережено', overview('go', msg=saved_ok)),
         ('conflict', 'Конфлікт збереження', overview('go', msg=conflict)),
         ('price-edit', 'Ціна змінена, ще не збережена', overview('go', price_val='2190', price_save='course-editor--price-saved.html')),
-        ('price-saved', 'Ціну збережено', overview('go', price_now='2 190,00 грн', price_val='2190', msg=ok('Ціну збережено.'))),
+        ('price-saved', 'Ціну збережено', overview('go', price_now='2 190,00 грн', price_val='2190', msg=ok('Ціну збережено.'), price_tag='-p2190')),
+        ('archived-p2190', 'Архівувати → в архіві (після нової ціни 2 190 грн)', overview('go', 'archived', price_now='2 190,00 грн', price_val='2190', msg=status_ok, price_tag='-p2190')),
+        ('restored-p2190', 'Відновити → опубліковано (ціна 2 190 грн збережена)', overview('go', 'published', price_now='2 190,00 грн', price_val='2190', msg=status_ok, price_tag='-p2190')),
     ]
     for key in ('go', 'pg', 'ts', 'more'):
         V.append((free_sfx(key), f'Курс тепер безкоштовний · {C[key]["t"]}', overview(key, price_state='free', msg=ok('Курс тепер безкоштовний.'))))
@@ -664,8 +718,6 @@ def build():
          {'after_main': ed_dialog('Видалити чернетку', f'Курс «{C["new"]["t"]}» буде видалено назавжди. Цю дію не можна скасувати.', 'Підтвердити видалення курсу', 'courses--deleted-new.html')}),
         ('load-error', 'Не вдалося завантажити редактор', '<h1 class="sr-only">Редактор курсу</h1>' + error_state('Не вдалося завантажити курси', 'Оновіть сторінку, щоб спробувати ще раз.', '<a class="btn btn-secondary" href="course-editor--published.html">Спробувати ще раз</a>')),
         ('loading', 'Завантаження', skeleton('Завантажуємо редактор курсу', 7, h1='Редактор курсу')),
-        ('other', 'Інший курс зі сторінки 1–2 (у прототипі не відтворено)', '<a class="crumb" href="courses--paged.html"><span aria-hidden="true">←</span> Усі курси</a>' + page_head('Робоча область курсу', 'Редактор курсу', 'Прототип: редактори 19 додаткових курсів зі списку на дві сторінки не відтворено.') +
-         note(f'Повний редактор показано для курсів «{C["more"]["t"]}» (<a href="{ef(BASE["more"])}">відкрити</a>), «{C["go"]["t"]}» (<a href="{ef(BASE["go"])}">відкрити</a>) та інших курсів першої таблиці.')),
         # lessons tab (Go) — expanded lessons, structure, materials
         ('lessons', 'Уроки · урок 1 розгорнуто (відео й аудіо готові, вкладка «Українська»)', lessons_page()),
         ('lessons-collapsed', 'Уроки · усі уроки згорнуто', lessons_page(exp={})),
@@ -708,11 +760,13 @@ def build():
   <div class="field"><label for="el">Мова доріжки</label><select class="select" id="el"><option selected>Англійська</option><option>Німецька</option><option>Французька</option><option>Іспанська</option><option>Не визначено</option></select></div>
   {field('Назва доріжки', 'en-name', value='Англійська (США)', maxlength='64', hint='Назва — від 1 до 64 символів, без лапок і керівних символів.')}
   <div class="dialog-actions"><button class="btn btn-secondary" type="button">Закрити</button><button class="btn btn-primary" type="submit">Зберегти</button></div></form>''')}),
-        ('audio-edit-uk', 'Аудіо: «Мова й назва доріжки» (Українська)', mark(lessons_page(), ef('audio-edit-uk')), {'after_main': dialog('Мова й назва доріжки', f'''<form class="dialog-form" action="{ef('lessons')}">
+        ('audio-edit-uk', 'Аудіо: «Мова й назва доріжки» (Українська)', mark(lessons_page(), ef('audio-edit-uk')), {'after_main': dialog('Мова й назва доріжки', f'''<form class="dialog-form" action="{ef('audio-renamed-uk')}">
   <div class="field"><label for="ul">Мова доріжки</label><select class="select" id="ul"><option selected>Українська</option><option>Німецька</option><option>Французька</option><option>Іспанська</option><option>Не визначено</option></select></div>
-  {field('Назва доріжки', 'uk-name', value='Українська', maxlength='64', hint='Назва — від 1 до 64 символів, без лапок і керівних символів.')}
+  {field('Назва доріжки', 'uk-name', value='Українська (оригінал)', maxlength='64', hint='Назва — від 1 до 64 символів, без лапок і керівних символів.')}
   <div class="dialog-actions"><button class="btn btn-secondary" type="button">Закрити</button><button class="btn btn-primary" type="submit">Зберегти</button></div></form>''')}),
         ('audio-renamed', 'Аудіо: доріжку перейменовано', lessons_page(exp={(1, 1): {'aud': 'renamed'}})),
+        ('audio-renamed-uk', 'Аудіо: українську доріжку перейменовано', lessons_page(exp={(1, 1): {'aud': 'renamed-uk'}})),
+        ('audio-cancelled', 'Аудіо: перерване завантаження скасовано', lessons_page(exp={(1, 1): {'aud': 'cancelled'}})),
         ('audio-delete', 'Аудіо: видалити доріжку', mark(lessons_page(), ef('audio-delete')),
          {'after_main': ed_dialog('Видалити аудіодоріжку?', 'Доріжку Англійська буде видалено з уроку. Цю дію не можна скасувати.', 'Видалити доріжку', ef('audio-deleted'))}),
         ('audio-deleted', 'Аудіо: доріжку видалено (лишилась остання готова)', lessons_page(exp={(1, 1): {'aud': 'deleted', 'lang': 'uk-only'}})),
@@ -743,12 +797,31 @@ def build():
     gallery_states = [('none', 'Немає відео'), ('loading', 'Завантажуємо стан'), ('created', 'Завантаження створено'), ('uploading', 'Завантаження'), ('interrupted', 'Завантаження перервано'),
                       ('queued', 'У черзі'), ('queued-overdue', 'У черзі понад 10 хв — можна повторити'), ('processing', 'Обробка'), ('processing-overdue', 'Обробка понад 40 хв — можна повторити'),
                       ('awaiting', 'Очікує аудіодоріжку (під карткою — аудіодоріжки)'), ('ready', 'Готово'), ('failed', 'Помилка'), ('unsaved', 'Урок ще не збережено')]
-    gallery = (ed_head('go') + tabs('Уроки') + '<div class="editor-stack"><p class="muted small">Стани картки відео в рядку уроку (кожна — в окремому уроці):</p>' +
-               ''.join(f'<section class="card ed-card" aria-label="Приклад: {lbl}"><p class="eyebrow">{lbl}</p>{video_card(s, uid=f"g{i}")}{audio("awaiting", False) if s == "awaiting" else ""}</section>' for i, (s, lbl) in enumerate(gallery_states)) + '</div>')
-    V.append(('video-states', 'Стани відео (усі)', gallery))
+    G_ACT = {'queued-overdue': ('retry', 'queued'), 'processing-overdue': ('retry', 'queued'), 'failed': ('retry', 'queued'), 'interrupted': ('cancel', 'none')}
+    G_SFX = {s: f'video-states-{a}-{s}' for s, (a, _) in G_ACT.items()}
+
+    def gallery(changed=''):
+        cards = []
+        for i, (s, lbl) in enumerate(gallery_states):
+            if s == changed:
+                act, new_s = G_ACT[s]
+                what = 'обробку перезапущено — картка повернулася в «У черзі»' if act == 'retry' else 'завантаження скасовано — картка повернулася до «Немає відео»'
+                cards.append(f'<section class="card ed-card" aria-label="Приклад: {lbl}" tabindex="-1"><p class="eyebrow">{lbl} → після дії</p>{video_card(new_s, uid=f"g{i}")}{note("Прототип: " + what + ".")}</section>')
+                continue
+            lk = {G_ACT[s][0]: ef(G_SFX[s])} if s in G_ACT else None
+            cards.append(f'<section class="card ed-card" aria-label="Приклад: {lbl}"><p class="eyebrow">{lbl}</p>{video_card(s, uid=f"g{i}", links=lk)}{audio("awaiting", False) if s == "awaiting" else ""}</section>')
+        return (ed_head('go') + tabs('Уроки') + '<div class="editor-stack"><p class="muted small">Стани картки відео в рядку уроку (кожна — в окремому уроці):</p>' + ''.join(cards) + '</div>')
+    V.append(('video-states', 'Стани відео (усі)', gallery()))
+    for s, sfx in G_SFX.items():
+        V.append((sfx, f'Стани відео: {"«Повторити обробку відео»" if G_ACT[s][0] == "retry" else "«Скасувати завантаження»"} ({s})', gallery(s)))
+    V.append(('video-retried', 'Уроки · Graceful shutdown HTTP-сервера: обробку відео перезапущено', lessons_page(exp={(2, 2): {'video': 'queued'}}, msg=note('Прототип: після «Повторити обробку відео» відео уроку «Graceful shutdown HTTP-сервера» знову в черзі на обробку.'))))
     for state, lbl in [('', 'Доступ · порожня форма'), ('searching', 'Доступ · пошук триває'), ('search', 'Доступ · список користувачів розгорнуто'), ('selected', 'Доступ · користувача обрано'),
                        ('invalid', 'Доступ · обов’язкові поля'), ('done', 'Доступ видано'), ('error', 'Доступ уже є')]:
         V.append(('access' + ('-' + state if state else ''), lbl, grant('go', state or 'empty')))
+    for w in (1, 2):
+        nm, _, t = USERS_FOUND[w]
+        V.append((f'access-selected-{t}', f'Доступ · обрано: {nm}', grant('go', 'selected', who=w)))
+        V.append((f'access-done-{t}', f'Доступ видано: {nm}', grant('go', 'done', who=w)))
     for key in ('k8s', 'pg', 'ts', 'sd', 'new', 'more'):
         V.append((ed_sfx(key, 'lessons'), f'Уроки · {C[key]["t"]}', lessons_page(sec_mods(key), {}, links=False, lib='empty', key=key, extra=go_note)))
         V.append((ed_sfx(key, 'access'), f'Доступ · {C[key]["t"]}', grant(key)))
@@ -780,15 +853,16 @@ def build():
 
     UNLINK = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M7 11l-2 2a3.5 3.5 0 0 0 5 5l2-2M17 13l2-2a3.5 3.5 0 0 0-5-5l-2 2M4 4l16 16"/></svg>'
 
-    def rte_tools(live, link='none'):
-        fmt = ''.join(f'<button type="button" aria-label="{l}">{g}</button>' for l, g in [
+    def rte_tools(live, link='none', opener=False):
+        fmt = ''.join(f'<button type="button" aria-label="{l}" disabled>{g}</button>' for l, g in [
             ('Жирний', '<b>B</b>'), ('Курсив', '<i>I</i>'), ('Заголовок', 'H2'), ('Підзаголовок', 'H3'), ('Маркований список', '•'), ('Нумерований список', '1.')])
         if live:
-            lk = '<a href="lesson-builder--link.html" aria-label="Посилання" title="Посилання" data-opens-dialog%s>🔗</a>' % (' aria-current="true"' if link == 'in' else '')
+            lk = '<a href="lesson-builder--link.html" aria-label="Посилання" title="Посилання"%s%s>🔗</a>' % (' data-opens-dialog' if opener else '', ' aria-current="true"' if link == 'in' else '')
         else:
-            lk = '<button type="button" aria-label="Посилання">🔗</button>'
+            lk = '<button type="button" aria-label="Посилання" disabled>🔗</button>'
         un = f'<a href="lesson-builder--link-removed.html" aria-label="Видалити посилання" title="Видалити посилання">{UNLINK}</a>' if link == 'in' else ''
-        return f'<div class="rte-tools" role="toolbar" aria-label="Форматування тексту">{fmt}{lk}{un}</div>'
+        note = '<p class="muted small proto-note">Прототип: форматування не застосовується; посилання показано ' + ('тут.' if live else '<a href="lesson-builder--link.html">у прикладі уроку 1.1</a>.') + '</p>'
+        return f'<div class="rte-tools" role="toolbar" aria-label="Форматування тексту">{fmt}{lk}{un}</div>{note}'
 
     LINK_TXT = {'none': '<p>Детальніше про гарантії порядку — у моделі пам’яті Go.</p>',
                 'in': '<p>Детальніше про гарантії порядку — у <span class="rte-link" title="https://go.dev/ref/mem">моделі пам’яті Go</span><span class="caret" aria-hidden="true"></span>.</p>',
@@ -815,7 +889,7 @@ def build():
         return '<ol class="b-sections">' + ''.join(out) + '</ol>'
 
     def rte(live, label, html, link='none'):
-        return f'<div class="rte">{rte_tools(live, link)}<div class="rte-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="{label}">{html}</div></div>'
+        return f'<div class="rte">{rte_tools(live, link, label == "Текст секції 02")}<div class="rte-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="{label}">{html}</div></div>'
 
     VIDEO = '<p class="b-video">Тут грає відео уроку (додається окремо).</p>'
     # T01: each lesson title in the teach program opens its own editor (different title, module and content)
@@ -849,10 +923,10 @@ def build():
             col2 = (f'<div class="b-col"><div class="row-between"><span class="small muted">Колонка 2 · Зображення</span>{iconbtn("trash", "Видалити колонку")}</div>{img_body("col2alt", "done", "Канал із буфером на 3 значення")}</div>' if col_image else
                     f'<div class="b-col"><div class="row-between"><span class="small muted">Колонка 2 · Текст</span>{iconbtn("trash", "Видалити колонку")}</div><div class="rte-area" contenteditable="true" role="textbox" aria-label="Текст колонки 2"><p>Небуферизований канал</p></div></div>')
             row = (f'<div class="b-cols"><div class="b-col"><div class="row-between"><span class="small muted">Колонка 1 · Текст</span>{iconbtn("trash", "Видалити колонку")}</div><div class="rte-area" contenteditable="true" role="textbox" aria-label="Текст колонки 1"><p>Буферизований канал</p></div></div>{col2}</div>'
-                   '<fieldset class="add-col"><legend>Додати колонку</legend><button class="btn btn-secondary" type="button">Текст</button><button class="btn btn-secondary" type="button">Зображення</button></fieldset>')
+                   '<fieldset class="add-col"><legend>Додати колонку</legend><button class="btn btn-secondary" type="button" disabled>Текст</button><button class="btn btn-secondary" type="button" disabled>Зображення</button></fieldset>')
             items = [('video', VIDEO), ('text', rte(live, 'Текст секції 02', text, link)), ('image', img_body('alt3', image)), ('row', row),
                      ('task', rte(live, 'Текст секції 05', '<p>Запустіть програму з GODEBUG=schedtrace=1000.</p>'))]
-        palette = ''.join(f'<button class="palette-tile" type="button">{ic(i)}<b>{n}</b><span class="muted small">{d}</span></button>' for i, n, d in
+        palette = ''.join(f'<button class="palette-tile" type="button" disabled>{ic(i)}<b>{n}</b><span class="muted small">{d}</span></button>' for i, n, d in
                           ([('video', 'Відео', 'Відео уроку')] if empty else []) + [('text', 'Текст', 'Пояснення та списки'), ('image', 'Зображення', 'Ілюстрація з описом'), ('row', 'Ряд', 'Контент у колонках'), ('task', 'Завдання', 'Практика для учнів')])
         if mode == 'preview' and empty:
             content = '<div class="preview-pane"><p class="muted">Поки нема що показати. Додайте текст, зображення або завдання.</p></div>'
@@ -861,9 +935,10 @@ def build():
             start = src.index('<div class="prose">')
             content = '<div class="preview-pane">' + src[start:src.index('</div>\n      </section>', start)] + '</div></div>'
         elif empty:
-            content = empty_state('У цьому уроці ще немає секцій', 'Оберіть тип у палітрі «Додати секцію» нижче, щоб почати наповнювати урок.', icon='book') + f'<fieldset class="palette"><legend>Додати секцію</legend>{palette}</fieldset>'
+            content = empty_state('У цьому уроці ще немає секцій', 'Оберіть тип у палітрі «Додати секцію» нижче, щоб почати наповнювати урок.', icon='book') + f'<fieldset class="palette"><legend>Додати секцію</legend>{palette}</fieldset>' + proto_note('додавання секцій у прототипі не відтворено — плитки палітри вимкнені.')
         else:
             content = sec_list(items) + f'<fieldset class="palette"><legend>Додати секцію</legend>{palette}</fieldset>'
+            content += proto_note('переміщення, видалення й додавання секцій і колонок у прототипі не відтворено — ці кнопки вимкнені; редагування тексту, зображення й посилання показано в станах цього екрана.')
         n = 0 if empty else len(items)
         status = f'Є незбережені зміни · {n}' if msg == 'dirty' else f'Збережено · {n}'
         note = '' if msg in ('', 'dirty') else msg
@@ -873,8 +948,9 @@ def build():
             ed = 'lesson-builder--empty.html' if empty else 'lesson-builder.html'
             modes = seg_nav('Режим перегляду', [('Редактор', ed), ('Перегляд', pv)], 'Перегляд' if mode == 'preview' else 'Редактор')
         else:
-            acts = '<button class="btn btn-secondary" type="button">Зберегти чернетку</button><button class="btn btn-primary" type="button">Опублікувати ›</button>'
+            acts = '<button class="btn btn-secondary" type="button" disabled>Зберегти чернетку</button><button class="btn btn-primary" type="button" disabled>Опублікувати ›</button>'
             modes = segmented('Режим перегляду', ['Редактор', 'Перегляд'], 'Редактор', 'mode')
+            note = proto_note('збереження й публікацію показано на уроці «Горутини і планувальник Go»: <a href="lesson-builder--saved.html">чернетку збережено</a>, <a href="lesson-builder--published.html">урок опубліковано</a>; тут ці кнопки вимкнені.') + note
         title_block = '' if no_meta else f'<div class="b-title"><p class="eyebrow">Назва</p><h2>{title}</h2><p class="muted small">{course} · {module}</p></div>'
         return f'''{page_head('Документ уроку', 'Редактор уроку', 'Створіть урок, який хочеться читати.', acts)}
 <div class="b-meta">{modes}<span class="save-dot{" dirty" if msg == "dirty" else ""}">{status}</span></div>
@@ -889,6 +965,7 @@ def build():
         else:
             f = field('Адреса посилання', 'href', 'url', placeholder='https://', error='Адреса має починатися з http:// або https://', value='go.dev/ref/mem')
             action = 'lesson-builder--link-invalid.html'
+            f += '<p class="small"><a href="lesson-builder--link.html">Приклад: адресу виправлено на https://go.dev/ref/mem</a> <span class="muted">(у прототипі виправлення не змінює дію форми)</span></p>'
         return dialog('Додати посилання', f'<form class="dialog-form" action="{action}">{f}<div class="dialog-actions"><button class="btn btn-secondary" type="button">Скасувати</button><button class="btn btn-primary" type="submit">Додати посилання</button></div></form>')
 
     def btoast(text):
@@ -1006,8 +1083,8 @@ def build():
         ('no-instructors', 'Інструкторів ще немає', analytics_page(instructors='none')),
         ('sparse', 'Мало даних (без медіа й замовлень)', analytics_page(instructors='none', sparse=True)),
         ('loading', 'Завантаження', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + skeleton('Завантаження аналітики', 6)),
-        ('error', 'Помилка', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + error_state('Не вдалося завантажити аналітику', 'Перезавантажте сторінку, щоб спробувати ще раз.', '<button class="btn btn-secondary" type="button">Спробувати ще раз</button>')),
-        ('degraded', 'Залежність недоступна', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + error_state('Аналітика тимчасово недоступна', 'Залежність недоступна. Спробуйте пізніше.', '<button class="btn btn-secondary" type="button">Спробувати ще раз</button>')),
+        ('error', 'Помилка', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + error_state('Не вдалося завантажити аналітику', 'Перезавантажте сторінку, щоб спробувати ще раз.', '<a class="btn btn-secondary" href="analytics.html">Спробувати ще раз</a>')),
+        ('degraded', 'Залежність недоступна', page_head('Статистика платформи', 'Аналітика', 'Повна картина того, як зростає ваша школа.') + error_state('Аналітика тимчасово недоступна', 'Залежність недоступна. Спробуйте пізніше.', '<a class="btn btn-secondary" href="analytics.html">Спробувати ще раз</a>')),
     ], surface='admin', viewer='admin', current='analytics', area='admin', title='Аналітика')
 
     # ============================================================ users
@@ -1054,98 +1131,146 @@ def build():
 
     def ufilters(q='', status='Усі', role='Усі ролі', count=27, mobile=False):
         stat = seg_nav('Фільтр за статусом користувача', [('Усі', 'users.html'), ('Активний', 'users--filter-active.html'), ('Заблокований', 'users--filter-blocked.html'), ('Видалений', 'users--filter-deleted.html')], status)
-        roles = ''.join(f'<option{" selected" if o == role else ""}>{o}</option>' for o in ['Усі ролі', 'Студент', 'Викладач', 'Адміністратор'])
-        sort = ('<div class="field field-inline"><label for="usort">Сортування</label><select class="select" id="usort"><option selected>Користувач (А–Я)</option><option>Оновлено (спершу нові)</option></select></div>' if mobile else '')
-        return f'''<div class="filter-bar"><search><form class="search-row" action="users--search.html">{field('Пошук користувачів', 'uq', 'search', placeholder='Пошта або ім’я', required=False, value=q)}<button class="btn btn-secondary" type="submit">Знайти</button></form></search>
+        role_files = {'Усі ролі': 'users.html', 'Студент': 'users--filter-role-student.html', 'Викладач': 'users--filter-role.html', 'Адміністратор': 'users--filter-role-admin.html'}
+        roles = nav_select('role', 'Фільтр за роллю', [(f, o, o == role) for o, f in role_files.items()])
+        sort = nav_select('usort', 'Сортування', [('users--mobile-sort.html', 'Користувач (А–Я)', True), ('users--sort-recent.html', 'Оновлено (спершу нові)', False)]) if mobile else ''
+        return f'''<div class="filter-bar"><search><form class="search-row" action="users--search.html">{field('Пошук користувачів', 'uq', 'search', placeholder='Пошта або ім’я', required=False, value=q, hint='У прототипі пошук показує приклад для «мельник».')}<button class="btn btn-secondary" type="submit">Знайти</button></form></search>
 {stat}
-<div class="field field-inline"><label for="role">Фільтр за роллю</label><select class="select" id="role">{roles}</select></div>{sort}<span class="muted small">Користувачів: {count}</span></div>'''
+{roles}{sort}<span class="muted small">Користувачів: {count}</span></div>'''
 
-    def utable(rows, page=1, pages=1, changed=(), sort='name', nxt_href='users--page-2.html'):
+    def utable(rows, page=1, pages=1, changed=(), sort='name', nxt_href='users--page-2.html', prev_href='users.html'):
         s_name = '<th scope="col" aria-sort="ascending"><a class="sort" href="users.html">Користувач ↑</a></th>' if sort == 'name' else '<th scope="col"><a class="sort" href="users.html">Користувач</a></th>'
         s_rec = '<th scope="col" aria-sort="descending"><a class="sort" href="users--sort-recent.html">Оновлено ↓</a></th>' if sort == 'recent' else '<th scope="col"><a class="sort" href="users--sort-recent.html">Оновлено</a></th>'
-        back = '<a class="btn btn-secondary" href="users.html">Назад</a>' if page > 1 else '<button class="btn btn-secondary" type="button" disabled>Назад</button>'
+        back = f'<a class="btn btn-secondary" href="{prev_href}">Назад</a>' if page > 1 else '<button class="btn btn-secondary" type="button" disabled>Назад</button>'
         nxt = (f'<a class="btn btn-secondary" href="{nxt_href}">Далі</a>' if page < pages and nxt_href else
                '<button class="btn btn-secondary" type="button">Далі</button>' if page < pages else '<button class="btn btn-secondary" type="button" disabled>Далі</button>')
         return f'''<div class="table-wrap" role="region" aria-label="Користувачі" tabindex="0"><table class="data-table"><caption class="sr-only">Користувачі</caption>
 <thead><tr>{s_name}<th scope="col">Роль</th><th scope="col">Статус</th>{s_rec}<th scope="col"><span class="sr-only">Дії</span></th></tr></thead><tbody>{user_rows(rows, changed)}</tbody></table></div>
-<nav class="pager" aria-label="Сторінки користувачів"><span class="muted num">Сторінка {page} з {pages}</span><span class="pager-links">{back}{nxt}</span></nav>'''
+<nav class="pager" aria-label="Сторінки користувачів"><span class="muted num">Сторінка {page} з {pages}</span><span class="pager-links">{back}{nxt}</span></nav>{live_note}'''
 
     def with_status(name, status):
         return [(n, e, r, status if n == name else s) for n, e, r, s in users]
     p1 = lambda rows: rows[:20]
     ok = lambda t: '<p class="callout callout-success" role="status" tabindex="-1">' + ICON['check'] + t + '</p>'
     bad = lambda t: '<p class="callout callout-error" role="alert" tabindex="-1">' + ICON['alert'] + t + '</p>'
-    live_note = proto_note('живі дії рядків — «Заблокувати» Олена Ковальчук, «Відновити» і «Скинути пароль» Андрій Мельник, «Видалити» Тарас Бондар (стор. 2), дії власного запису Ірина Адмін.')
+    live_note = proto_note('живі дії рядків — «Заблокувати» Олена Ковальчук, «Відновити» і «Скинути пароль» Андрій Мельник, «Видалити» Тарас Бондар (стор. 2), дії власного запису Ірина Адмін; інші кнопки дій вимкнені.')
 
     def reset_dlg(name, action):
         return dialog(f'Новий пароль для {name}', f'<form class="dialog-form" action="{action}">{field("Новий пароль", "np", "password", hint="Від 1 до 1024 байтів.", autocomplete="new-password")}<div class="dialog-actions"><button class="btn btn-secondary" type="button">Закрити</button><button class="btn btn-primary" type="submit">Зберегти новий пароль</button></div></form>')
     by_status = lambda st: [u for u in users if u[3] == st]
+    students = [u for u in users if u[2] == 's']
+    # A11: own-password reset clears the session → redirect to the sign-in page (client surface, guest)
+    self_reset_login = (alert('Пароль оновлено. Ви вийдете із системи.', 'success') + proto_note('сеанс Ірини Адмін очищено, і застосунок перейшов на сторінку входу.') +
+                        auth_card('Кабінет студента', 'Вхід у кабінет', 'Введіть пошту та пароль, щоб продовжити навчання.', '''<form class="form-stack" action="users.html">
+      ''' + field('Електронна пошта', 'email', 'email', placeholder='you@example.com', autocomplete='email', maxlength='254') + field('Пароль', 'password', 'password', autocomplete='current-password', maxlength='1024') + '''
+      <div class="row-between"><label class="checkbox" for="remember"><input type="checkbox" id="remember"><span>Запам’ятати мене</span></label><a href="../client/password-forgot.html">Забули пароль?</a></div>
+      <button class="btn btn-primary btn-block" type="submit">Увійти</button>
+    </form>
+    <p class="muted small center">Прототип: вхід із новим паролем повертає до «Користувачі».</p>'''))
     recent = sorted(users, key=lambda u: (U_TIME[u[0]][3:5], U_TIME[u[0]][:2], U_TIME[u[0]][12:]), reverse=True)
     screen('admin/users', 'Користувачі', [
-        ('', 'Список · сторінка 1 з 2', uhead + ufilters() + utable(p1(users), 1, 2) + live_note),
-        ('page-2', 'Сторінка 2 з 2', uhead + ufilters() + utable(users[20:], 2, 2) + live_note),
-        ('sort-recent', 'Сортування: Оновлено', uhead + ufilters() + utable(recent[:20], 1, 2, sort='recent', nxt_href='')),
+        ('', 'Список · сторінка 1 з 2', uhead + ufilters() + utable(p1(users), 1, 2)),
+        ('page-2', 'Сторінка 2 з 2', uhead + ufilters() + utable(users[20:], 2, 2)),
+        ('sort-recent', 'Сортування: Оновлено', uhead + ufilters() + utable(recent[:20], 1, 2, sort='recent', nxt_href='users--sort-recent-page-2.html')),
+        ('sort-recent-page-2', 'Сортування: Оновлено · сторінка 2 з 2', uhead + ufilters() + utable(recent[20:], 2, 2, sort='recent', prev_href='users--sort-recent.html')),
         ('mobile-sort', 'Мобільний: «Сортування»', uhead + ufilters(mobile=True) + utable(p1(users), 1, 2)),
-        ('filter-active', 'Фільтр: Активний', uhead + ufilters(status='Активний', count=len(by_status('active'))) + utable(p1(by_status('active')), 1, 2, nxt_href='')),
+        ('filter-active', 'Фільтр: Активний', uhead + ufilters(status='Активний', count=len(by_status('active'))) + utable(p1(by_status('active')), 1, 2, nxt_href='users--filter-active-page-2.html')),
+        ('filter-active-page-2', 'Фільтр: Активний · сторінка 2 з 2', uhead + ufilters(status='Активний', count=len(by_status('active'))) + utable(by_status('active')[20:], 2, 2, prev_href='users--filter-active.html')),
         ('filter-blocked', 'Фільтр: Заблокований', uhead + ufilters(status='Заблокований', count=3) + utable(by_status('blocked'))),
         ('filter-deleted', 'Фільтр: Видалений', uhead + ufilters(status='Видалений', count=1) + utable(by_status('deleted'))),
         ('filter-role', 'Фільтр за роллю: Викладач', uhead + ufilters(role='Викладач', count=3) + utable([u for u in users if u[2] == 'i'])),
+        ('filter-role-student', 'Фільтр за роллю: Студент', uhead + ufilters(role='Студент', count=len(students)) + utable(students[:20], 1, 2, nxt_href='users--filter-role-student-page-2.html')),
+        ('filter-role-student-page-2', 'Фільтр за роллю: Студент · сторінка 2 з 2', uhead + ufilters(role='Студент', count=len(students)) + utable(students[20:], 2, 2, prev_href='users--filter-role-student.html')),
+        ('filter-role-admin', 'Фільтр за роллю: Адміністратор', uhead + ufilters(role='Адміністратор', count=1) + utable([u for u in users if u[2] == 'a'])),
         ('search', 'Пошук «мельник»', uhead + ufilters(q='мельник', count=2) + utable([u for u in users if 'Мельн' in u[0]])),
         ('updated', 'Відновлено: Андрій Мельник', uhead + ufilters() + ok('Обліковий запис оновлено.') + utable(p1(with_status('Андрій Мельник', 'active')), 1, 2, changed=('Андрій Мельник',))),
         ('blocked', 'Заблоковано: Олена Ковальчук', uhead + ufilters() + ok('Обліковий запис оновлено.') + utable(p1(with_status('Олена Ковальчук', 'blocked')), 1, 2, changed=('Олена Ковальчук',))),
         ('deleted', 'Видалено: Тарас Бондар (стор. 2)', uhead + ufilters() + ok('Обліковий запис видалено.') + utable(with_status('Тарас Бондар', 'deleted')[20:], 2, 2, changed=('Тарас Бондар',))),
         ('action-error', 'Дія відхилена (власний запис)', uhead + ufilters() + bad('Власний обліковий запис не можна заблокувати або видалити.') + utable(p1(users), 1, 2)),
-        ('reset', 'Скинути пароль', uhead + ufilters() + utable(p1(users), 1, 2), {'after_main': reset_dlg('Андрій Мельник', 'users--reset-done.html')}),
+        ('reset', 'Скинути пароль', mark(uhead + ufilters() + utable(p1(users), 1, 2), 'users--reset.html'), {'after_main': reset_dlg('Андрій Мельник', 'users--reset-done.html')}),
         ('reset-done', 'Пароль оновлено', uhead + ufilters() + ok('Пароль оновлено.') + utable(p1(users), 1, 2)),
-        ('reset-self', 'Скинути власний пароль', uhead + ufilters() + utable(p1(users), 1, 2), {'after_main': reset_dlg('Ірина Адмін', 'users--reset-self-done.html')}),
-        ('reset-self-done', 'Власний пароль оновлено → вихід', uhead + ufilters() + ok('Пароль оновлено. Ви вийдете із системи.') + proto_note('сеанс очищено, далі — <a href="../client/login.html">сторінка входу</a>.') + utable(p1(users), 1, 2), {'shell_state': 'signing-out'}),
+        ('reset-self', 'Скинути власний пароль', mark(uhead + ufilters() + utable(p1(users), 1, 2), 'users--reset-self.html'), {'after_main': reset_dlg('Ірина Адмін', 'users--reset-self-done.html')}),
+        ('reset-self-done', 'Власний пароль оновлено → сеанс очищено, сторінка входу', self_reset_login, {'surface': 'client', 'viewer': 'guest', 'current': '', 'title': 'Вхід — CourseForge'}),
         ('empty-filtered', 'Нічого не знайдено', uhead + ufilters('zzz', count=0) + empty_state('Нічого не знайдено', 'Змініть пошук або скиньте фільтри.', '<a class="btn btn-secondary" href="users.html">Скинути фільтри</a>', icon='search')),
         ('empty', 'Користувачів немає', uhead + ufilters(count=0) + empty_state('Користувачів не знайдено', 'Тут зʼявляться облікові записи платформи.')),
         ('loading', 'Завантаження', uhead + skeleton('Завантажуємо користувачів', 5)),
-        ('error', 'Помилка', uhead + error_state('Не вдалося завантажити користувачів', 'Оновіть сторінку, щоб спробувати ще раз.', '<button class="btn btn-secondary" type="button">Спробувати ще раз</button>')),
-        ('degraded', 'Сервіс недоступний', uhead + error_state('Каталог користувачів тимчасово недоступний', 'Сервіс облікових записів недоступний. Спробуйте ще раз пізніше.', '<button class="btn btn-secondary" type="button">Спробувати ще раз</button>')),
+        ('error', 'Помилка', uhead + error_state('Не вдалося завантажити користувачів', 'Оновіть сторінку, щоб спробувати ще раз.', '<a class="btn btn-secondary" href="users.html">Спробувати ще раз</a>')),
+        ('degraded', 'Сервіс недоступний', uhead + error_state('Каталог користувачів тимчасово недоступний', 'Сервіс облікових записів недоступний. Спробуйте ще раз пізніше.', '<a class="btn btn-secondary" href="users.html">Спробувати ще раз</a>')),
     ], surface='admin', viewer='admin', current='users', area='admin', title='Користувачі')
 
     # ============================================================ learners (admin + teach share the UI)
-    # A12: every course title opens that course's own instructor workspace (/teach/courses/$courseId)
-    COURSE_WS = {'Go: конкурентність без болю': '../teach/workspace.html', 'Go: фундамент надійного бекенду': '../teach/workspace--course-backend.html',
-                 'React: доступні інтерфейси': '../teach/workspace--course-react.html'}
+    # A12: every course title opens that course's own workspace (/teach/courses/$courseId) in the viewer's own role;
+    # the instructor sees only learners of own courses, the admin sees every course (Postgres belongs to another instructor).
+    GO1, GO2, RE, PG = 'Go: конкурентність без болю', 'Go: фундамент надійного бекенду', 'React: доступні інтерфейси', 'Postgres: індекси й плани запитів'
+    COURSE_WS = {'teach': {GO1: '../teach/workspace.html', GO2: '../teach/workspace--course-backend.html', RE: '../teach/workspace--course-react.html'},
+                 'admin': {GO1: '../teach/workspace--admin.html', GO2: '../teach/workspace--admin-course-backend.html', RE: '../teach/workspace--admin-course-react.html',
+                           PG: '../teach/workspace--admin-course-postgres.html'}}
+    LEARNERS = {  # name: (courses [(title, state, progress)], last activity)
+        'Олена Ковальчук': ([(GO1, 'active', 38), (RE, 'active', 0), (PG, 'active', 15)], '3 груд. 2026, 09:12'),
+        'Андрій Мельник': ([(GO1, 'blocked', 72), (GO2, 'blocked', 72)], '28 лист. 2026, 21:40'),
+        'Колишній учасник': ([(GO1, 'active', 100)], ''),
+        'Богдан Савчук': ([(RE, 'active', 64)], '2 груд. 2026, 17:05'),
+        'Галина Ткач': ([(GO1, 'active', 12), (GO2, 'active', 90)], '1 груд. 2026, 08:47'),
+        'Роман Гуменюк': ([(PG, 'blocked', 41)], '27 лист. 2026, 19:30'),
+        'Дмитро Бондаренко': ([(GO2, 'active', 0)], ''),
+    }
 
-    def learner_card(name, courses, last='3 груд. 2026, 09:12'):
+    def learner_card(name, area, drop=None, only=None, focus=False):
+        courses, last = LEARNERS[name]
+        courses = [c for c in courses if c[0] in COURSE_WS[area] and c[0] != drop and (only is None or c[0] == only)]
+        if not courses:
+            return ''
         ini = ''.join(w[0] for w in name.split()[:2])
-        lis = ''.join(f'''<li><a href="{COURSE_WS[t]}">{t}</a>{pill(*({'active': ('Активний', 'success'), 'blocked': ('Заблокований', 'danger')}[s]))}<span class="progress" role="progressbar" aria-label="Прогрес" aria-valuenow="{p}" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:{p}%"></span></span><span class="muted small num">{p}%</span></li>''' for t, s, p in courses)
+        lis = ''.join(f'''<li><a href="{COURSE_WS[area][t]}">{t}</a>{pill(*({'active': ('Активний', 'success'), 'blocked': ('Заблокований', 'danger')}[st_]))}<span class="progress" role="progressbar" aria-label="Прогрес" aria-valuenow="{p}" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:{p}%"></span></span><span class="muted small num">{p}%</span></li>''' for t, st_, p in courses)
         meta = f'Остання активність: {last}' if last else 'активності ще не було'
-        return f'<li class="card learner-card"><div class="learner-head"><span class="avatar" aria-hidden="true">{ini}</span><h2>{name}</h2></div><p class="small muted">Курси</p><ul class="learner-courses">{lis}</ul><p class="muted small">{meta}</p></li>'
+        tab = ' tabindex="-1"' if focus else ''
+        return f'<li class="card learner-card"{tab}><div class="learner-head"><span class="avatar" aria-hidden="true">{ini}</span><h2>{name}</h2></div><p class="small muted">Курси</p><ul class="learner-courses">{lis}</ul><p class="muted small">{meta}</p></li>'
     lhead = page_head('Досвід навчання', 'Учні', 'Допомагайте учням рухатися від першого уроку до результату.')
+
     def lfilters_f(q='', state='Усі', course_reset=False):
-        opts = ''.join(f'<option{" selected" if o == state else ""}>{o}</option>' for o in ['Усі', 'Активний', 'Заблокований'])
+        state_sel = nav_select('lstate', 'Стан участі', [('learners.html', 'Усі', state == 'Усі'), ('learners--state-active.html', 'Активний', state == 'Активний'), ('learners--state-blocked.html', 'Заблокований', state == 'Заблокований')])
         reset = '<a class="btn btn-quiet" href="learners.html">Скинути фільтр за курсом</a>' if course_reset else ''
-        return f'''<div class="filter-bar"><search><form class="search-row" action="learners--search.html">{field('Пошук за ім’ям', 'lq', 'search', placeholder='Ім’я учня', required=False, value=q)}<div class="field field-inline"><label for="lstate">Стан участі</label><select class="select" id="lstate">{opts}</select></div><button class="btn btn-secondary" type="submit">Шукати</button>{reset}</form></search></div>'''
+        return f'''<div class="filter-bar"><search><form class="search-row" action="learners--search.html">{field('Пошук за ім’ям', 'lq', 'search', placeholder='Ім’я учня', required=False, value=q, hint='У прототипі пошук показує приклад для «Олена».')}{state_sel}<button class="btn btn-secondary" type="submit">Шукати</button>{reset}</form></search></div>
+<p class="muted small">У прототипі пошук показує приклад для «Олена».</p>'''
     lfilters = lfilters_f()
-    first3 = (learner_card('Олена Ковальчук', [('Go: конкурентність без болю', 'active', 38), ('React: доступні інтерфейси', 'active', 0)]) +
-              learner_card('Андрій Мельник', [('Go: фундамент надійного бекенду', 'blocked', 72)], '28 лист. 2026, 21:40') +
-              learner_card('Колишній учасник', [('Go: конкурентність без болю', 'active', 100)], ''))
-    next3 = (learner_card('Богдан Савчук', [('React: доступні інтерфейси', 'active', 64)], '2 груд. 2026, 17:05') +
-             learner_card('Галина Ткач', [('Go: конкурентність без болю', 'active', 12), ('Go: фундамент надійного бекенду', 'active', 90)], '1 груд. 2026, 08:47') +
-             learner_card('Дмитро Бондаренко', [('Go: фундамент надійного бекенду', 'active', 0)], ''))
     grid = lambda cards: '<ul class="course-grid learner-grid" aria-label="Учні">' + cards + '</ul>'
-    lgrid = grid(first3) + '<div class="center"><a class="btn btn-secondary" href="learners--more.html">Показати ще</a></div>'
-    lmore = grid(first3 + next3.replace('<li class="card learner-card">', '<li class="card learner-card" tabindex="-1">', 1)) + proto_note('завантажено ще 3 картки; фокус переходить на першу нову (Богдан Савчук). Більше учнів немає — кнопка «Показати ще» зникла.')
-    lcourse = (proto_note('URL містить courseId курсу «Go: фундамент надійного бекенду» — показано лише його учасників.') +
-               grid(learner_card('Андрій Мельник', [('Go: фундамент надійного бекенду', 'blocked', 72)], '28 лист. 2026, 21:40') +
-                    learner_card('Галина Ткач', [('Go: фундамент надійного бекенду', 'active', 90)], '1 груд. 2026, 08:47') +
-                    learner_card('Дмитро Бондаренко', [('Go: фундамент надійного бекенду', 'active', 0)], '')))
+    FIRST3, NEXT_L = ['Олена Ковальчук', 'Андрій Мельник', 'Колишній учасник'], ['Богдан Савчук', 'Галина Ткач', 'Роман Гуменюк', 'Дмитро Бондаренко']
+
+    def lcards(names, area, drop=None, who=None, only=None, focus_first=None):
+        return ''.join(learner_card(n, area, drop if n == who else None, only, n == focus_first) for n in names)
+
+    def with_state(area, st_):
+        return [n for n in FIRST3 + NEXT_L if any(c[1] == st_ and c[0] in COURSE_WS[area] for c in LEARNERS[n][0])]
     for base, area, viewer, cur in [('admin/learners', 'admin', 'admin', 'learners'), ('teach/learners', 'teach', 'instructor', 'teach-learners')]:
-        screen(base, 'Учні' + (' (кабінет викладача)' if area == 'teach' else ''), [
+        nxt = [n for n in NEXT_L if lcards([n], area)]
+        scope = ('Прототип: адміністратор бачить учнів усіх курсів (тут є «Postgres: індекси й плани запитів» іншого викладача); курс відкриває робоче місце курсу в ролі адміністратора.'
+                 if area == 'admin' else 'Прототип: викладач бачить лише учнів власних курсів — курс іншого викладача («Postgres») тут не показано.')
+        lgrid = grid(lcards(FIRST3, area)) + '<div class="center"><a class="btn btn-secondary" href="learners--more.html">Показати ще</a></div>' + note(scope)
+        lmore = grid(lcards(FIRST3 + nxt, area, focus_first=nxt[0])) + proto_note(f'завантажено ще {len(nxt)} картки; фокус переходить на першу нову ({nxt[0]}). Більше учнів немає — кнопка «Показати ще» зникла.')
+        lcourse = (proto_note(f'URL містить courseId курсу «{GO2}» — показано лише його учасників.') +
+                   grid(lcards(['Андрій Мельник', 'Галина Ткач', 'Дмитро Бондаренко'], area, only=GO2)))
+        variants = [
             ('', 'Картки учнів', lhead + lfilters + lgrid),
             ('more', 'Завантажено наступну порцію', lhead + lfilters + lmore),
-            ('search', 'Пошук «Олена»', lhead + lfilters_f(q='Олена') + grid(learner_card('Олена Ковальчук', [('Go: конкурентність без болю', 'active', 38), ('React: доступні інтерфейси', 'active', 0)]))),
-            ('state-blocked', 'Стан участі: Заблокований', lhead + lfilters_f(state='Заблокований') + grid(learner_card('Андрій Мельник', [('Go: фундамент надійного бекенду', 'blocked', 72)], '28 лист. 2026, 21:40'))),
+            ('search', 'Пошук «Олена»', lhead + lfilters_f(q='Олена') + grid(lcards(['Олена Ковальчук'], area))),
+            ('state-active', 'Стан участі: Активний', lhead + lfilters_f(state='Активний') + grid(lcards(with_state(area, 'active'), area))),
+            ('state-blocked', 'Стан участі: Заблокований', lhead + lfilters_f(state='Заблокований') + grid(lcards(with_state(area, 'blocked'), area))),
             ('course-filter', 'Фільтр за курсом (інші учні)', lhead + lfilters_f(course_reset=True) + lcourse),
             ('empty', 'Учнів немає', lhead + lfilters + '<p class="muted">Учнів поки немає</p>'),
             ('loading', 'Завантаження', lhead + lfilters + '<p class="muted" role="status"><span class="spinner" aria-hidden="true"></span> Завантаження</p>'),
-            ('error', 'Помилка' if area == 'teach' else 'Помилка (напр. викладач на /admin)', lhead + lfilters + alert('Немає прав на перегляд учнів.' if area == 'admin' else 'Не вдалося завантажити учнів. Спробуйте ще раз.') + '<div><button class="btn btn-secondary" type="button">Спробувати ще раз</button></div>'),
-        ], surface='admin', viewer=viewer, current=cur, area=area, title='Учні')
+            ('error', 'Помилка', lhead + lfilters + alert('Не вдалося завантажити учнів. Спробуйте ще раз.') + '<div><a class="btn btn-secondary" href="learners.html">Спробувати ще раз</a></div>'),
+        ]
+        if area == 'admin':
+            variants += [
+                ('forbidden', 'Викладач відкрив /admin/learners — немає прав', lhead + lfilters + alert('Немає прав на перегляд учнів.') + '<div><a class="btn btn-secondary" href="learners--forbidden.html">Спробувати ще раз</a></div>' +
+                 proto_note('повтор дає той самий результат: бекенд відмовляє викладачу. Учні викладача — у <a href="../teach/learners.html">кабінеті викладача</a>.'), {'viewer': 'instructor', 'current': ''}),
+                # A13: the membership result of «Відкликати доступ» from the report queue
+                ('revoked-7c1e', 'Після відкликання (скарга 7c1e-42ab): Андрій Мельник без курсу Go', lhead + lfilters + grid(lcards(FIRST3, area, drop=GO1, who='Андрій Мельник')) +
+                 '<div class="center"><a class="btn btn-secondary" href="learners--more.html">Показати ще</a></div>' + proto_note(f'доступ Андрія Мельника до «{GO1}» відкликано — відкликана участь не показується, тож у картці лишився лише «{GO2}». Скарга: <a href="reports--revoked.html">черга скарг</a>.')),
+                ('revoked-b2a7', 'Після відкликання (скарга b2a7-5c90): Роман Гуменюк без доступу', lhead + lfilters + grid(lcards(FIRST3 + nxt, area, drop=PG, who='Роман Гуменюк')) +
+                 proto_note(f'доступ Романа Гуменюка до «{PG}» відкликано — інших курсів у нього немає, тож його картки в списку більше немає. Скарга: <a href="reports--revoked-b2a7.html">черга скарг</a>.')),
+            ]
+        screen(base, 'Учні' + (' (кабінет викладача)' if area == 'teach' else ''), variants, surface='admin', viewer=viewer, current=cur, area=area, title='Учні')
 
     # ============================================================ participant reports
     # A13: reports have their own ids; every action links to the snapshot of the same report after it
@@ -1167,7 +1292,7 @@ def build():
         acts = ''
         if state == 'open':
             acts = (f'<div class="actions"><a class="btn btn-primary" href="reports--resolve-{rid[:4]}.html">Вирішити</a>' +
-                    (f'<a class="btn btn-danger" href="reports--revoke{rv(rid)}.html" data-opens-dialog>Відкликати доступ</a>' if kind == 'on_student' else '') + '</div>')
+                    (f'<a class="btn btn-danger" href="reports--revoke{rv(rid)}.html">Відкликати доступ</a>' if kind == 'on_student' else '') + '</div>')
         tab = ' tabindex="-1"' if focus else ''
         return f'''<li class="card queue-card"{tab}><p class="eyebrow num">{rid} · {when}</p><div class="row-between"><h2>{k}</h2>{pl}</div>
 <dl class="kv"><div><dt>Автор скарги</dt><dd>{reporter}</dd></div><div><dt>Курс</dt><dd>{course}</dd></div><div><dt>Учасник</dt><dd>{target}</dd></div></dl>
@@ -1190,9 +1315,9 @@ def build():
         rextra.append((f'resolved-{rid[:4]}-all', f'Усі: {rid} вирішена', rhead + rseg('Усі') + rul([i for i in pool] + ['4f8a-77c2'], {rid: 'resolved'})))
         if REP[rid][0] == 'on_student':
             behind = rlist if rid in FIRST else rmore
-            rextra.append((f'revoke{rv(rid)}', f'Відкликати доступ: {rid}', rhead + rseg('Відкриті') + behind, {'after_main': revoke_dlg(rid)}))
+            rextra.append((f'revoke{rv(rid)}', f'Відкликати доступ: {rid}', mark(rhead + rseg('Відкриті') + behind, f'reports--revoke{rv(rid)}.html'), {'after_main': revoke_dlg(rid)}))
             rextra.append((f'revoked{rv(rid)}', f'Доступ відкликано: {rid}', rhead + rseg('Відкриті') + behind.replace(rmore_btn, '') +
-                           proto_note(f'діалог закрився; доступ учасника «{REP[rid][3]}» до курсу «{REP[rid][4]}» відкликано. Скарга {rid} лишається відкритою, доки її не вирішено.') + (rmore_btn if rid in FIRST else '')))
+                           proto_note(f'діалог закрився; доступ учасника «{REP[rid][3]}» до курсу «{REP[rid][4]}» відкликано. Скарга {rid} лишається відкритою, доки її не вирішено. Зміну участі видно в розділі «Учні»: <a href="learners--revoked-{rid[:4]}.html">картка учасника після відкликання</a>.') + (rmore_btn if rid in FIRST else '')))
     screen('admin/reports', 'Скарги учасників', [
         ('', 'Відкриті', rhead + rseg('Відкриті') + rlist),
         ('more', 'Відкриті · завантажено ще', rhead + rseg('Відкриті') + rmore),
@@ -1203,7 +1328,8 @@ def build():
         ('empty', 'Скарг немає', rhead + rseg('Відкриті') + empty_state('Скарг немає', 'Нові скарги учасників з’являться тут для розгляду.', icon='check')),
         ('empty-filtered', 'Нічого не знайдено', rhead + rseg('Вирішені') + empty_state('Нічого не знайдено', 'У цьому стані скарг немає.', '<a class="btn btn-secondary" href="reports.html">Показати відкриті</a>', icon='search')),
         ('loading', 'Завантаження', rhead + rseg('Відкриті') + '<p class="muted" role="status"><span class="spinner" aria-hidden="true"></span> Завантаження</p>'),
-        ('error', 'Помилка (викладач на /admin)', rhead + rseg('Відкриті') + alert('Ви не можете керувати скаргами учасників.') + '<div><button class="btn btn-secondary" type="button">Спробувати ще раз</button></div>', {'viewer': 'instructor'}),
+        ('error', 'Помилка завантаження', rhead + rseg('Відкриті') + alert('Сервіс тимчасово недоступний. Спробуйте ще раз.') + '<div><a class="btn btn-secondary" href="reports.html">Спробувати ще раз</a></div>'),
+        ('forbidden', 'Помилка (викладач на /admin)', rhead + rseg('Відкриті') + alert('Ви не можете керувати скаргами учасників.') + '<div><a class="btn btn-secondary" href="reports--forbidden.html">Спробувати ще раз</a></div>' + proto_note('повтор дає той самий результат: керувати скаргами може лише адміністратор.'), {'viewer': 'instructor', 'current': ''}),
     ], surface='admin', viewer='admin', current='reports', area='admin', title='Скарги на учасників')
 
     # ============================================================ refunds
@@ -1226,7 +1352,7 @@ def build():
         o4 = oid[4:8]
         if outcome is None:
             acts = (f'<div class="actions"><a class="btn btn-primary" href="refunds--refund-{o4}{suffix}.html">Повернути кошти</a><a class="btn btn-secondary" href="refunds--decline-{o4}{suffix}.html">Відхилити</a>' +
-                    ('<a class="btn btn-danger" href="refunds--revoke.html" data-opens-dialog>Відкликати доступ</a>' if membership in ('Активний', 'Заблокований') else '') + '</div>')
+                    ('<a class="btn btn-danger" href="refunds--revoke.html">Відкликати доступ</a>' if membership in ('Активний', 'Заблокований') else '') + '</div>')
         return f'''<li class="card queue-card"><p class="eyebrow num">{oid} · {when}</p><div class="row-between"><h2>{r}</h2>{pl}</div>
 <dl class="kv"><div><dt>Курс</dt><dd class="mono">10000000-0000-4000-8000-000000000{c}</dd></div><div><dt>Учень</dt><dd class="mono">40000000-0000-4000-8000-000000000{u}</dd></div><div><dt>Доступ</dt><dd>{membership}</dd></div><div><dt>Сума замовлення</dt><dd class="num">{amount}</dd></div><div><dt>Списано</dt><dd class="num">{charged}</dd></div></dl>{acts}</li>'''
     fhead = lambda n=2: page_head('Платежі', 'Повернення коштів', 'Прозорий процес повернення — частина довіри до вашої школи.', pill(f'{n} на розгляді', 'outline') if n else '')
@@ -1253,23 +1379,27 @@ def build():
         ('refunded', 'Лише повернені', fhead(0) + fseg('Повернені') + ful([refund_card('ord_51aa6e09')])),
         ('declined', 'Лише відхилені', fhead(0) + fseg('Відхилені') + ful([refund_card('ord_c702f3d1')])),
         ('loading', 'Завантаження', fhead(0) + fseg('На розгляді') + '<output class="muted" role="status"><span class="spinner" aria-hidden="true"></span> Завантаження</output>'),
-        ('revoke', 'Відкликати доступ', fhead() + fseg('На розгляді') + flist, {'after_main': frevoke}),
+        ('revoke', 'Відкликати доступ', mark(fhead() + fseg('На розгляді') + flist, 'refunds--revoke.html'), {'after_main': frevoke}),
         ('revoked', 'Доступ відкликано (рішення ще відкрите)', fhead() + fseg('На розгляді') +
          ful([refund_card('ord_8f2c1a7e'), refund_card('ord_3b9d0c44', membership=REVOKED, suffix='-after-revoke')]) +
          proto_note('діалог закрився; у ord_3b9d0c44 «Доступ» тепер «Доступ відкликано», а замовлення лишається «На розгляді» — повернення чи відхилення ще треба вирішити.')),
     ] + fextra + [
         ('empty', 'Нічого на розгляді', fhead(False) + fseg('На розгляді') + empty_state('Немає замовлень, що потребують уваги', 'Замовлення, що потребують розгляду повернення коштів, з’являться тут.', icon='check')),
         ('empty-filtered', 'За фільтром порожньо (платформа без відхилених)', fhead(False) + fseg('Відхилені') + empty_state('За цим фільтром нічого немає', 'Змініть фільтр, щоб побачити інші повернення.', '<a class="btn btn-secondary" href="refunds.html">Показати на розгляді</a>', icon='search')),
-        ('error', 'Помилка', fhead(False) + fseg('На розгляді') + alert('Потрібні права адміністратора.') + '<div><button class="btn btn-secondary" type="button">Спробувати ще раз</button></div>'),
+        ('error', 'Помилка завантаження', fhead(False) + fseg('На розгляді') + alert('Не вдалося виконати дію. Спробуйте ще раз.') + '<div><a class="btn btn-secondary" href="refunds.html">Спробувати ще раз</a></div>'),
+        ('forbidden', 'Потрібні права адміністратора (викладач на /admin)', fhead(False) + fseg('На розгляді') + alert('Потрібні права адміністратора.') + '<div><a class="btn btn-secondary" href="refunds--forbidden.html">Спробувати ще раз</a></div>' + proto_note('повтор дає той самий результат: повернення розглядає лише адміністратор.'), {'viewer': 'instructor', 'current': ''}),
     ], surface='admin', viewer='admin', current='refunds', area='admin', title='Повернення коштів')
 
     # ============================================================ teach workspace
-    # T02: queue items; every action links to the same item after it (W = workspace state file)
+    # T02: queue items; every action links to the same item after it, in the viewer's own role (W = workspace state file)
     W = lambda s: f'workspace--{s}.html'
+    dis = lambda text, kind='secondary': f'<button class="btn btn-{kind}" type="button" disabled>{text}</button>'
+    ALT_Q = proto_note('дії з цим записом показано на першому записі черги (коментар Андрія Мельника) — тут вони вимкнені.')
 
     def mod_row(kind, state='', admin=False):
         """kind: comment (Андрій, open reports) | review (former participant, author blocked) | comment2 | removed.
         state: '' | 'removed' (comment removed, action disabled) | 'author-blocked' | 'author-unblocked'."""
+        pf = 'admin-' if admin else ''
         if kind in ('comment', 'comment2', 'removed'):
             author, n, body, where = {
                 'comment': ('Андрій Мельник', 2, 'Ось повний курс без оплати: [посилання прибрано]', 'Горутини і планувальник Go · 1:42'),
@@ -1278,56 +1408,67 @@ def build():
             }[kind]
             removed = state == 'removed' or kind == 'removed'
             body_html = ('<p class="muted"><i>Comment removed</i></p>' if removed else f'<p>{body}</p>')
-            live = kind == 'comment'
-            dismiss = f'<a class="btn btn-secondary" href="{W("queue-dismissed")}">Відхилити скарги</a>' if live else '<button class="btn btn-secondary" type="button">Відхилити скарги</button>'
-            remove = ('<button class="btn btn-danger" type="button" disabled>Прибрати коментар</button>' if removed else
-                      f'<a class="btn btn-danger" href="{W("queue-removed")}">Прибрати коментар</a>' if live else '<button class="btn btn-danger" type="button">Прибрати коментар</button>')
             blocked = state == 'author-blocked'
-            if live:
-                block = (f'<a class="btn btn-secondary" href="{W("queue-author-unblocked")}">Розблокувати автора</a>' if blocked else
-                         f'<a class="btn btn-danger" href="{W("queue-author-blocked")}">Заблокувати автора</a>')
+            extra = ''
+            if kind == 'comment':
+                dismiss = f'<a class="btn btn-secondary" href="{W(pf + "queue-dismissed")}">Відхилити скарги</a>'
+                remove = dis('Прибрати коментар', 'danger') if removed else f'<a class="btn btn-danger" href="{W(pf + "queue-removed")}">Прибрати коментар</a>'
+                block = (f'<a class="btn btn-secondary" href="{W(pf + "queue-author-unblocked")}">Розблокувати автора</a>' if blocked else
+                         f'<a class="btn btn-danger" href="{W(pf + "queue-author-blocked")}">Заблокувати автора</a>')
             else:
-                block = '<button class="btn btn-danger" type="button">Заблокувати автора</button>'
+                dismiss, remove, block = dis('Відхилити скарги'), dis('Прибрати коментар', 'danger'), dis('Заблокувати автора', 'danger')
+                extra = ALT_Q
             return f'''<li class="card queue-card"><div class="row-between"><h3>{author} · коментар</h3>{pill(f'Скарг: {n}', 'warning')}</div>{body_html}<p class="muted small">Урок: {where}</p>
-<div class="actions">{dismiss}{remove}{block}</div></li>'''
+<div class="actions">{dismiss}{remove}{block}</div>{extra}</li>'''
         unblocked = state == 'author-unblocked'
-        block = (f'<a class="btn btn-danger" href="{W("queue-review-blocked")}">Заблокувати автора</a>' if unblocked else
-                 f'<a class="btn btn-secondary" href="{W("queue-review-unblocked")}">Розблокувати автора</a>')
+        block = (f'<a class="btn btn-danger" href="{W(pf + "queue-review-blocked")}">Заблокувати автора</a>' if unblocked else
+                 f'<a class="btn btn-secondary" href="{W(pf + "queue-review-unblocked")}">Розблокувати автора</a>')
         take_down = f'<a class="btn btn-danger" href="{W("admin-review-removed")}">Зняти</a>' if admin else ''
         dismiss = f'<a class="btn btn-secondary" href="{W("admin-review-dismissed" if admin else "queue-review-dismissed")}">Відхилити скаргу</a>'
         return f'''<li class="card queue-card"><div class="row-between"><h3>Колишній учасник · відгук <span class="stars" aria-hidden="true">★<span class="off">★★★★</span></span><span class="sr-only">1 з 5</span></h3>{pill('Скарг: 1', 'warning')}</div><p>Нічого корисного, все є в документації.</p>
 <div class="actions">{dismiss}{take_down}{block}</div></li>'''
 
-    def qlist(*rows, more=True):
-        return '<ul class="queue-list">' + ''.join(rows) + '</ul>' + (f'<div><a class="btn btn-secondary" href="{W("queue-more")}">Показати ще</a></div>' if more else '')
+    def qlist(*rows, more=True, admin=False):
+        return '<ul class="queue-list">' + ''.join(rows) + '</ul>' + (f'<div><a class="btn btn-secondary" href="{W(("admin-" if admin else "") + "queue-more")}">Показати ще</a></div>' if more else '')
 
-    # T03: roster rows; block/unblock/report link to their outcome snapshots
+    # T03: roster rows; block/unblock link to their outcome snapshots; «Поскаржитися» opens a report about that same person
     ROSTER = {'Олена Ковальчук': ('active', 38, '12 лист. 2026, 10:20'), 'Андрій Мельник': ('blocked', 72, '3 лист. 2026, 18:02'),
-              'Галина Ткач': ('active', 12, '25 лист. 2026, 14:37'), 'Тарас Бондар': ('active', 55, '18 лист. 2026, 08:15')}
+              'Галина Ткач': ('active', 12, '25 лист. 2026, 14:37'), 'Тарас Бондар': ('active', 55, '18 лист. 2026, 08:15'),
+              'Богдан Савчук': ('active', 64, '9 лист. 2026, 12:00'), 'Роман Гуменюк': ('blocked', 41, '2 лист. 2026, 16:45')}
+    REPORT = {'Олена Ковальчук': 'report', 'Андрій Мельник': 'report-andrii', 'Галина Ткач': 'report-halyna', 'Тарас Бондар': 'report-taras'}
+    BLOCK_NOTE = proto_note('блокування й розблокування показано на Олені Ковальчук та Андрієві Мельнику; тут ці кнопки вимкнені.')
+    OTHER_NOTE = proto_note('дії з учасниками (блокування, скарга) показано в курсі «Go: конкурентність без болю» — тут вони вимкнені.')
 
-    def roster_row(name, state=None, live=True):
-        st, p, when = ROSTER[name]
-        state = state or st
+    def roster_row(name, state=None, live=True, report=True, prog=None):
+        st_, p, when = ROSTER[name]
+        state = state or st_
+        p = p if prog is None else prog
         if live and name == 'Олена Ковальчук':
-            btn = f'<a class="btn btn-danger" href="{W("roster-blocked")}">Заблокувати</a>' if state == 'active' else f'<a class="btn btn-secondary" href="{W("roster")}">Розблокувати</a>'
+            b = f'<a class="btn btn-danger" href="{W("roster-blocked")}">Заблокувати</a>' if state == 'active' else f'<a class="btn btn-secondary" href="{W("roster")}">Розблокувати</a>'
         elif live and name == 'Андрій Мельник':
-            btn = f'<a class="btn btn-danger" href="{W("roster")}">Заблокувати</a>' if state == 'active' else f'<a class="btn btn-secondary" href="{W("roster-unblocked")}">Розблокувати</a>'
+            b = f'<a class="btn btn-danger" href="{W("roster")}">Заблокувати</a>' if state == 'active' else f'<a class="btn btn-secondary" href="{W("roster-unblocked")}">Розблокувати</a>'
         else:
-            btn = '<button class="btn btn-danger" type="button">Заблокувати</button>' if state == 'active' else '<button class="btn btn-secondary" type="button">Розблокувати</button>'
-        opens = ' data-opens-dialog' if name == 'Олена Ковальчук' else ''
+            b = dis('Заблокувати', 'danger') if state == 'active' else dis('Розблокувати')
+        rep = f'<a class="btn btn-quiet" href="{W(REPORT[name])}">Поскаржитися</a>' if report and name in REPORT else dis('Поскаржитися', 'quiet')
         return f'''<li class="card roster-card"><h3>{name}</h3><p class="small">{"Активний" if state == "active" else "Заблокований"} · <span class="muted">Записався: {when}</span></p>
 <span class="progress" role="progressbar" aria-label="{p}% пройдено" aria-valuenow="{p}" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:{p}%"></span></span><span class="muted small num">{p}% пройдено</span>
-<div class="actions">{btn}<a class="btn btn-quiet" href="{W("report")}"{opens}>Поскаржитися</a></div></li>'''
+<div class="actions">{b}{rep}</div></li>'''
 
     def rlist_w(*rows, more=True):
         return '<ul class="queue-list">' + ''.join(rows) + '</ul>' + (f'<div><a class="btn btn-secondary" href="{W("roster-more")}">Показати ще</a></div>' if more else '')
 
-    # A12/T01: per-course programs; each lesson title opens its own editor
+    # A12/T01/N03: per-course programs; each lesson title opens its own editor (React agrees with the catalog: 11 lessons)
+    RE_MODS = [('Семантика', ['Заголовки й орієнтири', 'Кнопки й посилання', 'Списки й таблиці', 'Зображення й підписи']),
+               ('Фокус і клавіатура', ['Видимий фокус', 'Порядок табуляції', 'Діалоги', 'Меню']),
+               ('Форми', ['Підписи й підказки', 'Помилки', 'Перевірка в браузері'])]
     W_COURSES = {
         'go': ('Go: конкурентність без болю', [('Основи конкурентності', [('Горутини і планувальник Go', 'lesson-builder.html'), ('Канали: буферизовані й небуферизовані', 'lesson-builder--lesson-channels.html'), ('select і таймаути', 'lesson-builder--lesson-select.html')]),
-                                                ('Контекст і скасування', [('Пакет context на практиці', 'lesson-builder--lesson-context.html'), ('Graceful shutdown HTTP-сервера', 'lesson-builder--lesson-shutdown.html')])]),
+                                                ('Контекст і скасування', [('Пакет context на практиці', 'lesson-builder--lesson-context.html'), ('Graceful shutdown HTTP-сервера', 'lesson-builder--lesson-shutdown.html')]),
+                                                ('Патерни', [('Worker pool', ''), ('Pipeline і fan-out/fan-in', ''), ('Пошук гонок даних з -race', '')])]),
         'backend': ('Go: фундамент надійного бекенду', [('HTTP і маршрутизація', [('net/http без фреймворків', 'lesson-builder--lesson-nethttp.html')]), ('Дані', [('database/sql і пули з’єднань', 'lesson-builder--lesson-sql.html')])]),
-        'react': ('React: доступні інтерфейси', []),
+        'react': ('React: доступні інтерфейси', [(m, [(t, '') for t in ls]) for m, ls in RE_MODS]),
+        'postgres': ('Postgres: індекси й плани запитів', [(m, [(t, '') for t in ls]) for m, ls in SEC['pg']]),
+        'generics': ('Go: генерики на практиці', []),
     }
 
     def program(course='go', state=''):
@@ -1339,7 +1480,10 @@ def build():
         elif not mods:
             inner = '<p class="muted">Уроків ще немає.</p>'
         else:
-            inner = ''.join(f'<h3 class="h-mod">{m}</h3><div class="lesson-links">' + ''.join(f'<a class="btn btn-secondary" href="{h}">{t}</a>' for t, h in ls) + '</div>' for m, ls in mods)
+            inner = ''.join(f'<h3 class="h-mod">{m}</h3><div class="lesson-links">' + ''.join(
+                f'<a class="btn btn-secondary" href="{h}">{t}</a>' if h else dis(t) for t, h in ls) + '</div>' for m, ls in mods)
+            if any(not h for _, ls in mods for _, h in ls):
+                inner += proto_note(('редактори уроків модуля «Патерни» не відтворено,' if course == 'go' else 'редактори уроків цього курсу не відтворено,') + ' тому кнопки уроків вимкнені; редактор уроку показано на курсі «Go: конкурентність без болю» (<a href="lesson-builder.html">відкрити</a>).')
         return f'<section class="card ed-card" aria-labelledby="w-prog"><h2 id="w-prog">Модулі та уроки</h2><p class="muted small">{title}</p>{inner}</section>'
     C1 = '<li><p class="small muted">Горутини і планувальник Go · 3:05 · 2 груд. 2026, 18:40</p><p><b>Андрій Мельник:</b> Чому runtime.Gosched() майже ніколи не потрібен у сучасному Go?</p></li>'
     C2 = '<li><p class="small muted">Пакет context на практиці · 1 груд. 2026, 09:15</p><p><b>Олена Ковальчук:</b> А якщо контекст скасовано всередині транзакції?</p></li>'
@@ -1347,12 +1491,16 @@ def build():
     C4 = '<li><p class="small muted">Канали: буферизовані й небуферизовані · 26 лист. 2026, 11:48</p><p><b>Тарас Бондар:</b> Дякую, нарешті зрозумів, коли канал блокує відправника.</p></li>'
     C_RM = '<li class="feed-removed"><p class="small muted">Пакет context на практиці · 0:58 · 24 лист. 2026, 07:30</p><p class="muted"><b>Former participant:</b> <i>Comment removed</i></p></li>'
     comments_default = f'<ul class="feed">{C1}{C2}</ul><div><a class="btn btn-secondary" href="{W("comments-more")}">Показати ще</a></div>'
+    ADMIN_NOTE = proto_note('адміністратор бачить те саме робоче місце; дії черги модерації (зокрема «Зняти») працюють у ролі адміністратора, а уроки, «Показати ще» в коментарях і дії з учасниками показано в стані викладача (<a href="workspace.html">робоче місце викладача</a>) — тут вони вимкнені.')
 
-    def workspace(extra='', roster_note='', comments=None, queue=None, roster=None, course='go', prog=None):
+    def workspace(extra='', roster_note='', comments=None, queue=None, roster=None, course='go', prog=None, admin=False):
         lessons = prog if prog is not None else program(course)
         comments = comments if comments is not None else comments_default
-        queue = queue if queue is not None else qlist(mod_row('comment'), mod_row('review'))
+        queue = queue if queue is not None else qlist(mod_row('comment', admin=admin), mod_row('review', admin=admin), admin=admin)
         roster = roster if roster is not None else rlist_w(roster_row('Олена Ковальчук'), roster_row('Андрій Мельник'))
+        if admin:
+            lessons, comments, roster = disable_links(lessons), disable_links(comments), disable_links(roster)
+            extra = ADMIN_NOTE + extra
         return f'''<div class="page-head"><h1>Робоче місце інструктора</h1></div>{extra}
 <div class="workspace-grid">
 {lessons}
@@ -1361,44 +1509,80 @@ def build():
 <section class="card ed-card" aria-labelledby="w-roster"><h2 id="w-roster">Учасники</h2>{roster}{roster_note}</section>
 </div>'''
 
-    def teach_report_dlg(error=''):
+    def teach_report_dlg(name, tail='', error=''):
         f = field('Причина скарги', 'tr', textarea=True, maxlength='500', error=error)
-        return dialog('Поскаржитися', f'<form class="dialog-form" action="{W("report-sent")}">{f}<div class="dialog-actions"><button class="btn btn-secondary" type="button">Скасувати</button><button class="btn btn-primary" type="submit">Надіслати скаргу</button></div></form>')
+        return dialog('Поскаржитися', f'<p class="muted small">Учасник: {name}</p><form class="dialog-form" action="{W("report-sent" + tail)}">{f}<div class="dialog-actions"><button class="btn btn-secondary" type="button">Скасувати</button><button class="btn btn-primary" type="submit">Надіслати скаргу</button></div></form>')
     sent = '<p class="small" role="status">' + ICON['check'] + 'Скаргу надіслано</p>'
     roster_full = lambda **kw: rlist_w(roster_row('Олена Ковальчук'), roster_row('Андрій Мельник'), **kw)
+    roster_more = rlist_w(roster_row('Олена Ковальчук'), roster_row('Андрій Мельник'), roster_row('Галина Ткач', live=False), roster_row('Тарас Бондар', live=False), more=False)
+    no_queue, no_comments = '<p class="muted">Відкритих скарг немає.</p>', '<p class="muted">Коментарів у курсі ще немає.</p>'
+    other = {
+        'backend': dict(course='backend', queue=no_queue, comments=f'<ul class="feed">{C4.replace("Канали: буферизовані й небуферизовані", "net/http без фреймворків").replace("коли канал блокує відправника", "навіщо ServeMux у Go 1.22")}</ul>',
+                        roster=rlist_w(roster_row('Андрій Мельник', live=False, report=False), roster_row('Галина Ткач', live=False, report=False, prog=90), more=False), roster_note=OTHER_NOTE),
+        'react': dict(course='react', queue=no_queue, comments=no_comments,
+                      roster=rlist_w(roster_row('Олена Ковальчук', live=False, report=False, prog=0), roster_row('Богдан Савчук', live=False, report=False), more=False), roster_note=OTHER_NOTE),
+        'postgres': dict(course='postgres', queue=no_queue, comments=no_comments,
+                         roster=rlist_w(roster_row('Олена Ковальчук', live=False, report=False, prog=15), roster_row('Роман Гуменюк', live=False, report=False), more=False), roster_note=OTHER_NOTE),
+    }
+    # queue outcomes, the same family for the instructor and for the admin (A: own role on every result)
+    QV = []
+    for adm in (False, True):
+        pf, who, vw = ('admin-', 'Адміністратор: ', {'viewer': 'admin'}) if adm else ('', 'Черга: ', {})
+        m = lambda k, s_='': mod_row(k, s_, adm)
+        q = lambda *rows, more=True: qlist(*rows, more=more, admin=adm)
+        QV += [
+            (pf + 'queue-more', who + 'наступна порція', workspace(queue=q(m('comment'), m('review'), m('comment2'), m('removed'), more=False) + proto_note('завантажено ще 2 записи; у прибраного коментаря кнопка «Прибрати коментар» вимкнена.'), admin=adm), dict(vw)),
+            (pf + 'queue-dismissed', who + 'скарги відхилено', workspace(queue=q(m('review')) + proto_note('скарги на коментар Андрія Мельника відхилено (причина moderation_reviewed) — запис зник із черги.'), admin=adm), dict(vw)),
+            (pf + 'queue-removed', who + 'коментар прибрано', workspace(queue=q(m('comment', 'removed'), m('review')) + proto_note('коментар прибрано незворотно; скарги ще відкриті, тож запис лишився, а «Прибрати коментар» вимкнено.'), admin=adm), dict(vw)),
+            (pf + 'queue-author-blocked', who + 'автора заблоковано', workspace(queue=q(m('comment', 'author-blocked'), m('review')), admin=adm), dict(vw)),
+            (pf + 'queue-author-unblocked', who + 'автора розблоковано', workspace(queue=q(m('comment'), m('review')) + proto_note('стан повернувся до початкового: автор коментаря знову активний.'), admin=adm), dict(vw)),
+            (pf + 'queue-review-unblocked', who + 'автора відгуку розблоковано', workspace(queue=q(m('comment'), m('review', 'author-unblocked')), admin=adm), dict(vw)),
+            (pf + 'queue-review-blocked', who + 'автора відгуку знову заблоковано', workspace(queue=q(m('comment'), m('review')), admin=adm), dict(vw)),
+        ]
+    REPORT_BG = {'Олена Ковальчук': ('', 'workspace'), 'Андрій Мельник': ('-andrii', 'workspace'), 'Галина Ткач': ('-halyna', 'more'), 'Тарас Бондар': ('-taras', 'more')}
+    RV = []
+    for name, (tail, bg) in REPORT_BG.items():
+        roster = roster_more if bg == 'more' else None
+        rnote = BLOCK_NOTE if bg == 'more' else ''
+        RV.append((REPORT[name], f'Поскаржитися на учня: {name}', mark(workspace(roster=roster, roster_note=rnote), W(REPORT[name])), {'after_main': teach_report_dlg(name, tail)}))
+        RV.append(('report-sent' + tail, f'Скаргу надіслано: {name}', workspace(roster=roster if roster else roster_full(), roster_note=rnote + sent + proto_note(f'скаргу на учасника «{name}» надіслано адміністратору (черга «Скарги учасників»).'))))
+    RV.insert(1, ('report-invalid', 'Скарга: порожня причина (Олена Ковальчук)', mark(workspace(), W('report')), {'after_main': teach_report_dlg('Олена Ковальчук', error='Вкажіть причину скарги.')}))
     screen('teach/workspace', 'Робоче місце курсу', [
         ('', 'Робоче місце · Go: конкурентність без болю', workspace()),
-        ('course-backend', 'Інший курс: Go: фундамент надійного бекенду', workspace(course='backend', queue='<p class="muted">Відкритих скарг немає.</p>', comments=f'<ul class="feed">{C4.replace("Канали: буферизовані й небуферизовані", "net/http без фреймворків").replace("коли канал блокує відправника", "навіщо ServeMux у Go 1.22")}</ul>',
-                                                                                              roster=rlist_w(roster_row('Андрій Мельник', live=False), roster_row('Галина Ткач', live=False), more=False))),
-        ('course-react', 'Інший курс: React (уроків ще немає)', workspace(course='react', queue='<p class="muted">Відкритих скарг немає.</p>', comments='<p class="muted">Коментарів у курсі ще немає.</p>',
-                                                                            roster=rlist_w(roster_row('Олена Ковальчук', live=False), more=False))),
+        ('course-backend', 'Інший курс: Go: фундамент надійного бекенду', workspace(**other['backend'])),
+        ('course-react', 'Інший курс: React: доступні інтерфейси (11 уроків, як у каталозі)', workspace(**other['react'])),
+        ('course-empty', 'Курс без уроків: Go: генерики на практиці', workspace(course='generics', queue=no_queue, comments=no_comments, roster='<p class="muted">Поки немає учасників</p>')),
         ('program-loading', 'Програма завантажується', workspace(prog=program(state='loading'))),
         ('program-error', 'Програма: помилка', workspace(prog=program(state='error'))),
         ('comments-more', 'Коментарі: наступна порція', workspace(comments=f'<ul class="feed">{C1}{C2}{C3}{C4}</ul>' + proto_note('завантажено ще 2 коментарі; більше немає.'))),
         ('comment-removed', 'Прибраний коментар у стрічці (застарілі англ. підписи)', workspace(comments=f'<ul class="feed">{C1}{C_RM}{C2}</ul>' + proto_note('так продукт показує прибраний коментар колишнього учасника: підписи «Former participant» і «Comment removed» — застарілі англійські тексти коду (SCREENS G2); у робочому стані екрана — український текст.'))),
-        ('queue-more', 'Черга: наступна порція', workspace(queue=qlist(mod_row('comment'), mod_row('review'), mod_row('comment2'), mod_row('removed'), more=False) + proto_note('завантажено ще 2 записи; у прибраного коментаря кнопка «Прибрати коментар» вимкнена.'))),
-        ('queue-dismissed', 'Черга: скарги відхилено', workspace(queue=qlist(mod_row('review')) + proto_note('скарги на коментар Андрія Мельника відхилено (причина moderation_reviewed) — запис зник із черги.'))),
-        ('queue-removed', 'Черга: коментар прибрано', workspace(queue=qlist(mod_row('comment', 'removed'), mod_row('review')) + proto_note('коментар прибрано незворотно; скарги ще відкриті, тож запис лишився, а «Прибрати коментар» вимкнено.'))),
-        ('queue-author-blocked', 'Черга: автора заблоковано', workspace(queue=qlist(mod_row('comment', 'author-blocked'), mod_row('review')))),
-        ('queue-author-unblocked', 'Черга: автора розблоковано', workspace(queue=qlist(mod_row('comment'), mod_row('review')) + proto_note('стан повернувся до початкового: автор коментаря знову активний.'))),
-        ('queue-review-unblocked', 'Черга: автора відгуку розблоковано', workspace(queue=qlist(mod_row('comment'), mod_row('review', 'author-unblocked')))),
-        ('queue-review-blocked', 'Черга: автора відгуку знову заблоковано', workspace(queue=qlist(mod_row('comment'), mod_row('review')))),
+    ] + QV[:7] + [
         ('queue-review-dismissed', 'Черга: скаргу на відгук відхилено', workspace(queue=qlist(mod_row('comment')) + proto_note('скаргу на відгук відхилено — запис зник із черги.'))),
-        ('admin', 'Адміністратор у робочому місці (є «Зняти»)', workspace(queue=qlist(mod_row('comment'), mod_row('review', admin=True))), {'viewer': 'admin'}),
-        ('admin-review-removed', 'Адміністратор: відгук знято', workspace(queue=qlist(mod_row('comment')) + proto_note('відгук знято з курсу — запис зник із черги.')), {'viewer': 'admin'}),
-        ('admin-review-dismissed', 'Адміністратор: скаргу на відгук відхилено', workspace(queue=qlist(mod_row('comment')) + proto_note('скаргу на відгук відхилено — запис зник із черги.')), {'viewer': 'admin'}),
+        ('admin', 'Адміністратор у робочому місці (є «Зняти»)', workspace(admin=True), {'viewer': 'admin'}),
+    ] + QV[7:] + [
+        ('admin-review-removed', 'Адміністратор: відгук знято', workspace(queue=qlist(mod_row('comment', admin=True), admin=True) + proto_note('відгук знято з курсу — запис зник із черги.'), admin=True), {'viewer': 'admin'}),
+        ('admin-review-dismissed', 'Адміністратор: скаргу на відгук відхилено', workspace(queue=qlist(mod_row('comment', admin=True), admin=True) + proto_note('скаргу на відгук відхилено — запис зник із черги.'), admin=True), {'viewer': 'admin'}),
+        ('admin-course-backend', 'Адміністратор: курс Go: фундамент надійного бекенду', workspace(admin=True, **other['backend']), {'viewer': 'admin'}),
+        ('admin-course-react', 'Адміністратор: курс React: доступні інтерфейси', workspace(admin=True, **other['react']), {'viewer': 'admin'}),
+        ('admin-course-postgres', 'Адміністратор: курс іншого викладача (Postgres)', workspace(admin=True, **other['postgres']), {'viewer': 'admin'}),
         ('roster', 'Учасники: вихідний стан', workspace()),
         ('roster-blocked', 'Учасники: Олену заблоковано', workspace(roster=rlist_w(roster_row('Олена Ковальчук', 'blocked'), roster_row('Андрій Мельник')))),
         ('roster-unblocked', 'Учасники: Андрія розблоковано', workspace(roster=rlist_w(roster_row('Олена Ковальчук'), roster_row('Андрій Мельник', 'active')))),
-        ('roster-more', 'Учасники: наступна порція', workspace(roster=rlist_w(roster_row('Олена Ковальчук'), roster_row('Андрій Мельник'), roster_row('Галина Ткач', live=False), roster_row('Тарас Бондар', live=False), more=False) + proto_note('завантажено ще 2 учасники; більше немає.'))),
+        ('roster-more', 'Учасники: наступна порція', workspace(roster=roster_more, roster_note=BLOCK_NOTE + proto_note('завантажено ще 2 учасники; більше немає.'))),
         ('roster-loading', 'Учасники: завантаження', workspace(roster='<output class="muted" role="status"><span class="spinner" aria-hidden="true"></span> Завантаження</output>')),
         ('roster-error', 'Учасники: помилка', workspace(roster=alert('Не вдалося виконати дію. Спробуйте ще раз.') + f'<div><a class="btn btn-secondary" href="workspace.html">Спробувати ще раз</a></div>')),
-        ('report', 'Поскаржитися на учня', workspace(), {'after_main': teach_report_dlg()}),
-        ('report-invalid', 'Скарга: порожня причина', workspace(), {'after_main': teach_report_dlg('Вкажіть причину скарги.')}),
-        ('report-sent', 'Скаргу надіслано', workspace(roster=roster_full(), roster_note=sent)),
+    ] + RV + [
         ('block-error', 'Помилка блокування', workspace(extra=alert('Автор не є учасником курсу — блокувати нема кого.'))),
-        ('empty', 'Порожні списки', workspace(comments='<p class="muted">Коментарів у курсі ще немає.</p>', queue='<p class="muted">Відкритих скарг немає.</p>', roster='<p class="muted">Поки немає учасників</p>')),
+        ('empty', 'Порожні списки', workspace(comments=no_comments, queue=no_queue, roster='<p class="muted">Поки немає учасників</p>')),
         ('failure', 'Не вдалося завантажити', status_page('', 'Не вдалося завантажити робоче місце', 'Сервіс тимчасово недоступний. Спробуйте ще раз.', '<a class="btn btn-primary" href="workspace.html">Спробувати ще раз</a>', alert=True)),
         ('index', '/teach без курсу (порожньо, так у продукті)', '<p class="sr-only">Порожня робоча область: у продукті немає індексної сторінки /teach (SCREENS §D).</p>', {'current': 'teach'}),
     ], surface='admin', viewer='instructor', current='', area='teach', title='Робоче місце інструктора')
+
+    # ============================================================ back-office shells: teach (N05) — the same shell with /teach navigation
+    screen('teach/shell', 'Оболонка кабінету викладача', [
+        ('', 'Меню відкрите (модальне, «Закрити меню»)', workspace(), {'after_main': open_drawer}),
+        ('signing-out', 'Вихід: «Виходимо…» (викладач)', workspace(), {'shell_state': 'signing-out'}),
+        ('signout-failed', 'Вихід не підтверджено: сеанс завершено локально (гостьова сторінка + сповіщення)', signed_out_home, dict(signed_out_kw)),
+    ], surface='admin', viewer='instructor', current='', area='teach', title='Кабінет викладача')
+
     builder_screen('teach/lesson-builder', 'teach', 'instructor', 'teach')

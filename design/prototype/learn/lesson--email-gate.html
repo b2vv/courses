@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Урок · без доступу та пошта</span>
-  <nav aria-label="Стани екрана"><a href="lesson--preview.html">Відкритий урок 1.1, не учасник</a><a href="lesson--preview-22.html">Відкритий урок 2.2, не учасник</a><a href="lesson--locked.html">Урок 1.2 після покупки</a><a href="lesson--locked-13.html">Урок 1.3 після покупки</a><a href="lesson--locked-21.html">Урок 2.1 після покупки</a><a href="lesson--locked-31.html">Урок 3.1 після покупки</a><a href="lesson--locked-32.html">Урок 3.2 після покупки</a><a href="lesson--locked-33.html">Урок 3.3 після покупки</a><a href="lesson--locked-no-price.html">Ціна невідома: «Купити курс» вимкнено</a><a href="lesson--locked-pending.html">Створюємо замовлення…</a><a href="lesson--locked-error.html">Купівля не вдалася</a><a href="lesson--outline-buy.html">Купити з бічної колонки (усі уроки відкриті)</a><a href="lesson--outline-buy-12.html">Курс з відкритими уроками: урок 1.2</a><a href="lesson--email-gate.html" aria-current="page">Пошту не підтверджено</a><a href="lesson--email-gate-sending.html">Пошта: надсилаємо</a><a href="lesson--email-gate-sent.html">Пошта: запит прийнято</a><a href="lesson--email-gate-session.html">Пошта: сеанс завершився</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--l12.html">» Урок · інші уроки та курси</a></nav>
+  <nav aria-label="Стани екрана"><a href="lesson--preview.html">Відкритий урок 1.1, не учасник</a><a href="lesson--preview-playing.html">Відкритий урок 1.1, не учасник: відтворення</a><a href="lesson--preview-22.html">Відкритий урок 2.2, не учасник</a><a href="lesson--preview-22-playing.html">Відкритий урок 2.2, не учасник: відтворення</a><a href="lesson--locked.html">Урок 1.2 після покупки</a><a href="lesson--locked-13.html">Урок 1.3 після покупки</a><a href="lesson--locked-21.html">Урок 2.1 після покупки</a><a href="lesson--locked-31.html">Урок 3.1 після покупки</a><a href="lesson--locked-32.html">Урок 3.2 після покупки</a><a href="lesson--locked-33.html">Урок 3.3 після покупки</a><a href="lesson--locked-no-price.html">Ціна невідома: «Купити курс» вимкнено</a><a href="lesson--locked-pending.html">Створюємо замовлення…</a><a href="lesson--locked-error.html">Купівля не вдалася</a><a href="lesson--outline-buy.html">SQL: купити з бічної колонки (усі уроки відкриті)</a><a href="lesson--outline-buy-playing.html">SQL: купити з бічної колонки (усі уроки відкриті): відтворення</a><a href="lesson--outline-buy-12.html">SQL: урок 1.2, курс з відкритими уроками</a><a href="lesson--outline-buy-12-playing.html">SQL: урок 1.2, курс з відкритими уроками: відтворення</a><a href="lesson--email-gate.html" aria-current="page">Пошту не підтверджено</a><a href="lesson--email-gate-sending.html">Пошта: надсилаємо</a><a href="lesson--email-gate-sent.html">Пошта: запит прийнято</a><a href="lesson--email-gate-session.html">Пошта: сеанс завершився</a><a href="lesson--email-gate-banner-closed.html">Пошта: банер закрито, екран підтвердження лишається</a><a href="lesson.html">» Урок</a><a href="lesson--t-search.html">» Урок · транскрипт</a><a href="lesson--d-moment.html">» Урок · обговорення</a><a href="lesson--r-has.html">» Урок · відгуки</a><a href="lesson--l12.html">» Урок · інші уроки Go</a><a href="lesson--react.html">» Урок · курс React</a><a href="lesson--backend-11.html">» Урок · курс бекенду (обмежено)</a></nav>
   <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
 </div>
 <div class="page-part">
@@ -30,15 +30,9 @@
       <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
     </dialog>
   </div>
-</header><div class="shell">
-  <aside class="banner" aria-label="Підтвердження пошти">
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg>
-    <p>Підтвердіть пошту, щоб отримати доступ до відтворення уроків.</p>
-    <span class="banner-actions"><button class="btn btn-secondary" type="button">Надіслати лист знову</button><button class="btn btn-quiet" type="button">Закрити</button></span>
-  </aside>
-</div>
+</header>
 <main id="main" class="site-main shell page-container" tabindex="-1">
-  <div class="with-rail">
+<aside class="banner" aria-label="Підтвердження пошти" style="margin-block-end: var(--space-6)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><p>Підтвердіть пошту, щоб отримати доступ до відтворення уроків.</p><span class="banner-actions"><a class="btn btn-secondary" href="lesson--email-gate-sent.html">Надіслати лист знову</a><a class="btn btn-quiet" href="lesson--email-gate-banner-closed.html">Закрити</a></span></aside>  <div class="with-rail">
     <div class="lesson-col flow" style="gap: var(--space-10)">
       <div class="lesson-head">
         <a class="crumb jump-outline" href="#course-outline">Зміст курсу</a>
@@ -114,30 +108,31 @@
             </div>
           </div>
         </form>
+        <p class="field-hint">Приклад: <a href="lesson--d-typed.html">введено коментар</a> — кнопка «Опублікувати» стає активною.</p>
         <ul class="thread">
           <li class="comment">
             <span class="avatar" aria-hidden="true">АМ</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><button class="moment" type="button"><span class="sr-only">Перейти до </span>3:05</button></div>
+              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><a class="moment" href="lesson--at-305.html"><span class="sr-only">Перейти до </span>3:05</a></div>
               <p>Чому <code>runtime.Gosched()</code> майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.</p>
               <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reply.html">Відповісти</a><a class="btn btn-quiet" href="lesson--d-reported-root.html">Поскаржитись</a></div>
               <ul class="replies">
                 <li class="comment">
-                  <span class="avatar" aria-hidden="true">ВК</span>
-                  <div class="comment-body">
-                    <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
-                    <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
-                    <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
-                  </div>
-                </li>
+            <span class="avatar" aria-hidden="true">ВК</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
+              <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
+            </div>
+          </li>
                 <li class="comment">
-                  <span class="avatar" aria-hidden="true">ОК</span>
-                  <div class="comment-body">
-                    <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
-                    <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
-                    <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--d-remove.html">Видалити</a></div>
-                  </div>
-                </li>
+            <span class="avatar" aria-hidden="true">ОК</span>
+            <div class="comment-body">
+              <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
+              <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
+              <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--d-remove.html">Видалити</a></div>
+            </div>
+          </li>
               </ul>
             </div>
           </li>
@@ -190,19 +185,19 @@
     <nav class="rail" id="course-outline" aria-labelledby="outline-h">
       <div class="card outline">
         <div class="outline-head">
-          <h2 id="outline-h">Зміст курсу <span class="muted small num" aria-hidden="true">1 / 8</span></h2>
-          <span class="progress" role="img" aria-label="Переглянуто 1 урок з 8"><span style="inline-size: 12.5%"></span></span>
+          <h2 id="outline-h">Зміст курсу <span class="muted small num" aria-hidden="true">3 / 8</span></h2>
+          <span class="progress" role="img" aria-label="Переглянуто 3 уроки з 8"><span style="inline-size: 37.5%"></span></span>
         </div>
         <p class="outline-module">01 · Основи конкурентності</p>
         <ol>
           <li><a class="outline-lesson" href="lesson.html" aria-current="page"><span class="state-dot done" aria-hidden="true"></span><span>1.1 Горутини і планувальник Go<span class="tags"><span class="chip chip-success">Переглянуто</span><span class="chip">Поточний урок</span></span></span></a></li>
           <li><a class="outline-lesson" href="lesson--l12.html"><span class="state-dot" aria-hidden="true"></span><span>1.2 Канали: буферизовані й небуферизовані</span></a></li>
-          <li><a class="outline-lesson" href="lesson--l13.html"><span class="state-dot" aria-hidden="true"></span><span>1.3 select і таймаути</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l13.html"><span class="state-dot done" aria-hidden="true"></span><span>1.3 select і таймаути<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
         </ol>
         <p class="outline-module">02 · Контекст і скасування</p>
         <ol>
           <li><a class="outline-lesson" href="lesson--l21.html"><span class="state-dot" aria-hidden="true"></span><span>2.1 Пакет context на практиці</span></a></li>
-          <li><a class="outline-lesson" href="lesson--l22.html"><span class="state-dot" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера</span></a></li>
+          <li><a class="outline-lesson" href="lesson--l22.html"><span class="state-dot done" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера<span class="tags"><span class="chip chip-success">Переглянуто</span></span></span></a></li>
         </ol>
         <p class="outline-module">03 · Патерни</p>
         <ol>

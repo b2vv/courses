@@ -23,7 +23,7 @@ GO = {
     'modules': [('01 · Основи конкурентності', [('1.1', 'Горутини і планувальник Go'), ('1.2', 'Канали: буферизовані й небуферизовані'), ('1.3', 'select і таймаути')]),
                 ('02 · Контекст і скасування', [('2.1', 'Пакет context на практиці'), ('2.2', 'Graceful shutdown HTTP-сервера')]),
                 ('03 · Патерни', [('3.1', 'Worker pool'), ('3.2', 'Pipeline і fan-out/fan-in'), ('3.3', 'Пошук гонок даних з -race')])],
-    'watched': {'1.1'},
+    'watched': {'1.1', '1.3', '2.2'},  # 3 of 8 = 38 % (review chip, admin learner); continue lesson 1.2
     'preview': {'1.1', '2.2'},
     'member': {'1.1': 'lesson.html', '1.2': 'lesson--l12.html', '1.3': 'lesson--l13.html', '2.1': 'lesson--l21.html',
                '2.2': 'lesson--l22.html', '3.1': 'lesson--l31.html', '3.2': 'lesson--l32.html', '3.3': 'lesson--l33.html'},
@@ -32,22 +32,27 @@ GO = {
                   '3.2': 'lesson--locked-32.html', '3.3': 'lesson--locked-33.html'},
     'dur': {'1.1': '11:30', '1.2': '9:40', '1.3': '8:15', '2.1': '12:05', '2.2': '10:20', '3.1': '14:10', '3.2': '13:25', '3.3': '7:50'},
 }
-REACT = {
+REACT = {  # same programme as the catalog / course page (11 lessons, 4 + 4 + 3)
     'title': 'React: доступні інтерфейси',
-    'modules': [('01 · Семантика', [('1.1', 'Семантична розмітка замість div'), ('1.2', 'Ролі й стани ARIA')]),
-                ('02 · Клавіатура', [('2.1', 'Фокус і порядок табуляції')])],
+    'modules': [('01 · Семантика', [('1.1', 'Заголовки й орієнтири'), ('1.2', 'Кнопки й посилання'), ('1.3', 'Списки й таблиці'), ('1.4', 'Зображення й підписи')]),
+                ('02 · Фокус і клавіатура', [('2.1', 'Видимий фокус'), ('2.2', 'Порядок табуляції'), ('2.3', 'Діалоги'), ('2.4', 'Меню')]),
+                ('03 · Форми', [('3.1', 'Підписи й підказки'), ('3.2', 'Помилки'), ('3.3', 'Перевірка в браузері')])],
     'watched': set(), 'preview': set(),
-    'member': {'1.1': 'lesson--react.html', '1.2': 'lesson--react-12.html', '2.1': 'lesson--react-21.html'},
-    'dur': {'1.1': '8:30', '1.2': '10:05', '2.1': '9:15'},
+    'dur': {'1.1': '8:30', '1.2': '10:05', '1.3': '7:45', '1.4': '6:50', '2.1': '9:15', '2.2': '8:05', '2.3': '12:20', '2.4': '10:40',
+            '3.1': '7:35', '3.2': '9:10', '3.3': '11:25'},
 }
-BACKEND = {
+REACT['member'] = {c: ('lesson--react.html' if c == '1.1' else f'lesson--react-{c.replace(".", "")}.html') for _, ls in REACT['modules'] for c, _t in ls}
+BACKEND = {  # same programme as the catalog / course page «Go: фундамент надійного бекенду» (14 lessons); 9 watched = 64 %
     'title': 'Go: фундамент надійного бекенду',
-    'modules': [('01 · HTTP-сервер', [('1.1', 'Маршрутизація на net/http'), ('1.2', 'Middleware і логування')]),
-                ('02 · Дані', [('2.1', 'Транзакції в PostgreSQL')])],
-    'watched': {'1.1', '1.2'}, 'preview': set(),
-    'member': {'2.1': 'lesson--backend.html', '1.1': 'lesson--backend-11.html', '1.2': 'lesson--backend-12.html'},
-    'dur': {'1.1': '9:50', '1.2': '11:10', '2.1': '13:40'},
+    'modules': [('01 · HTTP API', [('1.1', 'Маршрутизація і обробники'), ('1.2', 'Валідація запитів'), ('1.3', 'Коди помилок'), ('1.4', 'Middleware'), ('1.5', 'Тести обробників')]),
+                ('02 · Домен і межі', [('2.1', 'Сутності й правила'), ('2.2', 'Порти й адаптери'), ('2.3', 'Транзакції'), ('2.4', 'Помилки домену')]),
+                ('03 · PostgreSQL', [('3.1', 'Міграції'), ('3.2', 'Запити без ORM'), ('3.3', 'Тести з контейнером')]),
+                ('04 · Перевірки', [('4.1', 'Інтеграційні тести'), ('4.2', 'CI-гейт')])],
+    'watched': {'1.1', '1.2', '1.3', '1.4', '1.5', '2.1', '2.2', '2.3', '2.4'}, 'preview': set(),
+    'dur': {'1.1': '9:50', '1.2': '11:10', '1.3': '8:40', '1.4': '10:15', '1.5': '12:30', '2.1': '9:05', '2.2': '13:20', '2.3': '13:40',
+            '2.4': '8:55', '3.1': '10:45', '3.2': '12:10', '3.3': '14:05', '4.1': '11:35', '4.2': '9:25'},
 }
+BACKEND['member'] = {c: ('lesson--backend.html' if c == '3.1' else f'lesson--backend-{c.replace(".", "")}.html') for _, ls in BACKEND['modules'] for c, _t in ls}
 SQL = {  # a paid course whose lessons are all open: the outline carries the buy button (SCREENS 2.5)
     'title': 'SQL для бекенд-розробника',
     'modules': [('01 · Запити', [('1.1', 'SELECT і фільтрація'), ('1.2', 'JOIN без болю')])],
@@ -91,16 +96,19 @@ def build():
     def ctl(label, icon, href, links, extra='', cls='icon-btn'):
         if links and href:
             return f'<a class="{cls}" href="{href}" aria-label="{label}"{extra}>{icon}</a>'
-        return f'<button class="{cls}" type="button" aria-label="{label}"{extra}>{icon}</button>'
+        # a lesson without its own snapshot for this control: shown unavailable, the note under the player points to lesson 1.1
+        return f'<button class="{cls}" type="button" aria-label="{label}"{extra} disabled>{icon}</button>'
 
     def chrome(play='paused', links=True, pos='4:12', dur='11:30', val=252, mx=690, muted=False, pip=False,
-               fs=False, settings_open=False, idle=False, tip=None, buffered=None):
+               fs=False, settings_open=False, idle=False, tip=None, buffered=None, own=None):
+        """own = (paused file, playing file): a lesson other than the reference one — Play/Pause lead to its
+        own two snapshots, the remaining controls are disabled (their states are shown on lesson 1.1)."""
         if play == 'starting':
             p = f'<button class="icon-btn" type="button" aria-label="Запускаємо…" disabled>{PLAY}</button>'
         elif play == 'playing':
-            p = ctl('Пауза', PAUSE, 'lesson.html', links)
+            p = ctl('Пауза', PAUSE, own[0] if own else 'lesson.html', links or bool(own))
         else:
-            p = ctl('Відтворити', PLAY, 'lesson--playing.html', links)
+            p = ctl('Відтворити', PLAY, own[1] if own else 'lesson--playing.html', links or bool(own))
         m = (ctl('Увімкнути звук', VOL_OFF, 'lesson--playing.html', links, ' aria-pressed="true"' if not links else '') if muted else
              ctl('Вимкнути звук', VOL, 'lesson--muted.html', links, ' aria-pressed="false"' if not links else ''))
         s = (ctl('Налаштування', GEAR, 'lesson.html', links, ' aria-haspopup="menu" aria-expanded="true"') if settings_open else
@@ -136,7 +144,7 @@ def build():
         if mode == 'member':
             n, w = len(lessons), len(course['watched'])
             head_extra = (f' <span class="muted small num" aria-hidden="true">{w} / {n}</span>',
-                          f'\n          <span class="progress" role="img" aria-label="Переглянуто {w} {"урок" if w == 1 else "уроки"} з {n}"><span style="inline-size: {w / n * 100:.1f}%"></span></span>')
+                          f'\n          <span class="progress" role="img" aria-label="Переглянуто {w} {"урок" if w % 10 == 1 and w % 100 != 11 else ("уроки" if 2 <= w % 10 <= 4 and not 12 <= w % 100 <= 14 else "уроків")} з {n}"><span style="inline-size: {w / n * 100:.1f}%"></span></span>')
         mods = []
         for mt, ls in course['modules']:
             lis = []
@@ -157,7 +165,7 @@ def build():
                 tg = f'<span class="tags">{"".join(tags)}</span>' if tags else ''
                 lis.append(f'          <li><a class="outline-lesson" href="{fm[c]}"{cur}><span class="state-dot{dot}" aria-hidden="true"></span><span>{c} {t}{tg}</span></a></li>')
             mods.append(f'        <p class="outline-module">{mt}</p>\n        <ol>\n' + '\n'.join(lis) + '\n        </ol>')
-        buy = ('        <div class="outline-buy"><a class="btn btn-primary btn-block" href="../client/order--pending.html">Купити курс</a></div>\n'
+        buy = ('        <div class="outline-buy"><a class="btn btn-primary btn-block" href="../client/order--sql.html">Купити курс</a></div>\n'
                if mode == 'buy' else '')
         h_num, h_bar = head_extra if head_extra else ('', '')
         return (f'<nav class="rail" id="course-outline" aria-labelledby="outline-h">\n      <div class="card outline">\n        <div class="outline-head">\n'
@@ -188,7 +196,10 @@ def build():
                ('5:20', 'Тому один повільний виклик не зупиняє решту програми.')]
     T_DOCS = {'4:05': '<ul class="t-docs" aria-label="Матеріали репліки"><li><a href="https://go.dev/src/runtime/proc.go" target="_blank" rel="noopener">runtime/proc.go — планувальник<span class="sr-only"> (відкривається в новій вкладці)</span></a></li></ul>'}
 
-    def t_lines(lines=T_LINES, plain=False, q='', docs=False, current='4:05'):
+    def at(t):  # the reference lesson playing from time t (a transcript line or a comment moment was chosen)
+        return f'lesson--at-{t.replace(":", "")}.html'
+
+    def t_lines(lines=T_LINES, plain=False, q='', docs=False, current='4:05', seek=True):
         out = []
         for t, text in lines:
             if q and q.lower() not in text.lower():
@@ -198,11 +209,14 @@ def build():
             if plain:
                 out.append(f'<li><div class="t-line t-plain{" is-current" if cur else ""}"><span class="t-time">{t}</span><span>{shown}</span></div></li>')
             else:
-                out.append(f'<li><button class="t-line" type="button"{" aria-current=\"true\"" if cur else ""}><span class="t-time">{t}</span>'
-                           f'<span><span class="sr-only">Перейти до {t}. </span>{shown}</span></button>{T_DOCS.get(t, "") if docs else ""}</li>')
+                ac = ' aria-current="true"' if cur else ''
+                inner = f'<span class="t-time">{t}</span><span><span class="sr-only">Перейти до {t}. </span>{shown}</span>'
+                line = (f'<a class="t-line" href="{at(t)}"{ac}>{inner}</a>' if seek else
+                        f'<button class="t-line" type="button"{ac} disabled>{inner}</button>')
+                out.append(f'<li>{line}{T_DOCS.get(t, "") if docs else ""}</li>')
         return out
 
-    def t_section(inner_lines=None, q='', status='', warn='', follow=False, body=None):
+    def t_section(inner_lines=None, q='', status='', warn='', follow=False, body=None, hint=True):
         if body is not None:
             inner = body
         else:
@@ -211,7 +225,9 @@ def build():
             lst = ('\n        <ol class="transcript-lines">\n          ' + '\n          '.join(inner_lines) + '\n        </ol>') if inner_lines else ''
             inner = (f'{warn}<div class="transcript-tools">\n          <form class="field" role="search" action="lesson--t-search.html">\n'
                      f'            <label for="t-search">Пошук у транскрипті</label>\n'
-                     f'            <input class="input" id="t-search" type="search" placeholder="Слово або фраза"{value}>\n          </form>{fol}\n        </div>'
+                     f'            <input class="input" id="t-search" type="search" placeholder="Слово або фраза"{value}{" aria-describedby=\"t-search-hint\"" if hint else ""}>\n'
+                     + (f'            <p class="field-hint" id="t-search-hint">У прототипі пошук показує приклад для «горутин». Інший приклад: <a href="lesson--t-search-none.html">нічого не знайдено</a>.</p>\n' if hint else '')
+                     + f'          </form>{fol}\n        </div>'
                      f'{status}{lst}')
         return f'''      <section class="section measure" aria-labelledby="transcript-heading">
         <h2 id="transcript-heading">Транскрипт</h2>
@@ -220,7 +236,9 @@ def build():
 
     # ------------------------------------------------------------ discussion
     def moment_html(t, seek=True):
-        return (f'<button class="moment" type="button"><span class="sr-only">Перейти до </span>{t}</button>' if seek else
+        if seek == 'off':  # a lesson without per-moment snapshots: shown unavailable (note in the composer)
+            return f'<button class="moment" type="button" disabled><span class="sr-only">Перейти до </span>{t}</button>'
+        return (f'<a class="moment" href="{at(t)}"><span class="sr-only">Перейти до </span>{t}</a>' if seek else
                 f'<span class="moment moment-plain">{t}</span>')
 
     def comment(av, who, date, body, *, moment=None, edited=False, acts='', after='', replies='', seek=True, cls='comment', cid=''):
@@ -234,13 +252,15 @@ def build():
 
     def q(href, text, extra=''):
         if not href:  # a page that has no outcome snapshot for this action (secondary lessons)
-            return f'<button class="btn btn-quiet" type="button">{text}</button>'
+            return f'<button class="btn btn-quiet" type="button" disabled>{text}</button>'
         return f'<a class="btn btn-quiet" href="{href}"{extra}>{text}</a>'
 
     def discussion(*, text='', moment=False, pending=False, error='', seek=True, own='normal', reply_open=False,
                    replied=False, reported=(), posted=False, more='button', refresh_error=False, links=True, empty=False,
                    after_composer='', count=None, mt='4:12'):
         L = (lambda h: h) if links else (lambda h: '')
+        if not links and seek:
+            seek = 'off'
         # composer
         ta_attrs = ' readonly' if pending else ''
         mom = ''
@@ -250,12 +270,19 @@ def build():
             elif links:
                 mom = q('lesson--d-moment.html', 'Додати момент 4:12')
             else:
-                mom = f'<button class="btn btn-quiet" type="button">Додати момент {mt}</button>'
+                mom = f'<button class="btn btn-quiet" type="button" disabled>Додати момент {mt}</button>'
         if pending:
             submit = '<button class="btn btn-primary" type="submit" disabled><span class="spinner" aria-hidden="true"></span>Опублікувати</button>'
         else:
             submit = f'<button class="btn btn-primary" type="submit"{"" if text else " disabled"}>Опублікувати</button>'
         err = ('\n        ' + alert(error)) if error else ''
+        # static limit: typing does not enable «Опублікувати»; the typed state is its own linked snapshot
+        if links and not text and not pending:
+            note = '\n        <p class="field-hint">Приклад: <a href="lesson--d-typed.html">введено коментар</a> — кнопка «Опублікувати» стає активною.</p>'
+        elif not links:
+            note = '\n        <p class="field-hint">Публікацію коментаря, момент і дії з коментарями показано на <a href="lesson--d-typed.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>'
+        else:
+            note = ''
         composer = f'''<form class="composer" action="{"lesson--d-posted.html" if links else ""}">
           <span class="avatar" aria-hidden="true">ОК</span>
           <div class="composer-field">
@@ -267,7 +294,7 @@ def build():
               {submit}
             </div>
           </div>
-        </form>{err}'''.replace(' action=""', '')
+        </form>{note}{err}'''.replace(' action=""', '')
         n = count if count is not None else (5 if posted else 4) + (1 if replied else 0)
         head = f'<div class="section-head"><h2 id="discussion-h">Обговорення</h2><span class="muted small">{n} {"коментарі" if n in (2, 3, 4) else "коментарів"}</span></div>' if not empty else '<h2 id="discussion-h">Обговорення</h2>'
         if empty:
@@ -345,7 +372,7 @@ def build():
 
     # ------------------------------------------------------------ reviews
     def review_form(stars=4, text='Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.', *,
-                    pending=False, too_long=False, action='lesson--r-has.html', alert_html=''):
+                    pending=False, too_long=False, action='lesson--r-has.html', alert_html='', example='', note=''):
         radios = ''.join(f'<input type="radio" name="stars" id="s{i}" value="{i}"{" checked" if i == stars else ""}><label for="s{i}">{STAR}<span class="sr-only">{i} з 5</span></label>' for i in range(1, 6))
         val = f'<span class="rating-value" aria-hidden="true">{stars} з 5</span>' if stars else ''
         n = len(text.strip())
@@ -373,17 +400,18 @@ def build():
             <textarea class="textarea" id="review-body" aria-describedby="review-hint"{ml}{ro}{" aria-invalid=\"true\"" if too_long else ""}>{text}</textarea>
             <div style="display:flex;gap:var(--space-3)"><span class="field-hint" id="review-hint">Мінімум 20 символів</span><span class="{counter_cls}">{n} / 2000</span></div>{sr}
           </div>{alert_html}
-          <div>{btn}</div>
+          <div>{btn}</div>{example}{note}
         </form>
       </section>'''
 
-    def own_view(text='Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.', stars=4, edited='3 груд. 2026 р.'):
+    def own_view(text='Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.', stars=4, edited='3 груд. 2026 р.',
+                 date=('2026-12-02', '2 груд. 2026 р.'), status=''):
         st = '★' * stars + f'<span class="off">{"★" * (5 - stars)}</span>' if stars < 5 else '★★★★★'
         return f'''      <section class="section measure" aria-labelledby="own-review-h">
         <h2 id="own-review-h">Ваш відгук</h2>
         <article class="card review-own">
-          <div class="review-head"><span class="stars" aria-hidden="true">{st}</span><span class="sr-only">{stars} з 5</span><time class="muted small" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted small">змінено {edited}</span></div>
-          <p>{text}</p>
+          <div class="review-head"><span class="stars" aria-hidden="true">{st}</span><span class="sr-only">{stars} з 5</span><time class="muted small" datetime="{date[0]}">{date[1]}</time>{f'<span class="muted small">змінено {edited}</span>' if edited else ''}</div>
+          <p>{text}</p>{status}
           <div class="review-foot"><span class="chip chip-neutral">пройдено 38 %</span><span class="end actions"><a class="btn btn-secondary" href="lesson--r-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--r-delete.html" data-opens-dialog>Видалити</a></span></div>
         </article>
       </section>'''
@@ -396,7 +424,11 @@ def build():
 
     public_reviews = '''      <section class="section measure" aria-labelledby="reviews-h">
         <h2 id="reviews-h">Відгуки</h2>
-        <p><a href="../client/course.html#reviews-heading">Читати відгуки на сторінці курсу</a></p>
+        <p><a href="../client/course--buy.html#reviews-heading">Читати відгуки на сторінці курсу</a></p>
+      </section>'''
+    no_reviews = '''      <section class="section measure" aria-labelledby="reviews-h">
+        <h2 id="reviews-h">Відгуки</h2>
+        <p class="muted">Інших відгуків ще немає</p>
       </section>'''
 
     # ------------------------------------------------------------ locked panel
@@ -419,7 +451,12 @@ def build():
     # ------------------------------------------------------------ one lesson page
     VIDEO_RE = re.compile(r'\n      <section class="section" aria-labelledby="video-h".*?\n      </section>\n', re.S)
 
-    def page(course, code, mode, *, lock_kw=None):
+    def playing_file(f):
+        return f[:-5] + '-playing.html'
+
+    KEYS_RE = re.compile(r'<p class="muted small">У продукті клавіші.*?</p>', re.S)
+
+    def page(course, code, mode, *, lock_kw=None, playing=False):
         title = dict(flat(course))[code]
         is_base = course is GO and code == '1.1' and mode == 'member'
         b = src.replace('<p class="course-name">Go: конкурентність без болю</p>', f'<p class="course-name">{course["title"]}</p>')
@@ -433,21 +470,35 @@ def build():
                 b = replace_sec(b, sid, '')
             return b
         b = BAR_RE.sub(lambda _m: bar, b, count=1)
-        same_lesson = course is GO and code == '1.1'
         if is_base:
             b = set_player(b, player(chrome(), glyph=True, stage_link='lesson--playing.html'))
-        elif same_lesson:  # lesson 1.1 seen by a non-member: same content, controls without member snapshots
-            b = set_player(b, player(chrome(links=False), glyph=True))
-            b = b.replace(re.search(r'<p class="muted small">У продукті клавіші.*?</p>', b, re.S).group(0),
-                          '<p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Стани плеєра показано окремими сторінками на <a href="lesson.html">уроці учасника</a>.</p>')
-            b = set_disc(b, discussion(links=False))
+            b = replace_sec(b, 'transcript-heading', t_section(t_lines()))
+            b = set_disc(b, discussion())
+            return b
+        # any other lesson: Play / Pause lead to this lesson's own two snapshots; the rest of the player,
+        # transcript seeking and discussion writes are shown on the reference lesson 1.1 (note under the player)
+        f = files(course, mode)[code]
+        own = (f, playing_file(f))
+        same_lesson = course is GO and code == '1.1'
+        if same_lesson:
+            pos = ('4:13', 253) if playing else ('4:12', 252)
+            ch = chrome(play='playing' if playing else 'paused', links=False, own=own, pos=pos[0], val=pos[1])
         else:
             d = course['dur'][code]
-            b = set_player(b, player(chrome(links=False, pos='0:00', dur=d, val=0, mx=600), glyph=True))
-            b = b.replace(re.search(r'<p class="muted small">У продукті клавіші.*?</p>', b, re.S).group(0),
-                          '<p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). Кожен стан плеєра показано окремою сторінкою на <a href="lesson.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>')
-            if course is GO and code == '1.2':
-                b = replace_sec(b, 'materials-h', '''      <section class="section measure" aria-labelledby="materials-h">
+            pos = ('0:01', 1) if playing else ('0:00', 0)
+            ch = chrome(play='playing' if playing else 'paused', links=False, own=own, pos=pos[0], dur=d, val=pos[1], mx=600)
+        b = set_player(b, player(ch, glyph=not playing, stage_link=own[0] if playing else own[1]))
+        b = b.replace(KEYS_RE.search(b).group(0),
+                      '<p class="muted small">У продукті клавіші працюють, коли фокус на кадрі (його ставить клацання по відео). '
+                      'Тут відтворення й пауза цього уроку показані окремими сторінками; звук, налаштування, картинка в картинці, повний екран, '
+                      'перехід за реплікою транскрипту та дії в обговоренні недоступні в прототипі на цьому уроці — їх показано окремими станами на '
+                      '<a href="lesson.html">уроці 1.1 курсу «Go: конкурентність без болю»</a>.</p>')
+        search_off = ('<input class="input" id="t-search" type="search" placeholder="Слово або фраза" disabled aria-describedby="t-search-hint">\n'
+                      '            <p class="field-hint" id="t-search-hint">Пошук у транскрипті показано на <a href="lesson--t-search.html">уроці 1.1</a>.</p>')
+        if same_lesson:
+            tr = t_section(t_lines(seek=False), hint=False)
+        elif course is GO and code == '1.2':
+            b = replace_sec(b, 'materials-h', '''      <section class="section measure" aria-labelledby="materials-h">
         <h2 id="materials-h">Матеріали уроку</h2>
         <div class="prose">
           <p>Небуферизований канал передає значення лише тоді, коли відправник і отримувач зустрілися. Буферизований приймає до <code>cap</code> значень без отримувача.</p>
@@ -457,21 +508,27 @@ def build():
           </div>
         </div>
       </section>''')
-                b = replace_sec(b, 'transcript-heading', t_section(t_lines([('0:00', 'Канал — це труба між горутинами.'), ('1:30', 'Відправлення в небуферизований канал чекає на отримувача.'), ('3:10', 'Буфер дозволяє відправнику йти далі, поки є місце.')], current='0:00')).replace('action="lesson--t-search.html"', 'action="lesson--l12.html"'))
-            else:
-                b = replace_sec(b, 'materials-h', '')
-                b = replace_sec(b, 'transcript-heading', t_section(body='<p class="muted">У цього уроку ще немає транскрипту.</p>'))
-            b = set_disc(b, discussion(empty=True, links=False, mt='0:00').replace('<form class="composer">', f'<form class="composer" action="{files(course, mode)[code]}">'))
-            b = b.replace('action="lesson--r-has.html"', f'action="{files(course, mode)[code]}"')
+            tr = t_section(t_lines([('0:00', 'Канал — це труба між горутинами.'), ('1:30', 'Відправлення в небуферизований канал чекає на отримувача.'), ('3:10', 'Буфер дозволяє відправнику йти далі, поки є місце.')],
+                                   current='0:01' if playing else '0:00', seek=False), hint=False)
+            if playing:
+                tr = tr.replace('<button class="t-line" type="button" disabled><span class="t-time">0:00', '<button class="t-line" type="button" aria-current="true" disabled><span class="t-time">0:00')
+        else:
+            b = replace_sec(b, 'materials-h', '')
+            tr = t_section(body='<p class="muted">У цього уроку ще немає транскрипту.</p>')
+        tr = tr.replace('<input class="input" id="t-search" type="search" placeholder="Слово або фраза">', search_off)
+        tr = tr.replace(' action="lesson--t-search.html"', '')
+        b = replace_sec(b, 'transcript-heading', tr)
+        b = set_disc(b, discussion(links=False) if same_lesson else discussion(empty=True, links=False, mt=pos[0]))
+        # the course review is the same on every lesson; its save journey is shown on lesson 1.1
+        rv_note = '\n          <p class="field-hint">Збереження відгуку показано на <a href="lesson--r-has.html">уроці 1.1</a>.</p>'
+        b = replace_sec(b, 'own-review-h', review_form(note=rv_note).replace(' action="lesson--r-has.html"', '').replace(
+            '<button class="btn btn-primary" type="submit">Зберегти</button>', '<button class="btn btn-primary" type="submit" disabled>Зберегти</button>'))
         if mode in ('nonmember', 'buy'):
             b = replace_sec(b, 'own-review-h', own_note('Відгук можна залишити після покупки курсу'))
-            b = replace_sec(b, 'reviews-h', public_reviews)
+            b = replace_sec(b, 'reviews-h', public_reviews if course is GO else no_reviews)
         if course is REACT:
             b = replace_sec(b, 'own-review-h', own_note('Почніть проходити курс, щоб залишити відгук'))
-            b = replace_sec(b, 'reviews-h', '''      <section class="section measure" aria-labelledby="reviews-h">
-        <h2 id="reviews-h">Відгуки</h2>
-        <p class="muted">Інших відгуків ще немає</p>
-      </section>''')
+            b = replace_sec(b, 'reviews-h', no_reviews)
         return b
 
     def lesson_title(course, code):
@@ -581,6 +638,11 @@ def build():
 
     def r(html):
         return replace_sec(base, 'own-review-h', html)
+    edited_text = 'Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити. Бракує лише розділу про профілювання.'
+    corrected_text = 'Корисний курс: короткі уроки й задача після кожного.'
+    saved_status = '\n          <p class="muted small" role="status">' + ICON['check'] + 'Відгук збережено</p>'
+    # static limit: choosing stars / typing does not enable «Зберегти»; the corrected form is its own snapshot
+    corrected_link = '\n          <p class="field-hint">Приклад: <a href="lesson--r-corrected.html">оцінку обрано, текст виправлено</a> — кнопка «Зберегти» стає активною.</p>'
 
     T = {}  # file suffix -> title override (other lessons)
 
@@ -650,13 +712,16 @@ def build():
     ]
     review_g = [
         ('r-has', 'Відгук збережено', review_has),
-        ('r-edit', 'Зміна відгуку', r(review_form(5, 'Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити. Бракує лише розділу про профілювання.'))),
-        ('r-invalid', 'Форма неповна: без оцінки, текст закороткий', r(review_form(0, 'Корисний курс'))),
-        ('r-too-long', 'Текст довший за 2000 символів', r(review_form(4, long_text, too_long=True))),
-        ('r-saving', 'Зберігаємо', r(review_form(pending=True))),
-        ('r-save-error', 'Не збережено', r(review_form(alert_html='\n          ' + alert('Не вдалося зберегти, спробуйте ще')))),
+        ('r-edit', 'Зміна відгуку', r(review_form(5, edited_text, action='lesson--r-updated.html'))),
+        ('r-updated', 'Зміну збережено: 5 зірок і нове речення', r(own_view(edited_text, 5, '4 груд. 2026 р.', status=saved_status))),
+        ('r-invalid', 'Форма неповна: без оцінки, текст закороткий', r(review_form(0, 'Корисний курс', example=corrected_link))),
+        ('r-corrected', 'Форму виправлено: оцінку обрано, текст достатній', r(review_form(4, corrected_text, action='lesson--r-created.html'))),
+        ('r-created', 'Новий відгук збережено', r(own_view(corrected_text, 4, None, ('2026-12-04', '4 груд. 2026 р.'), status=saved_status))),
+        ('r-too-long', 'Текст довший за 2000 символів', r(review_form(4, long_text, too_long=True, example='\n          <p class="field-hint">Приклад: <a href="lesson.html#own-review-h">текст скорочено</a> — кнопка «Зберегти» стає активною.</p>'))),
+        ('r-saving', 'Зберігаємо зміну', r(review_form(5, edited_text, pending=True, action='lesson--r-updated.html'))),
+        ('r-save-error', 'Зміну не збережено, дані лишились', r(review_form(5, edited_text, action='lesson--r-updated.html', alert_html='\n          ' + alert('Не вдалося зберегти, спробуйте ще')))),
         ('r-delete', 'Видалити відгук?', review_has, {'after_main': delete_dialog}),
-        ('r-deleted', 'Відгук видалено: порожня форма', r(review_form(0, ''))),
+        ('r-deleted', 'Відгук видалено: порожня форма', r(review_form(0, '', example=corrected_link))),
         ('r-refusal', 'Відгук ще не можна', r(own_note('Почніть проходити курс, щоб залишити відгук'))),
         ('r-load-error', 'Відгук не завантажено', r(f'''      <section class="section measure" aria-labelledby="own-review-h">
         <h2 id="own-review-h">Ваш відгук</h2>
@@ -668,34 +733,60 @@ def build():
         <p class="muted">Інших відгуків ще немає</p>
       </section>''')),
     ]
-    access_g = [
-        ('preview', 'Відкритий урок 1.1, не учасник', page(GO, '1.1', 'nonmember'), {'title': lesson_title(GO, '1.1')}),
-        ('preview-22', 'Відкритий урок 2.2, не учасник', page(GO, '2.2', 'nonmember'), {'title': lesson_title(GO, '2.2')}),
-        ('locked', 'Урок 1.2 після покупки', page(GO, '1.2', 'nonmember'), {'title': lesson_title(GO, '1.2')}),
-    ]
+    def sfx(f):
+        return f[len('lesson--'):-5]
+
+    def pair(course, code, mode, label, **kw):
+        """A lesson other than the reference one and its own playing snapshot (Play ↔ Pause)."""
+        f = files(course, mode)[code]
+        t = {'title': lesson_title(course, code)}
+        return [(sfx(f), label, page(course, code, mode, **kw), t),
+                (sfx(playing_file(f)), label + ': відтворення', page(course, code, mode, playing=True, **kw), dict(t))]
+
+    # the global unverified-email banner, with the same two actions as on the client pages
+    ebanner = ('<aside class="banner" aria-label="Підтвердження пошти" style="margin-block-end: var(--space-6)">' + ICON['mail'] +
+               '<p>Підтвердіть пошту, щоб отримати доступ до відтворення уроків.</p><span class="banner-actions">'
+               '<a class="btn btn-secondary" href="lesson--email-gate-sent.html">Надіслати лист знову</a>'
+               '<a class="btn btn-quiet" href="lesson--email-gate-banner-closed.html">Закрити</a></span></aside>')
+    access_g = (pair(GO, '1.1', 'nonmember', 'Відкритий урок 1.1, не учасник') + pair(GO, '2.2', 'nonmember', 'Відкритий урок 2.2, не учасник') +
+                [('locked', 'Урок 1.2 після покупки', page(GO, '1.2', 'nonmember'), {'title': lesson_title(GO, '1.2')})])
     for c in ('1.3', '2.1', '3.1', '3.2', '3.3'):
-        access_g.append((GO['nonmember'][c][len('lesson--'):-5], f'Урок {c} після покупки', page(GO, c, 'nonmember'), {'title': lesson_title(GO, c)}))
+        access_g.append((sfx(GO['nonmember'][c]), f'Урок {c} після покупки', page(GO, c, 'nonmember'), {'title': lesson_title(GO, c)}))
     access_g += [
         ('locked-no-price', 'Ціна невідома: «Купити курс» вимкнено', page(GO, '1.2', 'nonmember', lock_kw={'price': False}), {'title': lesson_title(GO, '1.2')}),
         ('locked-pending', 'Створюємо замовлення…', page(GO, '1.2', 'nonmember', lock_kw={'pending': True}), {'title': lesson_title(GO, '1.2')}),
         ('locked-error', 'Купівля не вдалася', page(GO, '1.2', 'nonmember', lock_kw={'error': 'Не вдалося зв’язатися з сервером. Спробуйте ще раз.'}), {'title': lesson_title(GO, '1.2')}),
-        ('outline-buy', 'Купити з бічної колонки (усі уроки відкриті)', page(SQL, '1.1', 'buy'), {'title': lesson_title(SQL, '1.1')}),
-        ('outline-buy-12', 'Курс з відкритими уроками: урок 1.2', page(SQL, '1.2', 'buy'), {'title': lesson_title(SQL, '1.2')}),
-        ('email-gate', 'Пошту не підтверджено', gate(), {'banner': True}),
-        ('email-gate-sending', 'Пошта: надсилаємо', gate(pending=True), {'banner': True}),
-        ('email-gate-sent', 'Пошта: запит прийнято', gate(sent), {'banner': True}),
-        ('email-gate-session', 'Пошта: сеанс завершився', gate(session_ended), {'banner': True}),
     ]
-    other_g = []
+    access_g += pair(SQL, '1.1', 'buy', 'SQL: купити з бічної колонки (усі уроки відкриті)') + pair(SQL, '1.2', 'buy', 'SQL: урок 1.2, курс з відкритими уроками')
+    access_g += [
+        ('email-gate', 'Пошту не підтверджено', ebanner + gate()),
+        ('email-gate-sending', 'Пошта: надсилаємо', ebanner + gate(pending=True)),
+        ('email-gate-sent', 'Пошта: запит прийнято', ebanner + gate(sent)),
+        ('email-gate-session', 'Пошта: сеанс завершився', ebanner + gate(session_ended)),
+        ('email-gate-banner-closed', 'Пошта: банер закрито, екран підтвердження лишається', gate()),
+    ]
+    go_g, react_g, backend_g = [], [], []
     for c in ('1.2', '1.3', '2.1', '2.2', '3.1', '3.2', '3.3'):
-        other_g.append((GO['member'][c][len('lesson--'):-5], f'Go · урок {c}', page(GO, c, 'member'), {'title': lesson_title(GO, c)}))
-    for course, name in ((REACT, 'React'), (BACKEND, 'Бекенд (заблоковано)')):
-        for c, _t in flat(course):
-            f = course['member'][c]
-            other_g.append((f[len('lesson--'):-5], f'{name} · урок {c}', page(course, c, 'member'), {'title': lesson_title(course, c)}))
+        go_g += pair(GO, c, 'member', f'Go · урок {c}')
+    for c, _t in flat(REACT):
+        react_g += pair(REACT, c, 'member', f'React · урок {c}')
+    for c, _t in flat(BACKEND):
+        backend_g += pair(BACKEND, c, 'member', f'Бекенд (обмежено) · урок {c}')
+    # the reference lesson playing from a chosen transcript line or comment moment
+    def secs(t):
+        m_, s_ = t.split(':')
+        return int(m_) * 60 + int(s_)
+
+    def at_state(t):
+        cur = max((lt for lt, _ in T_LINES if secs(lt) <= secs(t)), key=secs)
+        body = with_player(play='playing', pos=t, val=secs(t), stage_link='lesson.html')
+        return replace_sec(body, 'transcript-heading', t_section(t_lines(current=cur)))
+    for t in [lt for lt, _ in T_LINES] + ['3:05', '4:12', '4:40']:
+        transcript_g.append((f'at-{t.replace(":", "")}', f'Перехід до {t}: відтворення з цього місця', at_state(t)))
 
     groups = [('Урок', main), ('Урок · транскрипт', transcript_g), ('Урок · обговорення', discussion_g),
-              ('Урок · відгуки', review_g), ('Урок · без доступу та пошта', access_g), ('Урок · інші уроки та курси', other_g)]
+              ('Урок · відгуки', review_g), ('Урок · без доступу та пошта', access_g), ('Урок · інші уроки Go', go_g),
+              ('Урок · курс React', react_g), ('Урок · курс бекенду (обмежено)', backend_g)]
 
     def fname(sfx):
         return 'learn/lesson.html' if not sfx else f'learn/lesson--{sfx}.html'
@@ -720,8 +811,8 @@ def build():
                 f'<a class="btn btn-primary" href="{href}">{"Продовжити" if progress else "Почати"}<span class="sr-only">: {title}</span></a>')
         return f'<li class="card ml-card"><h2><a href="{href}">{title}</a></h2>{blocked}{body}</li>'
     head = '<div class="page-head"><h1>Моє навчання</h1></div>'
-    cards = ('<ul class="course-grid ml-grid">' + ml_card(GO['title'], 'lesson--l12.html', progress=13) +
-             ml_card(REACT['title'], 'lesson--react.html', progress=0) + ml_card(BACKEND['title'], 'lesson--backend.html', 'blocked', progress=67) +
+    cards = ('<ul class="course-grid ml-grid">' + ml_card(GO['title'], 'lesson--l12.html', progress=38) +
+             ml_card(REACT['title'], 'lesson--react.html', progress=0) + ml_card(BACKEND['title'], 'lesson--backend.html', 'blocked', progress=64) +
              ml_card('Системний дизайн на практиці', 'course-entry.html', soon=True) + '</ul>')
     screen('learn/my-learning', 'Моє навчання', [
         ('', 'Курси', head + cards),
@@ -737,7 +828,7 @@ def build():
         ('denied', 'Немає доступу', empty_state('Немає доступу до курсу', 'Цей курс недоступний для вашого облікового запису.', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>', icon='lock', h='h1')),
         ('changed', 'Програма змінилася', '''<section class="status-page"><h1>Програма курсу змінилася</h1><p class="lede">Відкрийте безкоштовний урок із поточної програми.</p>
   <ul class="rule-list preview-list"><li><a href="lesson--preview.html">Горутини і планувальник Go · Основи конкурентності</a></li><li><a href="lesson--preview-22.html">Graceful shutdown HTTP-сервера · Контекст і скасування</a></li></ul>
-  <div class="actions"><a class="btn btn-secondary" href="../client/course.html">До сторінки курсу</a></div></section>'''),
-        ('changed-none', 'Безкоштовних уроків немає', status_page('', 'Програма курсу змінилася', 'Зараз у курсі немає безкоштовних уроків', '<a class="btn btn-secondary" href="../client/course.html">До сторінки курсу</a>')),
+  <div class="actions"><a class="btn btn-secondary" href="../client/course--buy.html">До сторінки курсу</a></div></section>'''),
+        ('changed-none', 'Безкоштовних уроків немає', status_page('', 'Програма курсу змінилася', 'Зараз у курсі немає безкоштовних уроків', '<a class="btn btn-secondary" href="../client/course--buy.html">До сторінки курсу</a>')),
         ('unavailable', 'Курс недоступний', status_page('', 'Курс більше недоступний', '', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>')),
     ], area='learn', viewer='student', current='learn', title='Навчання')
