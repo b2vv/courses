@@ -445,7 +445,8 @@ def build():
         opts = ''.join(f'<option{" selected" if valid and lng == "Іспанська" else ""}>{lng}</option>' for lng in free)
         pick = ('<label class="btn btn-secondary file-btn">Завантажити аудіо<input type="file" accept="audio/mp4,audio/mpeg,audio/aac"></label><p class="muted small">M4A, MP3 або AAC, до 500 МіБ.</p>' if valid else
                 '<button class="btn btn-secondary" type="button" disabled>Завантажити аудіо</button><p class="muted small">Оберіть мову й введіть назву, щоб вибрати файл.</p>' +
-                (f'<p class="small"><a href="{ef("audio-upload")}">Приклад: обрано мову й введено назву «Іспанська»</a> <span class="muted">(у прототипі введене значення не вмикає кнопку)</span></p>' if links and kind != 'awaiting' else ''))
+                (f'<p class="small"><a href="{ef("audio-upload")}">Приклад: обрано мову й введено назву «Іспанська»</a> <span class="muted">(у прототипі введене значення не вмикає кнопку)</span></p>' if links and kind != 'awaiting' else '')
+                + (f'<p class="small"><a href="{ef("audio-upload")}">Приклад заповненої форми й завантаження — на уроці «Горутини і планувальник Go»</a> <span class="muted">(у прототипі введене значення не вмикає кнопку)</span></p>' if kind == 'awaiting' else ''))
         hint = '<p class="muted small">Перша готова аудіодоріжка зробить відео доступним для перегляду.</p>' if kind == 'awaiting' else ''
         lst = f'<ul class="track-list">{"".join(rows)}</ul>' if rows else ''
         return f'''<section class="sub-card" aria-label="Аудіодоріжки"><h4>Аудіодоріжки</h4>{hint}{lst}
@@ -856,12 +857,14 @@ def build():
     def rte_tools(live, link='none', opener=False):
         fmt = ''.join(f'<button type="button" aria-label="{l}" disabled>{g}</button>' for l, g in [
             ('Жирний', '<b>B</b>'), ('Курсив', '<i>I</i>'), ('Заголовок', 'H2'), ('Підзаголовок', 'H3'), ('Маркований список', '•'), ('Нумерований список', '1.')])
-        if live:
+        if live == 'second':
+            lk = '<button type="button" aria-label="Посилання" disabled>🔗</button>'
+        elif live:
             lk = '<a href="lesson-builder--link.html" aria-label="Посилання" title="Посилання"%s%s>🔗</a>' % (' data-opens-dialog' if opener else '', ' aria-current="true"' if link == 'in' else '')
         else:
             lk = '<button type="button" aria-label="Посилання" disabled>🔗</button>'
         un = f'<a href="lesson-builder--link-removed.html" aria-label="Видалити посилання" title="Видалити посилання">{UNLINK}</a>' if link == 'in' else ''
-        note = '<p class="muted small proto-note">Прототип: форматування не застосовується; посилання показано ' + ('тут.' if live else '<a href="lesson-builder--link.html">у прикладі уроку 1.1</a>.') + '</p>'
+        note = '<p class="muted small proto-note">Прототип: форматування не застосовується; посилання показано ' + ('тут.' if live is True else ('у секції 02.' if live == 'second' else '<a href="lesson-builder--link.html">у прикладі уроку 1.1</a>.')) + '</p>'
         return f'<div class="rte-tools" role="toolbar" aria-label="Форматування тексту">{fmt}{lk}{un}</div>{note}'
 
     LINK_TXT = {'none': '<p>Детальніше про гарантії порядку — у моделі пам’яті Go.</p>',
@@ -925,7 +928,7 @@ def build():
             row = (f'<div class="b-cols"><div class="b-col"><div class="row-between"><span class="small muted">Колонка 1 · Текст</span>{iconbtn("trash", "Видалити колонку")}</div><div class="rte-area" contenteditable="true" role="textbox" aria-label="Текст колонки 1"><p>Буферизований канал</p></div></div>{col2}</div>'
                    '<fieldset class="add-col"><legend>Додати колонку</legend><button class="btn btn-secondary" type="button" disabled>Текст</button><button class="btn btn-secondary" type="button" disabled>Зображення</button></fieldset>')
             items = [('video', VIDEO), ('text', rte(live, 'Текст секції 02', text, link)), ('image', img_body('alt3', image)), ('row', row),
-                     ('task', rte(live, 'Текст секції 05', '<p>Запустіть програму з GODEBUG=schedtrace=1000.</p>'))]
+                     ('task', rte('second' if live else False, 'Текст секції 05', '<p>Запустіть програму з GODEBUG=schedtrace=1000.</p>'))]
         palette = ''.join(f'<button class="palette-tile" type="button" disabled>{ic(i)}<b>{n}</b><span class="muted small">{d}</span></button>' for i, n, d in
                           ([('video', 'Відео', 'Відео уроку')] if empty else []) + [('text', 'Текст', 'Пояснення та списки'), ('image', 'Зображення', 'Ілюстрація з описом'), ('row', 'Ряд', 'Контент у колонках'), ('task', 'Завдання', 'Практика для учнів')])
         if mode == 'preview' and empty:
@@ -949,8 +952,8 @@ def build():
             modes = seg_nav('Режим перегляду', [('Редактор', ed), ('Перегляд', pv)], 'Перегляд' if mode == 'preview' else 'Редактор')
         else:
             acts = '<button class="btn btn-secondary" type="button" disabled>Зберегти чернетку</button><button class="btn btn-primary" type="button" disabled>Опублікувати ›</button>'
-            modes = segmented('Режим перегляду', ['Редактор', 'Перегляд'], 'Редактор', 'mode')
-            note = proto_note('збереження й публікацію показано на уроці «Горутини і планувальник Go»: <a href="lesson-builder--saved.html">чернетку збережено</a>, <a href="lesson-builder--published.html">урок опубліковано</a>; тут ці кнопки вимкнені.') + note
+            modes = segmented('Режим перегляду', ['Редактор', 'Перегляд'], 'Редактор', 'mode').replace('<input type="radio" name="mode"><span>Перегляд', '<input type="radio" name="mode" disabled><span>Перегляд')
+            note = proto_note('збереження й публікацію показано на уроці «Горутини і планувальник Go»: <a href="lesson-builder--saved.html">чернетку збережено</a>, <a href="lesson-builder--published.html">урок опубліковано</a>; тут ці кнопки вимкнені. Режим «Перегляд» показано там само: <a href="lesson-builder--preview.html">перегляд уроку</a>.') + note
         title_block = '' if no_meta else f'<div class="b-title"><p class="eyebrow">Назва</p><h2>{title}</h2><p class="muted small">{course} · {module}</p></div>'
         return f'''{page_head('Документ уроку', 'Редактор уроку', 'Створіть урок, який хочеться читати.', acts)}
 <div class="b-meta">{modes}<span class="save-dot{" dirty" if msg == "dirty" else ""}">{status}</span></div>
