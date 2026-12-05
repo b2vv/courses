@@ -61,7 +61,7 @@
           <ul>
             <li><b>G</b> — горутина: функція й її стек;</li>
             <li><b>M</b> — потік операційної системи;</li>
-            <li><b>P</b> — логічний процесор, кількість задає <code>GOMAXPROCS</code>.</li>
+            <li><b>P</b> — логічний процесор, кількість задає <span class="nowrap"><code>GOMAXPROCS</code>.</span></li>
           </ul>
           <figure class="figure">
             <img class="figure-img" src="../assets/gmp-scheduler.svg" alt="Схема: три логічні процесори P, у кожного своя черга горутин G, і кожен прив’язаний до потоку операційної системи M" width="520" height="170">
@@ -69,7 +69,7 @@
           </figure>
           <div class="task">
             <span class="task-label">Завдання</span>
-            <p>Запустіть програму з <code>GODEBUG=schedtrace=1000</code> і порівняйте вивід за <code>GOMAXPROCS=1</code> та <code>GOMAXPROCS=4</code>.</p>
+            <p>Запустіть програму з&nbsp;<code>GODEBUG=schedtrace=1000</code> і&nbsp;порівняйте вивід за&nbsp;<code>GOMAXPROCS=1</code> та&nbsp;<span class="nowrap"><code>GOMAXPROCS=4</code>.</span></p>
           </div>
         </div>
       </section>

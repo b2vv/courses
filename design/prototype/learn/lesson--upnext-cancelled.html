@@ -20,13 +20,13 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
-    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet signout" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     
     <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
     <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
       <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
       <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
-      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary signout" href="../client/shell--signing-out.html">Вийти</a>
       <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
     </dialog>
   </div>
@@ -66,9 +66,9 @@
           </div>
         </div>
         <nav class="lesson-bar" aria-label="Навігація уроками">
-          <span class="muted">Урок 1.1 з 8</span>
+          <span class="muted lesson-count">Урок&nbsp;1.1 з&nbsp;8</span>
           <span class="grow"></span>
-          <a class="neighbour" href="lesson--l12.html"><span class="sr-only">Наступний урок: </span>Канали: буферизовані й небуферизовані <span aria-hidden="true">→</span></a>
+          <a class="neighbour next" href="lesson--l12.html"><span class="sr-only">Наступний урок: </span>Канали: буферизовані й небуферизовані <span aria-hidden="true">→</span></a>
         </nav>
         <details class="keys">
           <summary>Клавіші плеєра</summary>
@@ -97,7 +97,7 @@
           <ul>
             <li><b>G</b> — горутина: функція й її стек;</li>
             <li><b>M</b> — потік операційної системи;</li>
-            <li><b>P</b> — логічний процесор, кількість задає <code>GOMAXPROCS</code>.</li>
+            <li><b>P</b> — логічний процесор, кількість задає <span class="nowrap"><code>GOMAXPROCS</code>.</span></li>
           </ul>
           <figure class="figure">
             <img class="figure-img" src="../assets/gmp-scheduler.svg" alt="Схема: три логічні процесори P, у кожного своя черга горутин G, і кожен прив’язаний до потоку операційної системи M" width="520" height="170">
@@ -105,7 +105,7 @@
           </figure>
           <div class="task">
             <span class="task-label">Завдання</span>
-            <p>Запустіть програму з <code>GODEBUG=schedtrace=1000</code> і порівняйте вивід за <code>GOMAXPROCS=1</code> та <code>GOMAXPROCS=4</code>.</p>
+            <p>Запустіть програму з&nbsp;<code>GODEBUG=schedtrace=1000</code> і&nbsp;порівняйте вивід за&nbsp;<code>GOMAXPROCS=1</code> та&nbsp;<span class="nowrap"><code>GOMAXPROCS=4</code>.</span></p>
           </div>
         </div>
       </section>
@@ -135,8 +135,7 @@
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <a class="btn btn-quiet" href="lesson--d-moment.html">Додати момент 4:12</a>
-              <span class="grow"></span>
+              <div class="composer-moment"><a class="btn btn-quiet" href="lesson--d-moment.html">Додати момент 4:12</a></div>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
           </div>
@@ -146,14 +145,14 @@
           <li class="comment">
             <span class="avatar" aria-hidden="true">АМ</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Андрій Мельник</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><a class="moment" href="lesson--at-305.html"><span class="sr-only">Перейти до </span>3:05</a></div>
+              <div class="comment-head"><span class="who">Андрій Мельник</span><span class="comment-date"><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></span><a class="moment" href="lesson--at-305.html"><span class="sr-only">Перейти до </span>3:05</a></div>
               <p>Чому <code>runtime.Gosched()</code> майже ніколи не потрібен у сучасному Go? У старих прикладах він трапляється часто.</p>
               <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reply.html">Відповісти</a><a class="btn btn-quiet" href="lesson--d-reported-root.html">Поскаржитись</a></div>
               <ul class="replies">
                 <li class="comment">
             <span class="avatar" aria-hidden="true">ВК</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Віктор Коваленко</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></div>
+              <div class="comment-head"><span class="who">Віктор Коваленко</span><span class="comment-date"><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time></span></div>
               <p>Бо з Go 1.14 планувальник витісняє горутини асинхронно: довгий цикл без викликів функцій більше не блокує інших.</p>
               <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-reported.html">Поскаржитись</a></div>
             </div>
@@ -161,7 +160,7 @@
                 <li class="comment">
             <span class="avatar" aria-hidden="true">ОК</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Олена Ковальчук</span><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></div>
+              <div class="comment-head"><span class="who">Олена Ковальчук</span><span class="comment-date"><time class="muted" datetime="2026-12-02">2 груд. 2026 р.</time><span class="muted">змінено</span></span></div>
               <p>Дякую! А як подивитися, скільки потоків ОС реально використовує програма?</p>
               <div class="comment-acts"><a class="btn btn-quiet" href="lesson--d-edit.html">Змінити</a><a class="btn btn-quiet" href="lesson--d-remove.html">Видалити</a></div>
             </div>
@@ -172,7 +171,7 @@
           <li class="comment">
             <span class="avatar" aria-hidden="true">—</span>
             <div class="comment-body">
-              <div class="comment-head"><span class="who">Колишній учасник</span><time class="muted" datetime="2026-12-01">1 груд. 2026 р.</time></div>
+              <div class="comment-head"><span class="who">Колишній учасник</span><span class="comment-date"><time class="muted" datetime="2026-12-01">1 груд. 2026 р.</time></span></div>
               <p class="muted"><i>Коментар видалено</i></p>
             </div>
           </li>

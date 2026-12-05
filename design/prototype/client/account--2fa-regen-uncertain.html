@@ -20,13 +20,13 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
-    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet signout" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     
     <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
     <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
       <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
       <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html">Моє навчання</a></nav>
-      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary signout" href="../client/shell--signing-out.html">Вийти</a>
       <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
     </dialog>
   </div>
@@ -48,14 +48,15 @@
     <form class="form-stack" action="account--email-sent.html">
       <div class="field"><label for="newmail">Нова електронна пошта</label><input class="input" type="email" id="newmail" required autocomplete="email"></div>
       
-      <div><button class="btn btn-secondary" type="submit">Змінити пошту</button></div>
+      <div><button class="btn btn-primary" type="submit">Змінити пошту</button></div>
     </form>
   </section>
   <section class="card settings-card" aria-labelledby="tfa-h">
     <div class="settings-card-head"><h2 id="tfa-h">Двофакторна автентифікація</h2></div>
-    <div class="callout callout-warning" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><p>Можливо, старі резервні коди вже не діють. Отримайте нові коди: введіть свіжий код автентифікатора або інший невикористаний резервний код. Якщо немає ні того, ні іншого, зверніться до адміністратора, щоб скинути 2FA.</p></div><p class="callout callout-success" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>2FA увімкнено.</p>
+    <p class="callout callout-success" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>2FA увімкнено.</p>
     <form class="sub-form" action="account--2fa-new-codes.html"><h3>Резервні коди</h3><p class="muted small">Нові коди замінять попередні.</p>
       <div class="field"><label for="regen">Код автентифікатора або резервний код</label><input class="input" type="text" id="regen" required autocomplete="one-time-code" inputmode="numeric"></div>
+      <div class="callout callout-warning" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><p>Можливо, старі резервні коди вже не діють. Отримайте нові коди: введіть свіжий код автентифікатора або інший невикористаний резервний код. Якщо немає ні того, ні іншого, зверніться до адміністратора, щоб скинути 2FA.</p></div>
       <div><button class="btn btn-secondary" type="submit">Отримати нові резервні коди</button></div></form>
     <form class="sub-form" action="account.html"><h3>Вимкнути 2FA</h3>
       <div class="field"><label for="dpw">Поточний пароль</label><input class="input" type="password" id="dpw" required autocomplete="current-password"></div>

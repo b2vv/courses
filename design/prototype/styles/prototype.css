@@ -3858,3 +3858,714 @@ a.moment {
 .moment:disabled {
   color: var(--color-muted);
 }
+
+/* ===== audit 2026-12-04 · shared causes (AUDIT-2026-12-04.md О-1, О-2, Р-001…Р-009) ===== */
+/* О-1: a boxed block (banner, callout, prototype note, page head) is never flush with the block after it.
+   :where keeps this at zero specificity, so a block that already sets its own top margin keeps it. */
+:where(.site-main) > :where(.banner, .callout, .proto-note, .page-head) + :where(*) {
+  margin-block-start: var(--space-4);
+}
+.site-main > .page-head + .state {
+  margin-block-start: var(--space-6);
+}
+/* a prototype note after a boxed block keeps the same gap (its own margin reset would win over :where) */
+.site-main > :is(.banner, .callout) + .proto-note,
+.admin-content > :is(.banner, .callout) + .proto-note {
+  margin-block-start: var(--space-3);
+}
+.rte-tools + .proto-note {
+  margin: var(--space-3) var(--space-3) 0;
+}
+.transcript-lines .t-docs {
+  margin-block: var(--space-1) var(--space-2);
+}
+.comment-body {
+  row-gap: var(--space-2);
+}
+/* О-2: a form row aligns its children by the top edge; the button drops by exactly one label line + the
+   field's label gap, so it lines up with the input, and a hint under the field moves nothing else. */
+.search-row,
+.transcript-tools {
+  align-items: start;
+}
+.search-row > .btn,
+.transcript-tools > .btn {
+  margin-block-start: calc(var(--text-md) * var(--leading-body) + var(--space-2));
+}
+.b-col {
+  align-content: start;
+}
+.learner-courses li {
+  align-items: baseline;
+}
+/* Р-002: the admin head's actions sit on the eyebrow line, not on the lead line */
+.admin-head {
+  align-items: flex-start;
+}
+/* Р-001: a table wider than its card shows that it scrolls: an edge shadow while columns are hidden, and
+   a visible cue at narrow widths */
+.table-wrap {
+  background:
+    linear-gradient(to right, var(--color-background) 30%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--color-background) 30%, transparent) right / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 28%), transparent) left / 0.875rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 28%), transparent) right / 0.875rem 100% no-repeat scroll;
+}
+.table-hint {
+  display: none;
+}
+@media (max-width: 48rem) {
+  .table-hint {
+    display: block;
+  }
+}
+/* Р-004: short text never leaves one word, number or unit alone on the last line */
+p,
+li,
+label,
+dd,
+.state,
+.callout,
+.banner {
+  text-wrap: pretty;
+}
+.state p,
+.state h1,
+.state h2 {
+  text-wrap: balance;
+}
+.nowrap {
+  white-space: nowrap;
+}
+/* Р-005: segmented controls at narrow widths fill whole rows: no item is left alone on a half-empty row */
+@media (max-width: 40rem) {
+  .seg-nav,
+  .segmented {
+    display: flex;
+    inline-size: 100%;
+  }
+  .seg-nav > *,
+  .segmented > * {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+  .segmented > * > span {
+    justify-content: center;
+    inline-size: 100%;
+  }
+}
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+}
+.summary-strip div {
+  min-inline-size: 0;
+}
+/* Р-007: a destructive action on a card or row is an outline button; only a confirm dialog fills it */
+.btn-danger {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 55%, transparent);
+  color: var(--color-danger);
+  box-shadow: none;
+}
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+.dialog .btn-danger,
+.dialog-actions .btn-danger,
+.confirm-actions .btn-danger {
+  background: var(--color-danger-solid);
+  border-color: transparent;
+  color: #ffffff;
+}
+/* Р-008: three card widths — form (sign-in, order, verify), status page, settings (full column) */
+.auth-card {
+  inline-size: min(100%, var(--w-form));
+}
+.narrow {
+  max-inline-size: var(--w-form);
+}
+:root {
+  --w-form: 30rem;
+}
+
+/* audit admin */
+/* Р-001: row actions stay on one line, so the actions column is as wide as its icons and reachable by scrolling */
+.data-table .row-actions {
+  flex-wrap: nowrap;
+}
+/* Р-079: a row icon has one colour per role (quiet = muted, destructive = red) whether it is a live link or a
+   button; only a prototype-disabled one is dimmer. Bright white is the hover state only. */
+.admin-content a.icon-btn.icon-btn-plain {
+  color: var(--color-muted);
+}
+.admin-content a.icon-btn.icon-btn-plain:hover {
+  color: var(--color-text);
+}
+.admin-content .icon-btn.icon-btn-plain.icon-danger,
+.admin-content a.icon-btn.icon-btn-plain.icon-danger {
+  color: var(--color-danger);
+}
+/* Р-080: a changed row is tinted half-way, so the outline chips and the avatar (which use the surface/hairline
+   colour) keep their edges */
+.data-table tbody tr.row-changed {
+  background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+}
+/* Р-082: below 40rem the scaled-down SVG axis labels are replaced by the same range as body text */
+.trend-range {
+  display: none;
+}
+@media (max-width: 40rem) {
+  .trend .axis[y="186"] {
+    display: none;
+  }
+  .trend .axis {
+    font-size: 24px; /* the SVG renders at ~0.5 scale here: ≈12 px on screen */
+  }
+  .trend-range {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--space-1) 0 0;
+  }
+}
+/* Р-005 (admin filter bars): a four-option filter that cannot fit one row at narrow widths becomes an even 2×2 grid,
+   so no option sits alone on the second row */
+@media (max-width: 40rem) {
+  .filter-bar > .segmented:has(> :nth-child(4):last-child),
+  .filter-bar > .seg-nav:has(> :nth-child(4):last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* О-1 (course-editor savebar): the editor screen has 136 states; their list in the prototype bar was 1 496 px tall
+   at 1440 and 5 602 px at 390, so the page's main area started below the fold and the sticky savebar (bottom-
+   sticky, clamped to the top of its container) sat on the «Усі курси» crumb and the eyebrow while the head scrolled
+   in. Prototype chrome only: on pages with a savebar the state list is a scroll box, opened at the current state. */
+.admin-body:has(.savebar) .proto-bar nav {
+  max-block-size: 7.5rem;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+}
+.admin-body:has(.savebar) .proto-bar nav [aria-current='page'] {
+  scroll-snap-align: start;
+}
+/* Р-085 / Р-083: the two lesson-row actions are one quiet-button group; a group of quiet buttons or plain icon
+   buttons that starts a line is pulled back by its inner padding, so its text/icon shares the left edge of the
+   fields and chips above it (12 px icon inset = (44 − 20) / 2; quiet button inset = --space-3) */
+.lesson-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+@media (max-width: 40rem) {
+  .module-bar > .row-actions,
+  .lesson-body > .row-actions,
+  .t-row > .icon-btn:last-child {
+    margin-inline-start: calc((1.25rem - var(--control)) / 2);
+  }
+}
+/* Р-077: audio-track actions read as actions (text colour, not muted); at narrow widths they form one column whose
+   labels share the left edge of the track name, so «Видалити» never sits alone on an indented second row */
+.track-list .row-actions .btn-quiet {
+  color: var(--color-text);
+}
+@media (max-width: 40rem) {
+  .track-list li > .row-actions {
+    display: grid;
+    justify-items: start;
+    flex-basis: 100%;
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+  .track-list li > .row-actions:empty {
+    display: none;
+  }
+  /* Р-009: the interrupted upload's two bordered buttons stack at one (full) width */
+  .track-list li > .row-actions:has(.file-btn) {
+    justify-items: stretch;
+    margin-inline-start: 0;
+  }
+}
+/* Р-009: one width rule for card buttons in the course editor and the refund queue — below 40rem every button of a
+   card's action row is full width (stacked), whatever the state; above it they keep their content width */
+@media (max-width: 40rem) {
+  .ed-card .actions,
+  .sub-card .actions,
+  .refund-card .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+}
+/* Р-005 (lesson-language tabs): when the tabs wrap at narrow widths, every row is filled — the long default tab takes
+   its own row and the rest share the next one equally, centred, as the lead's segmented rule does */
+@media (max-width: 40rem) {
+  .tabs.tabs-sm {
+    inline-size: 100%;
+  }
+  .tabs.tabs-sm > a {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+}
+/* О-1 (admin/users--reset-self-done): the lead's zero-specificity gap loses to `.proto-note`'s own margin, so the
+   success callout and the prototype note touched (gap 0 px); same gap, with enough specificity */
+.site-main > .callout + .proto-note {
+  margin-block-start: var(--space-4);
+}
+/* О-2 (admin filter bars): every child of the bar starts at the top; a control without its own label drops by one
+   label line, so its top edge meets the search input and the select */
+.filter-bar {
+  align-items: start;
+}
+@media (min-width: 48rem) {
+  .filter-bar > .segmented,
+  .filter-bar > .seg-nav {
+    margin-block-start: calc(var(--text-md) * var(--leading-body) + var(--space-2));
+  }
+  .filter-bar > .muted {
+    align-self: start;
+    margin-block-start: calc(var(--text-md) * var(--leading-body) + var(--space-2) + (var(--control) - var(--text-sm) * var(--leading-body)) / 2);
+  }
+}
+/* end audit admin */
+
+/* audit client (AUDIT-2026-12-04.md §3 Р-010…Р-038, client parts of Р-003, Р-004, Р-008, Р-009) */
+/* Р-010: a course card foot has two fixed parts: price and meta on the left (meta may wrap), «Детальніше»
+   on the right, in the same place in every card */
+.card-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.card-foot > * {
+  grid-column: 1;
+  justify-self: start;
+}
+.card-foot > .more {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin-inline-start: 0;
+}
+/* Р-004: the hero title keeps balanced lines */
+.home-hero h1 {
+  text-wrap: balance;
+}
+
+/* audit teach (AUDIT-2026-12-04.md §5 Р-058…Р-074, teach parts of Р-004, Р-007, Р-008) */
+/* Р-058: one learner-card rhythm whatever the course count: head, «Курси», list from the top, last activity at the bottom */
+.learner-card {
+  grid-template-rows: auto auto 1fr auto;
+}
+.learner-card > .learner-courses {
+  align-self: start;
+}
+/* Р-059: the dark side column is painted the full height of the layout; the sticky panel itself keeps one viewport */
+@media (min-width: 52.0625rem) {
+  .admin-layout {
+    background: linear-gradient(to right, #0c0c0f calc(15.5rem - 1px), var(--color-hairline) calc(15.5rem - 1px) 15.5rem, transparent 15.5rem);
+  }
+}
+/* Р-064: paired workspace cards start and end on the same lines; content stays at the top of a taller card */
+.workspace-grid {
+  align-items: stretch;
+}
+.workspace-grid > .ed-card {
+  align-content: start;
+}
+/* Р-063: at 1440 and wider the builder toast sits in the free gutter right of the 52rem editor column */
+@media (min-width: 90rem) {
+  .toast-gutter {
+    inline-size: 18rem;
+  }
+  .b-toast-inline {
+    display: none;
+  }
+}
+/* below that width there is no gutter: the result is shown in flow under the save row instead of over the editor */
+@media (max-width: 89.99rem) {
+  .toast-gutter {
+    display: none;
+  }
+}
+.b-toast-inline {
+  max-inline-size: 52rem;
+}
+/* Р-008: the empty builder state is as wide as the section list and the palette */
+.b-empty {
+  max-inline-size: 52rem;
+}
+/* Р-060: conflict status in the save row */
+.save-dot.conflict {
+  color: var(--color-danger);
+}
+.save-dot.conflict::before {
+  background: var(--color-danger);
+}
+/* Р-061: the image block itself shows the upload error */
+.dropzone-error {
+  border-color: var(--color-danger);
+  cursor: default;
+}
+/* Р-066: course choices centred under the centred empty-state text */
+.state .center-actions {
+  justify-content: center;
+}
+/* Р-004/Р-008: palette tiles keep their title on one line whatever the description length */
+.palette-tile {
+  align-content: start;
+}
+/* Р-071: on a narrow screen the «Скинути фільтр за курсом» link takes the same left edge as the fields, without the
+   label-line offset meant for a button beside an input */
+@media (max-width: 40rem) {
+  .search-row > .btn-quiet {
+    margin-block-start: 0;
+    padding-inline: 0;
+  }
+}
+/* Р-062: a long example address wraps inside the dialog */
+.b-url {
+  overflow-wrap: anywhere;
+}
+/* end audit teach */
+
+/* audit learn */
+/* Р-039: the outline dot of a locked lesson is a plain dashed circle (`.locked` is the locked-lesson panel) */
+.state-dot.is-locked {
+  border-style: dashed;
+}
+/* Р-040: progress and the button sit at the foot of every «Моє навчання» card */
+.ml-card {
+  display: flex;
+  flex-direction: column;
+}
+.ml-card > .chip {
+  align-self: flex-start;
+}
+.ml-foot {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: auto;
+}
+.ml-foot > .btn {
+  justify-self: start;
+}
+/* Р-043: the waiting state keeps the page heading; the skeleton bars are visible on white */
+.ml-pending .skeleton {
+  background: var(--color-hairline);
+}
+/* Р-045: the lock tile shows its own edge, so it lines up with the title, price and button */
+.locked > .state-icon {
+  background: var(--color-background);
+  border: 1px solid var(--color-hairline);
+}
+/* Р-046: the buy button keeps one width while «Створюємо замовлення…» is pending */
+.locked > .locked-action {
+  justify-self: stretch;
+}
+.locked-action .btn-primary {
+  min-inline-size: min(100%, 16rem);
+}
+/* Р-046, Р-055: the email gate's two actions are one centred column of equal buttons (two at full width) */
+.gate .actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 13rem));
+  justify-content: center;
+  inline-size: 100%;
+}
+.gate .actions .btn {
+  inline-size: 100%;
+}
+@container lessoncol (max-width: 36rem) {
+  .gate .actions {
+    grid-template-columns: minmax(0, 15rem);
+  }
+}
+/* Р-047: the picture-in-picture window is drawn inside the player frame, never over the outline or header */
+.player.is-pip .player-stage {
+  display: grid;
+  place-content: center;
+  padding: var(--space-6);
+  text-align: center;
+}
+.pip-note {
+  max-inline-size: 22rem;
+  color: #d4d4d8;
+  font-size: var(--text-sm);
+}
+.player.is-pip .pip-window {
+  position: absolute;
+  inset-block-end: auto;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 1;
+  inline-size: min(9rem, 30%);
+}
+/* Р-049: the quality choice is one grid (no lone «360p»); captions are one row in both states */
+.menu-quality {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.menu-quality > :first-child {
+  grid-column: 1 / -1;
+}
+.menu-switch .menu-note {
+  text-align: end;
+}
+/* Р-052: inline code keeps its punctuation close */
+.prose code {
+  padding-inline: 0.2em;
+}
+.prose .nowrap > code {
+  padding-inline-end: 0.06em;
+}
+/* Р-004, Р-054: the date and «змінено» stay on one line; at narrow widths the moment chip always takes
+   its own line under the author, so it has one place in every comment */
+.comment-date {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  min-inline-size: 0;
+}
+.comment-date > * {
+  white-space: nowrap;
+}
+@container lessoncol (max-width: 36rem) {
+  .comment-head::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+  .comment-head .moment {
+    order: 2;
+  }
+}
+/* Р-053: «Опублікувати» always ends the row; the moment controls start on the composer's edge */
+.composer-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.composer-tools > .btn-primary {
+  grid-column: -2;
+  justify-self: end;
+}
+.composer-moment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.composer-moment > .btn-quiet:first-child {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+@container lessoncol (max-width: 36rem) {
+  .composer-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .composer-tools > .btn-primary {
+    grid-column: 1;
+  }
+}
+/* Р-042: at narrow widths the lesson bar is a fixed stack — counter, previous, next — on every lesson */
+@container lessoncol (max-width: 36rem) {
+  .lesson-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .lesson-bar .grow {
+    display: none;
+  }
+  .lesson-bar .lesson-count {
+    order: -1;
+  }
+  .lesson-bar .neighbour.next {
+    justify-self: end;
+    justify-content: flex-end;
+    text-align: end;
+  }
+}
+/* the lesson's own-review card (article.review-own) stays a grid: the client section's `.review-own` (Р-033)
+   targets the course page's chip with the same class name */
+article.review-own {
+  display: grid;
+  flex-basis: auto;
+}
+/* audit-proposal notes under the player / lesson bar keep a gap from the bar's hairline */
+.lesson-bar + .proto-note {
+  margin-block: var(--space-3) var(--space-2);
+}
+/* end audit learn */
+/* Р-003: the stable sign-out failure block and its prototype note keep the page rhythm */
+.signout-failed + .proto-note {
+  margin-block: var(--space-3) var(--space-8);
+}
+/* Р-021: «Вийти» and «Виходимо…» take one slot, so the name and «Акаунт» do not move */
+.header-end .signout {
+  min-inline-size: 8.5rem;
+}
+/* Р-015: the compact guest header (wordmark, «Увійти», «Меню») fits one row at 390 */
+@container header (max-width: 52em) {
+  .header-row {
+    gap: var(--space-2);
+  }
+}
+/* Р-017: the order card has one status slot above its actions */
+.order-slot {
+  display: grid;
+  gap: var(--space-3);
+}
+.order-slot:empty {
+  display: none;
+}
+/* Р-029: a lone quiet action lines its text up with the card's content edge */
+.order-card .actions > .btn-quiet:only-child {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+/* Р-009: every button in a form-width confirmation card is full width, alone or stacked */
+.auth-card .actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Р-027: the row under the password field uses one type size */
+.form-stack > .row-between > a {
+  font-size: var(--text-sm);
+}
+/* Р-023, Р-031: a pending check holds the place of the action it will show — a button-sized status row */
+.action-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--control);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+.action-slot .spinner {
+  margin: 0;
+}
+/* Р-025: a confirmation tick stays on its text line */
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.status-line .icon {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  color: var(--color-success);
+}
+/* Р-033: the own-review chip is its own row above the name; the head keeps one shape */
+.review-own {
+  flex-basis: 100%;
+  display: flex;
+}
+/* Р-022: the free lesson's link keeps a 44 px target without making its row taller */
+.lesson-list a {
+  min-block-size: 0;
+  padding-block: calc((var(--control) - 1lh) / 2);
+  margin-block: calc((var(--control) - 1lh) / -2);
+}
+/* Р-032: the «Безкоштовно» chip ends on the same right edge as the module counts */
+.lesson-list .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+}
+.lesson-list .title .chip {
+  margin-inline-start: auto;
+}
+/* Р-032: at one column, module and lesson titles start in one text column */
+@media (max-width: 40rem) {
+  .lesson-list li {
+    grid-template-columns: calc(1.75rem + var(--space-3)) minmax(0, 1fr);
+  }
+}
+/* Р-004: «які працюють» stays on one line where the title has room (em of the title: 200 % text releases it) */
+.home-hero h1 {
+  container: home-h1 / inline-size;
+  inline-size: 100%;
+}
+@container home-h1 (min-width: 7em) {
+  .home-hero h1 .keep {
+    white-space: nowrap;
+  }
+}
+/* Р-024 (round 2): the report alert under a review has equal gaps — 20 px to the control above, 20 px to the next review */
+.review-foot .callout {
+  margin-block-start: calc(var(--space-5) - var(--space-2));
+}
+/* Р-016 (round 2): skeleton parts that mirror the loaded card part for part */
+.sk-line {
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: middle;
+}
+.sk-input {
+  display: block;
+  block-size: var(--control);
+  border-radius: var(--radius-control);
+}
+.sk-callout .sk-icon {
+  inline-size: 1.125rem;
+}
+.sk-callout .sk-lines {
+  display: grid;
+  gap: calc(1lh - 0.875rem);
+  padding-block: calc((1lh - 0.875rem) / 2);
+}
+.sk-callout .sk-lines .sk-line {
+  display: block;
+}
+/* Р-075 (round 2): the proposal note inside the back-office sidebar */
+.side-note {
+  margin: var(--space-4) var(--space-3) 0;
+}
+.field > .sk-line:first-child {
+  margin-block: calc((1lh - 0.875rem) / 2);
+}
+.sk-callout {
+  background: var(--color-background);
+}
+
+/* audit lead r2 (Codex round 2) */
+.b-toast-inline-wrap {
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: 52rem;
+}
+@media (min-width: 90rem) {
+  .b-toast-inline-wrap {
+    display: none;
+  }
+}
+/* Р-016: a skeleton bar stacked over an invisible copy of the loaded content keeps the loaded size at every width */
+.sk-stack {
+  display: grid;
+}
+.order-card > .sk-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sk-stack > * {
+  grid-area: 1 / 1;
+}
+.sk-stack > .sk-lines,
+.sk-stack > .action-slot {
+  align-self: center;
+}
+.sk-ghost {
+  visibility: hidden;
+}
+/* Р-079 (round 3): the proposal label sits under the disabled own-row actions and wraps within their width */
+.self-note {
+  display: block;
+  max-inline-size: 11rem;
+  margin-block-start: var(--space-1);
+  white-space: normal;
+}

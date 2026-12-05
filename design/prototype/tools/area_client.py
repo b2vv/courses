@@ -20,7 +20,7 @@ def build():
     hero = '''<section class="home-hero" aria-labelledby="home-h">
   <div class="home-copy">
     <span class="chip chip-outline">Практичне навчання для розробників</span>
-    <h1 id="home-h">Навички, які працюють у <em>production</em></h1>
+    <h1 id="home-h">Навички, <span class="keep">які працюють</span> у&nbsp;<em>production</em></h1>
     <p class="lede">Від першого рішення до надійної системи. Поглиблюйте знання архітектури, бекенду та інтерфейсів на практиці.</p>
     <div class="actions"><a class="btn btn-primary" href="catalog.html">Переглянути курси <span aria-hidden="true">↗</span></a><a class="btn btn-secondary" href="#values"><span aria-hidden="true">▶</span> Як влаштоване навчання</a></div>
     <dl class="facts" aria-label="Формат навчання"><div><dt>Підхід</dt><dd>Навчання через практику</dd></div><div><dt>Темп</dt><dd>Самостійний</dd></div></dl>
@@ -37,10 +37,12 @@ def build():
     <li><b>Обговорення</b><span class="muted">Запитання й відповіді поруч із уроком.</span></li>
   </ul>
 </section>'''
-    notice = alert('Ми надіслали лист. Підтвердіть пошту, щоб захистити обліковий запис.', 'info')
+    # audit Р-020: the notice joins the banner as its result line (in the product it is a separate output, SCREENS Part 1 §1)
+    notice_banner = banner(result='<p role="status"><b>Ми надіслали лист.</b></p>')
+    notice_note = '<p class="proto-note muted small">Прототип: у продукті «Ми надіслали лист…» стоїть окремим повідомленням під банером (SCREENS, ч. 1 §1: «Ми надіслали лист. Підтвердіть пошту, щоб захистити обліковий запис.»); тут підтвердження відправки стоїть у банері за аудитом Р-020.</p>'
     screen('client/home', 'Головна', [
         ('', 'Головна', hero, {'title': 'CourseForge — навчання через практику'}),
-        ('notice', 'Після реєстрації (?notice=verify-email)', banner() + notice + hero,
+        ('notice', 'Після реєстрації (?notice=verify-email)', notice_banner + notice_note + hero,
          {'title': 'CourseForge — навчання через практику', 'viewer': 'student'}),
     ])
 
@@ -141,7 +143,7 @@ def build():
         """Reviews as a signed-in viewer sees them: «Ваш відгук» on the own card (no report),
         «Поскаржитись» on the others. andrii replaces the report control on Андрій's card (pending/sent/refused)."""
         if own:
-            body = body.replace(rv_own_src, rv_own_src + '<span class="chip">Ваш відгук</span>', 1)
+            body = body.replace('<span class="avatar" aria-hidden="true">ОК</span>' + rv_own_src, '<span class="review-own"><span class="chip">Ваш відгук</span></span><span class="avatar" aria-hidden="true">ОК</span>' + rv_own_src, 1)
         body = body.replace(rv_andrii_foot, '<div class="review-foot"><span class="chip chip-neutral">пройдено 75 %</span>' + (andrii or report_link(target)) + '</div>', 1)
         return body.replace(rv_former_foot, '<div class="review-foot"><span class="chip chip-neutral">пройдено 100 %</span>' + report_link(target) + '</div>\n          </li>\n        </ul>', 1)
 
@@ -185,8 +187,7 @@ def build():
     reviews_none = re.sub(r'<div class="rating-sum">.*?</ul>\s*' + re.escape(more_btn), '<p class="muted">Ще немає відгуків</p>', course, flags=re.S)
     reviews_err = re.sub(r'<div class="rating-sum">.*?</ul>\s*' + re.escape(more_btn),
                          alert('Не вдалося завантажити відгуки') + '<div><a class="btn btn-secondary" href="course.html">Спробувати ще раз</a></div>', course, flags=re.S)
-    reviews_more_err = course.replace(more_btn, '<div class="stack-sm"><a class="btn btn-secondary" href="course--reviews-more.html">Показати ще</a>' + alert('Не вдалося завантажити відгуки') +
-                                      '<a class="btn btn-quiet" href="course--reviews-more.html">Спробувати ще раз</a></div>')
+    reviews_more_err = course.replace(more_btn, more_btn + alert('Не вдалося завантажити відгуки') + '<div><a class="btn btn-secondary" href="course--reviews-more.html">Спробувати ще раз</a></div>')
 
     # ---- other catalog courses: same page structure, their own title, data and program
     about_src = re.search(r'<section class="section" aria-labelledby="about">.*?</section>', course, re.S).group(0)
@@ -332,7 +333,7 @@ def build():
         ('go-backend', 'A7 · Гість: Go, фундамент', other_course(*other['go-backend']), {'title': 'Go: фундамент надійного бекенду — CourseForge', 'description': other['go-backend'][1]}),
         ('typescript', 'A7 · Гість: TypeScript', other_course(*other['typescript']), {'title': 'TypeScript для бекенд-розробників — CourseForge', 'description': other['typescript'][1]}),
         ('kotlin', 'A7 · Гість: Kotlin', other_course(*other['kotlin']), {'title': 'Kotlin: корутини для бекенду — CourseForge', 'description': other['kotlin'][1]}),
-        ('checking', 'A1 · Перевіряємо доступ', box('<h2 id="decide-title">Готові почати?</h2>' + price + '<p class="muted small" role="status"><span class="spinner" aria-hidden="true"></span> Перевіряємо доступ…</p>'), stu),
+        ('checking', 'A1 · Перевіряємо доступ', box('<h2 id="decide-title">Готові почати?</h2>' + price + '<p class="action-slot muted small" role="status"><span class="spinner" aria-hidden="true"></span>Перевіряємо доступ…</p>' + facts), stu),
         ('unavailable', 'A2 · Доступ не перевірено', box('<h2 id="decide-title">Готові почати?</h2>' + price + alert('Не вдалося перевірити доступ до курсу.') + '<a class="btn btn-secondary btn-block" href="course--checking.html">Спробувати ще раз</a>'), stu),
         ('owner', 'A3 · Автор курсу', box('<h2 id="decide-title">Це ваш курс</h2><a class="btn btn-primary btn-block" href="../teach/workspace.html">Редагувати курс</a>'), {'viewer': 'instructor'}),
         ('owner-empty', 'A3 · Автор, уроків ще немає', owner_empty, {'viewer': 'instructor', 'title': 'Системний дизайн на практиці — CourseForge'}),
@@ -342,9 +343,9 @@ def build():
         ('member-empty', 'A5 · Учасник, уроків ще немає', member_empty, {'viewer': 'student', 'title': 'Системний дизайн на практиці — CourseForge'}),
         ('member-blocked', 'A5 · Учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2><p class="callout callout-warning small" role="status">' + ICON['info'] + 'Доступ до контенту відкрито, участь в обговореннях обмежено</p>' + learn_link + report_btn), target='course--review-report-blocked.html'), stu),
         ('report', 'A5 · Скарга на викладача', signed(box(member_box)), {'viewer': 'student', 'after_main': report_dialog}),
-        ('report-sent', 'A5 · Скаргу надіслано', signed(box('<h2 id="decide-title">Ви учасник</h2>' + learn_link + '<p class="muted small" role="status">' + ICON['check'] + 'Скаргу надіслано</p>')), stu),
+        ('report-sent', 'A5 · Скаргу надіслано', signed(box('<h2 id="decide-title">Ви учасник</h2>' + learn_link + '<p class="muted small status-line" role="status">' + ICON['check'] + 'Скаргу надіслано</p>')), stu),
         ('review-reporting', 'Відгук: надсилаємо скаргу', signed(box(member_box), f'<button class="btn btn-quiet end" type="button" disabled>{spin}Надсилаємо скаргу…</button>'), stu),
-        ('review-reported', 'Відгук: скаргу надіслано', signed(box(member_box), f'<p class="muted small end" role="status">{ICON["check"]}Скаргу надіслано</p>'), stu),
+        ('review-reported', 'Відгук: скаргу надіслано', signed(box(member_box), f'<p class="muted small end status-line" role="status">{ICON["check"]}Скаргу надіслано</p>'), stu),
         ('review-report-error', 'Відгук: скаргу не надіслано', signed(box(member_box), report_link('course--review-reported.html') + alert('Не вдалося надіслати скаргу')), stu),
         ('review-report-blocked', 'Відгук: учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2><p class="callout callout-warning small" role="status">' + ICON['info'] + 'Доступ до контенту відкрито, участь в обговореннях обмежено</p>' + learn_link + report_btn),
                                                                        report_link('course--review-report-blocked.html') + alert('Вас заблоковано в цьому курсі — відгуки та скарги на відгуки недоступні.'), target='course--review-report-blocked.html'), stu),
@@ -373,15 +374,36 @@ def build():
     ], title='Go: конкурентність без болю', current='catalog')
 
     # ------------------------------------------------------------ order
+    sk = lambda w: f'<span class="skeleton sk-line" style="inline-size:{w}"></span>'
+    sess_note = lambda what: ('<p class="proto-note muted small">Прототип: пропозиція аудиту Р-016: у продукті тут ' + what +
+                              ' на всю ширину сторінки (SCREENS, ProtectedRouteStates); тут — та сама картка, що й у готової сторінки.</p>')
+
+    def order_skeleton(label):
+        """Р-016: the session check / loading occupies the loaded order card, part for part: each skeleton bar is stacked
+        over an invisible copy of the loaded text and actions, so the card has the loaded card's height at every width."""
+        ghost = lambda real, bar: f'<span class="sk-stack"><span class="sk-ghost">{real}</span>{bar}</span>'
+        return f'''<div class="narrow">
+  <section class="card order-card" aria-busy="true">
+    <p class="eyebrow" aria-hidden="true">{ghost('Замовлення № 2026-1204', sk('min(10rem, 50vw)'))}</p>
+    <h1>Оплата курсу</h1>
+    <dl class="order-facts" aria-hidden="true"><div><dt>Курс</dt><dd>{ghost('Go: конкурентність без болю', sk('min(14rem, 40vw)'))}</dd></div><div><dt>Сума</dt><dd class="num">{ghost('1 890,00 ₴', sk('min(6rem, 20vw)'))}</dd></div></dl>
+    <div class="order-slot sk-stack" aria-hidden="true"><div class="callout callout-info sk-ghost">{ICON['info']}<p>Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.</p></div><div class="callout callout-info sk-callout"><span class="sk-icon"></span><span class="sk-lines">{sk('90%')}{sk('55%')}</span></div></div>
+    <div class="sk-stack"><div class="actions sk-ghost" aria-hidden="true"><a class="btn btn-primary" href="order.html" tabindex="-1">Перейти до оплати</a><a class="btn btn-quiet" href="../learn/lesson--preview.html" tabindex="-1">Повернутися до курсу</a></div><div class="actions"><p class="action-slot muted small" role="status">{spin}{label}</p></div></div>
+  </section>
+</div>'''
+
+    def session_failed(retry, card='order-card'):
+        """Audit Р-016: one session-check failure layout for sign-in and payment — the page's own card, one primary retry."""
+        return (f'<section class="card {card}" role="alert"><h1>Не вдалося перевірити сеанс</h1><p class="muted">Оновіть сторінку або спробуйте ще раз.</p>'
+                f'<a class="btn btn-primary btn-block" href="{retry}">Спробувати ще раз</a></section>')
     def order(status_html, actions, extra='', num='2026-1204', course_t='Go: конкурентність без болю', amount='1 890,00 ₴'):
         return f'''<div class="narrow">
   <section class="card order-card">
     <p class="eyebrow">Замовлення № {num}</p>
     <h1>Оплата курсу</h1>
     <dl class="order-facts"><div><dt>Курс</dt><dd>{course_t}</dd></div><div><dt>Сума</dt><dd class="num">{amount}</dd></div></dl>
-    {status_html}
+    <div class="order-slot">{status_html}{extra}</div>
     <div class="actions">{actions}</div>
-    {extra}
   </section>
 </div>'''
     # «Повернутися до курсу» / «Перейти до курсу» → /learn/<slug>; the course entry opens the continue lesson (SCREENS 2.1, §4)
@@ -390,7 +412,7 @@ def build():
     sql_back = '<a class="btn btn-quiet" href="../learn/lesson--outline-buy.html">Повернутися до курсу</a>'
     sql_pay = ('<button class="btn btn-primary" type="button" disabled>Перейти до оплати</button>')
     sql_note = '<p class="muted small">Перехід до оплати й оплачене замовлення показано на <a href="order--pending.html">замовленні курсу «Go: конкурентність без болю»</a>.</p>'
-    st = lambda text, kind: f'<p class="order-status order-{kind}" role="status">{ICON["check"] if kind == "paid" else (ICON["x"] if kind == "failed" else ICON["info"])}{text}</p>'
+    st = lambda text, kind: alert(text, {'paid': 'success', 'failed': 'error', 'pending': 'info'}[kind])
     spin = '<span class="spinner" aria-hidden="true"></span>'
     pending_txt = st('Оплату ще не завершено. Якщо ви вже оплатили, сторінка оновиться сама.', 'pending')
     failed_txt = st('Оплата не пройшла. Можна спробувати ще раз.', 'failed')
@@ -409,11 +431,11 @@ def build():
         ('retry-paid', 'Нове замовлення оплачено', order(st('Оплату зараховано — курс відкрито.', 'paid'), '<a class="btn btn-primary" href="../learn/lesson--l12.html">Перейти до курсу</a>', num='2026-1205')),
         ('reopened', 'Спроба вже відкрита', order(pending_txt, f'<button class="btn btn-primary" type="button" disabled>{spin}Переходимо до оплати…</button>' + back, alert('Ця спроба оплати вже відкрита. Створюємо нову спробу…', 'info'))),
         ('checkout-error', 'Помилка переходу до оплати', order(pending_txt, go_pay + back, alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.'))),
-        ('loading', 'Завантаження', '<div class="narrow"><section class="card order-card" aria-busy="true"><h1>Оплата курсу</h1>' + skeleton('Завантажуємо замовлення…', 3) + '</section></div>'),
-        ('error', 'Помилка завантаження', '<div class="narrow"><section class="card order-card"><h1>Оплата курсу</h1>' + alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.') + '<div class="actions">' + back + '</div></section></div>'),
+        ('loading', 'Завантаження', order_skeleton('Завантажуємо замовлення…') + '<p class="proto-note muted small">Прототип: пропозиція аудиту Р-016 — у продукті під час завантаження замовлення показано лише заголовок «Оплата курсу» й рядок «Завантажуємо замовлення…»; тут — та сама картка, що й у готової сторінки.</p>'),
+        ('error', 'Помилка завантаження', '<div class="narrow"><section class="card order-card"><h1>Оплата курсу</h1><div class="order-slot">' + alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.') + '</div><div class="actions">' + back + '</div></section></div>'),
         ('not-found', 'Не знайдено', '<div class="narrow"><section class="card order-card" role="alert"><h1>Замовлення не знайдено</h1><div class="actions"><a class="btn btn-primary" href="catalog.html">До каталогу</a></div></section></div>'),
-        ('session', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3, h1='Оплата курсу')),
-        ('session-failed', 'Сеанс не перевірено', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="order--session-failed.html">Спробувати ще раз</a>', h='h1')),
+        ('session', 'Перевіряємо сеанс', order_skeleton('Перевіряємо сеанс') + sess_note('скелетон')),
+        ('session-failed', 'Сеанс не перевірено', '<div class="narrow">' + session_failed('order--session.html') + '</div>' + sess_note('ErrorState')),
     ], viewer='student', title='Оплата курсу')
 
     # ------------------------------------------------------------ login
@@ -442,17 +464,22 @@ def build():
         ('2fa-backup', '2FA: резервний код', auth_card('Кабінет студента', 'Вхід у кабінет', '', two_fa(True))),
         ('2fa-error', '2FA: невірний код', auth_card('Кабінет студента', 'Вхід у кабінет', '', two_fa(err=alert('Код автентифікатора неправильний.')))),
         ('signed-in', 'Уже увійшли', auth_card('Кабінет студента', 'Ви вже увійшли', 'Олена Ковальчук — сеанс активний.', '<a class="btn btn-primary btn-block" href="../learn/my-learning.html">Продовжити</a>'), {'viewer': 'student'}),
-        ('pending', 'Перевіряємо сеанс', '<div class="auth-wrap"><section class="card auth-card">' + skeleton('Перевіряємо сеанс', 3, h1='Вхід у кабінет') + '</section></div>'),
-        ('route-error', 'Сеанс не перевірено', status_page('', 'Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-primary" href="login.html">Спробувати ще раз</a>', alert=True)),
+        ('pending', 'Перевіряємо сеанс', auth_card('Кабінет студента', 'Вхід у кабінет', 'Введіть пошту та пароль, щоб продовжити навчання.',
+                                                     '<div class="form-stack" aria-hidden="true">' + ''.join(f'<div class="field">{sk(w)}<span class="skeleton sk-input"></span></div>' for w in ('9rem', '4rem')) +
+                                                     f'<span class="skeleton sk-input"></span><p class="action-slot muted small" role="status">{spin}Перевіряємо сеанс</p></div><p class="muted small center" aria-hidden="true">{sk("16rem")}</p>').replace('<section class="card auth-card">', '<section class="card auth-card" aria-busy="true">') + sess_note('скелетон')),
+        ('route-error', 'Сеанс не перевірено', '<div class="auth-wrap">' + session_failed('login--pending.html', 'auth-card') + '</div>' + sess_note('ErrorState')),
     ], title='Вхід')
 
+    pw_rule_note = ('<p class="proto-note muted small">Прототип: пропозиція аудиту Р-018: у продукті підказки з правилом пароля немає (SCREENS, ч. 1 §13 п. 6), '
+                    'а помилка звучить «Пароль не відповідає вимогам.»; тут правило видно до відправки, а помилка його називає.</p>')
     reg = lambda err='', email='': f'''<form class="form-stack" action="home--notice.html">
       {field('Ім’я', 'name', autocomplete='name', maxlength='100', value='Олена Ковальчук' if err else '')}
       {field('Електронна пошта', 'email', 'email', placeholder='you@example.com', autocomplete='email', maxlength='254', value=email, error=('Ця пошта вже зареєстрована.' if err == 'taken' else ''))}
       {'<p class="small"><a href="password-forgot.html">Скинути пароль</a></p>' if err == 'taken' else ''}
-      {field('Пароль', 'password', 'password', autocomplete='new-password', maxlength='128', error=('Пароль не відповідає вимогам.' if err == 'weak' else ''))}
+      {field('Пароль', 'password', 'password', autocomplete='new-password', maxlength='128', hint='Від 8 до 128 символів.', error=('Пароль має містити від 8 до 128 символів.' if err == 'weak' else ''))}
       <button class="btn btn-primary btn-block" type="submit">Зареєструватися</button>
     </form>
+    {pw_rule_note}
     <p class="muted small center">Вже маєте обліковий запис? <a href="login.html">Увійти</a></p>'''
     screen('client/register', 'Реєстрація', [
         ('', 'Форма', auth_card('Новий обліковий запис', 'Створити обліковий запис', 'Після реєстрації ви одразу зможете почати навчання.', reg())),
@@ -468,12 +495,15 @@ def build():
     accepted = alert('Запит прийнято. Якщо прийде новий лист, відкрийте посилання з нього. Якщо посилання не спрацює або листа немає кілька хвилин, перевірте спам і запросіть лист ще раз.', 'success')
     dead = lambda inner, b='': b + auth_card('Підтвердження пошти', 'Посилання не працює', 'Посилання недійсне або вже використане.', inner)
     resend_signed = '<a class="btn btn-primary" href="verify-email--dead-signed-sent.html">Надіслати лист знову</a>'
+    # audit Р-019: one resend per screen — the page's card holds it; the global banner here offers only «Закрити»
+    vbanner = banner('<button class="btn btn-quiet" type="button" onclick="this.closest(\'.banner\').remove();document.getElementById(\'main\').focus()">Закрити</button>',
+                     result='<p class="proto-note muted small">Прототип: пропозиція аудиту Р-019: у продукті банер і тут має «Надіслати лист знову» (SCREENS, оболонка, п. 4); на цій сторінці лист надсилає лише картка.</p>')
     stu_b = {'viewer': 'student'}
     screen('client/verify-email', 'Підтвердження пошти', [
         ('', 'Підтверджено (студент)', v('Пошту підтверджено', '', '<a class="btn btn-primary" href="../learn/my-learning.html">До навчання</a>'), {'viewer': 'student'}),
         ('guest', 'Підтверджено (гість)', v('Пошту підтверджено', '', '<a class="btn btn-primary" href="login.html">Увійти</a>')),
-        ('verified-session', 'Підтверджено, сеанс ще перевіряється', auth_card('Підтвердження пошти', 'Пошту підтверджено', '', '<p class="muted small" role="status">' + spin + 'Перевіряємо сеанс</p>')),
-        ('verified-offline', 'Підтверджено, немає з’єднання', v('Пошту підтверджено', 'Чекаємо на з\'єднання…')),
+        ('verified-session', 'Підтверджено, сеанс ще перевіряється', auth_card('Підтвердження пошти', 'Пошту підтверджено', '', '<p class="action-slot muted small" role="status">' + spin + 'Перевіряємо сеанс</p>')),
+        ('verified-offline', 'Підтверджено, немає з’єднання', auth_card('Підтвердження пошти', 'Пошту підтверджено', '', '<p class="action-slot muted small" role="status">' + spin + 'Чекаємо на з\'єднання…</p>')),
         ('offline', 'Немає з’єднання', v('Підтверджуємо пошту', 'Чекаємо на з\'єднання…')),
         ('checking', 'Перевіряємо', v('Підтверджуємо пошту', 'Перевіряємо посилання…')),
         ('already', 'Уже підтверджено', v('Пошту вже підтверджено', 'Це посилання не спрацювало, але пошту вашого облікового запису вже підтверджено.', '<a class="btn btn-primary" href="../learn/my-learning.html">До навчання</a>'), {'viewer': 'student'}),
@@ -482,10 +512,10 @@ def build():
         ('dead-guest-sent', 'Гість: запит прийнято', dead(resend_guest(res=accepted))),
         ('rate-limited', 'Забагато спроб', dead(resend_guest(res=alert('Забагато спроб. Спробуйте трохи пізніше.')))),
         ('dead-guest-failed', 'Гість: лист не надіслано', dead(resend_guest(res=alert('Не вдалося надіслати лист. Спробуйте ще раз.')))),
-        ('dead-signed', 'Посилання не працює (студент)', dead('<div class="actions">' + resend_signed + '</div>', banner()), stu_b),
-        ('dead-signed-sending', 'Студент: надсилаємо лист', dead(f'<div class="actions"><button class="btn btn-primary" type="button" disabled>{spin}Надсилаємо…</button></div>', banner()), stu_b),
-        ('dead-signed-sent', 'Студент: запит прийнято', dead('<div class="actions">' + resend_signed + '</div>' + accepted, banner()), stu_b),
-        ('dead-signed-ended', 'Студент: сеанс завершився', dead('<div class="actions">' + resend_signed + '</div>' + alert('Сеанс завершився. Увійдіть, щоб надіслати лист знову.') + '<p><a href="login.html">Увійти</a></p>', banner()), stu_b),
+        ('dead-signed', 'Посилання не працює (студент)', dead('<div class="actions">' + resend_signed + '</div>', vbanner), stu_b),
+        ('dead-signed-sending', 'Студент: надсилаємо лист', dead(f'<div class="actions"><button class="btn btn-primary" type="button" disabled>{spin}Надсилаємо…</button></div>', vbanner), stu_b),
+        ('dead-signed-sent', 'Студент: запит прийнято', dead('<div class="actions">' + resend_signed + '</div>' + accepted, vbanner), stu_b),
+        ('dead-signed-ended', 'Студент: сеанс завершився', dead('<div class="actions">' + resend_signed + '</div>' + alert('Сеанс завершився. Увійдіть, щоб надіслати лист знову.') + '<p><a href="login.html">Увійти</a></p>', vbanner), stu_b),
         ('dead-session-failed', 'Посилання не працює, сеанс не прочитано', dead('<div class="actions"><a class="btn btn-primary" href="verify-email--dead-signed.html">Оновити сторінку</a></div>')),
         ('failed', 'Інша помилка', auth_card('Підтвердження пошти', 'Не вдалося перевірити посилання', '', alert('Сервіс тимчасово недоступний. Спробуйте пізніше. Можливо, пошту вже підтверджено.') + '<div class="actions"><a class="btn btn-primary" href="verify-email--checking.html">Спробувати ще раз</a></div>')),
         ('origin', 'Запит відхилено (безпека)', auth_card('Підтвердження пошти', 'Не вдалося перевірити посилання', '', alert('Запит відхилено з міркувань безпеки.') + '<div class="actions"><a class="btn btn-primary" href="home.html">На головну</a></div>')),
@@ -495,12 +525,12 @@ def build():
     <p class="muted small center">Згадали пароль? <a href="login.html">Увійти</a></p>'''
     screen('client/password-forgot', 'Скидання пароля', [
         ('', 'Форма', auth_card('Відновлення пароля', 'Скинути пароль', 'Вкажіть пошту, пов’язану з обліковим записом.', forgot_form())),
-        ('sent', 'Лист надіслано', auth_card('Відновлення пароля', 'Перевірте пошту', 'Якщо акаунт існує, лист для скидання пароля надіслано.', '<a class="btn btn-secondary btn-block" href="login.html">Повернутися до входу</a>')),
+        ('sent', 'Лист надіслано', auth_card('Відновлення пароля', 'Перевірте пошту', 'Якщо акаунт існує, лист для скидання пароля надіслано.', '<a class="btn btn-primary btn-block" href="login.html">Повернутися до входу</a>')),
         ('rate-limited', 'Забагато спроб', auth_card('Відновлення пароля', 'Скинути пароль', 'Вкажіть пошту, пов’язану з обліковим записом.', forgot_form(alert('Спробуйте пізніше.')))),
     ], title='Скидання пароля')
     screen('client/password-reset', 'Новий пароль', [
-        ('', 'Форма', auth_card('Новий пароль', 'Створіть новий пароль', '', f'<form class="form-stack" action="login--reset-notice.html">{field("Новий пароль", "password", "password", autocomplete="new-password")}<button class="btn btn-primary btn-block" type="submit">Зберегти пароль</button></form>')),
-        ('weak', 'Слабкий пароль', auth_card('Новий пароль', 'Створіть новий пароль', '', f'<form class="form-stack" action="login--reset-notice.html">{field("Новий пароль", "password", "password", autocomplete="new-password", error="Пароль не відповідає вимогам.")}<button class="btn btn-primary btn-block" type="submit">Зберегти пароль</button></form>')),
+        ('', 'Форма', auth_card('Новий пароль', 'Створіть новий пароль', '', f'<form class="form-stack" action="login--reset-notice.html">{field("Новий пароль", "password", "password", autocomplete="new-password", maxlength="128", hint="Від 8 до 128 символів.")}<button class="btn btn-primary btn-block" type="submit">Зберегти пароль</button></form>' + pw_rule_note)),
+        ('weak', 'Слабкий пароль', auth_card('Новий пароль', 'Створіть новий пароль', '', f'<form class="form-stack" action="login--reset-notice.html">{field("Новий пароль", "password", "password", autocomplete="new-password", maxlength="128", hint="Від 8 до 128 символів.", error="Пароль має містити від 8 до 128 символів.")}<button class="btn btn-primary btn-block" type="submit">Зберегти пароль</button></form>' + pw_rule_note)),
         ('dead', 'Посилання не працює', auth_card('Новий пароль', 'Посилання не працює', '', alert('Посилання для скидання пароля недійсне або вже використане. Запросіть нове — лист прийде на вашу пошту.') + '<a class="btn btn-primary btn-block" href="password-forgot.html">Запросити нове посилання</a>')),
     ], title='Новий пароль')
     to_settings = '<a class="btn btn-primary" href="account.html">Перейти до налаштувань акаунта</a>'
@@ -524,13 +554,14 @@ def build():
         tfa = tfa or '''<p>Захист 2FA ще не ввімкнено.</p><div><a class="btn btn-primary" href="account--2fa-setup.html">Увімкнути 2FA</a></div>'''
         ro = {'readonly': True} if pending else {}
         pw_btn = (f'<button class="btn btn-primary" type="button" disabled>{spin}Зберігаємо…</button>' if pending else '<button class="btn btn-primary" type="submit">Змінити пароль</button>')
-        em_btn = (f'<button class="btn btn-secondary" type="button" disabled>{spin}Надсилаємо…</button>' if pending else '<button class="btn btn-secondary" type="submit">Змінити пошту</button>')
+        em_btn = (f'<button class="btn btn-primary" type="button" disabled>{spin}Надсилаємо…</button>' if pending else '<button class="btn btn-primary" type="submit">Змінити пошту</button>')
         pw_err = {'err': 'Поточний пароль неправильний.'}.get(pw, '')
         new_err = {'weak': 'Пароль недостатньо надійний.', 'same': 'Новий пароль має відрізнятися.'}.get(pw, '')
         pw_extra = pw_alerts.get(pw, '') or {'rate': alert('Забагато спроб. Спробуйте трохи пізніше.'),
                                              'uncertain': alert('Сервіс тимчасово недоступний. Спробуйте ще раз. Можливо, пароль уже змінено. Щоб перевірити, увійдіть новим паролем у приватному вікні…', 'warning')}.get(pw, '')
         em_err = {'err': 'Ця пошта вже використовується.', 'unverified': 'Спершу підтвердіть пошту.'}.get(em, '')
-        em_extra = em_ok if em == 'ok' else ({'rate': alert('Забагато спроб. Спробуйте трохи пізніше.')}.get(em, ''))
+        em_extra = em_ok if em == 'ok' else ''
+        em_err = em_err or ('Забагато спроб. Спробуйте трохи пізніше.' if em == 'rate' else '')
         return f'''<div class="page-head measure"><p class="eyebrow">Акаунт</p><h1>Налаштування акаунта</h1></div>
 <div class="settings-grid">
   <section class="card settings-card" aria-labelledby="pw-h">
@@ -545,7 +576,7 @@ def build():
   <section class="card settings-card" aria-labelledby="em-h">
     <div class="settings-card-head"><h2 id="em-h">Змінити електронну пошту</h2><p class="muted small">Поточна пошта: <b>olena@example.com</b></p></div>
     <form class="form-stack" action="account--email-sent.html">
-      {field('Нова електронна пошта', 'newmail', 'email', autocomplete='email', error=em_err, **ro)}
+      {field('Нова електронна пошта', 'newmail', 'email', autocomplete='email', error=em_err, **ro).replace(' aria-invalid="true"', '' if em == 'rate' else ' aria-invalid="true"')}
       {em_extra}
       <div>{em_btn}</div>
     </form>
@@ -555,7 +586,9 @@ def build():
     {tfa}
   </section>
 </div>'''
-    unknown_note = alert('Стан 2FA міг змінитися. Оновіть сторінку, щоб побачити поточний.', 'warning') + '<div><a class="btn btn-secondary" href="account--2fa-on.html">Оновити сторінку</a></div>'
+    unknown_alert = alert('Стан 2FA міг змінитися. Оновіть сторінку, щоб побачити поточний.', 'warning')
+    unknown_btn = '<a class="btn btn-secondary" href="account--2fa-on.html">Оновити сторінку</a>'
+    unknown_note = unknown_alert + f'<div>{unknown_btn}</div>'
 
     def setup(err='', unknown=False):
         cancel = '' if unknown else '<a class="btn btn-secondary" href="account.html">Скасувати</a>'
@@ -563,7 +596,8 @@ def build():
     <div class="qr" role="img" aria-label="QR-код для двофакторної автентифікації"></div>
     {field('Секрет для ручного налаштування', 'secret', textarea=True, readonly=True, required=False, value='JBSWY3DPEHPK3PXP')}
     <form class="form-stack" action="account--2fa-codes.html">{field('Код автентифікатора або резервний код', 'tfacode', inputmode='numeric', autocomplete='one-time-code', error=err)}
-    <div class="actions"><button class="btn btn-primary" type="submit">Підтвердити 2FA</button>{cancel}</div></form>{unknown_note if unknown else ''}'''
+    {unknown_alert if unknown else ''}
+    <div class="actions"><button class="btn btn-primary" type="submit">Підтвердити 2FA</button>{cancel}{unknown_btn if unknown else ''}</div></form>'''
     codes = ''.join(f'<li>{c}</li>' for c in ['7f3k-2m9q', 'p8x4-d1za', 'c6v0-r5ty', 'n2b8-h7we', 'q9s3-k4lu', 'z5m1-j8fo', 'e4w7-t2gi', 'u1r6-y9pa', 'h3n5-x0sd', 'b8c2-v6kl'])
     new_codes = ''.join(f'<li>{c}</li>' for c in ['m4t8-a2qe', 'w9d3-l6vb', 'k1s7-z0rn', 'g5y2-p8hc', 'r3j6-f1ux', 'x7b0-n4ow', 'v2e9-c5mi', 't6q1-h3ks', 'j8l4-d7ya', 'f0u5-s9gt'])
 
@@ -575,10 +609,11 @@ def build():
     <ol class="codes">{new_codes if new else codes}</ol>
     <div class="actions"><a class="btn btn-secondary" href="{nxt}">Скопіювати коди</a><a class="btn btn-primary" href="account--2fa-on.html">Готово</a></div>{res}'''
 
-    def enabled(regen_err='', dis_err=''):
+    def enabled(regen_err='', dis_err='', regen_note=''):
         return f'''<p class="callout callout-success" role="status">{ICON['check']}2FA увімкнено.</p>
     <form class="sub-form" action="account--2fa-new-codes.html"><h3>Резервні коди</h3><p class="muted small">Нові коди замінять попередні.</p>
       {field('Код автентифікатора або резервний код', 'regen', inputmode='numeric', autocomplete='one-time-code', error=regen_err)}
+      {regen_note}
       <div><button class="btn btn-secondary" type="submit">Отримати нові резервні коди</button></div></form>
     <form class="sub-form" action="account.html"><h3>Вимкнути 2FA</h3>
       {field('Поточний пароль', 'dpw', 'password', autocomplete='current-password')}
@@ -603,7 +638,7 @@ def build():
         ('2fa-copy-failed', '2FA: не вдалося скопіювати', account(tfa=recovery(copied='fail'))),
         ('2fa-on', '2FA увімкнено', account(tfa=enabled())),
         ('2fa-on-errors', '2FA увімкнено: помилки кодів', account(tfa=enabled('Резервний код неправильний.', 'Код автентифікатора неправильний.'))),
-        ('2fa-regen-uncertain', '2FA: нові коди, результат невідомий', account(tfa=regen_uncertain + enabled())),
+        ('2fa-regen-uncertain', '2FA: нові коди, результат невідомий', account(tfa=enabled(regen_note=regen_uncertain))),
         ('2fa-new-codes', '2FA: нові резервні коди', account(tfa=recovery(new=True))),
         ('2fa-new-copied', '2FA: нові коди скопійовано', account(tfa=recovery(new=True, copied='ok'))),
         ('2fa-unknown', '2FA: стан невідомий', account(tfa=unknown_note)),
@@ -626,13 +661,15 @@ def build():
         ('banner-sending', 'Банер: надсилаємо', banner(sending) + hero, stu()),
         ('banner-sent', 'Банер: запит прийнято', banner(result=alert('Запит прийнято. Якщо прийде новий лист, відкрийте посилання з нього. Якщо посилання не спрацює або листа немає кілька хвилин, перевірте спам і запросіть лист ще раз.', 'success')) + hero, stu()),
         ('banner-rate-limited', 'Банер: забагато спроб', banner(result=alert('Забагато спроб. Спробуйте трохи пізніше.')) + hero, stu()),
-        ('banner-session-ended', 'Банер: сеанс завершився', banner(result=alert('Сеанс завершився. Увійдіть, щоб надіслати лист знову.') + '<div><a class="btn btn-secondary" href="login.html">Увійти</a></div>') + hero, stu()),
+        ('banner-session-ended', 'Банер: сеанс завершився', banner('<a class="btn btn-secondary" href="login.html">Увійти</a><a class="btn btn-quiet" href="shell--banner-closed.html">Закрити</a>',
+                                                                   result=alert('Сеанс завершився. Увійдіть, щоб надіслати лист знову.') +
+                                                                   '<p class="proto-note muted small">Прототип: пропозиція аудиту Р-011/Р-012: у продукті банер лишає «Надіслати лист знову», а «Увійти» — посилання під повідомленням (SCREENS, ResendResult); тут «Увійти» стоїть у зоні дій замість повторного надсилання.</p>') + hero, stu()),
         ('banner-failed', 'Банер: лист не надіслано', banner(result=alert('Не вдалося надіслати лист. Спробуйте ще раз.')) + hero, stu()),
         ('banner-closed', 'Банер закрито', hero, stu()),
         ('menu', 'Компактне меню відкрито (студент)', hero, stu(after_main=open_menu)),
         ('menu-guest', 'Компактне меню відкрито (гість)', hero, {**home_t, 'after_main': open_menu}),
         ('signing-out', 'Виходимо…', hero, stu(shell_state='signing-out')),
-        ('signout-failed', 'Вихід не підтверджено', hero, {**home_t, 'after_main': toast_x}),
+        ('signout-failed', 'Вихід не підтверджено', hero, stu(shell_state='signout-failed')),
     ], title='Оболонка')
 
     # ------------------------------------------------------------ global states
@@ -645,5 +682,5 @@ def build():
         ('error', 'Помилка сторінки', status_page('', 'Не вдалося відкрити сторінку', 'Оновіть сторінку, щоб спробувати ще раз.', '<a class="btn btn-primary" href="not-found--error.html">Спробувати ще раз</a><a class="btn btn-secondary" href="home.html">На головну</a>', alert=True)),
         ('session-pending', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3, h1='Перевіряємо сеанс')),
         ('session-failed', 'Сеанс не перевірено', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="not-found--session-failed.html">Спробувати ще раз</a>', h='h1')),
-        ('signout-failed', 'Вихід не підтверджено', status_page('', 'Сторінку не знайдено', hint, '<a class="btn btn-primary" href="catalog.html">Перейти до каталогу</a>', label='404'), {'after_main': toast}),
+        ('signout-failed', 'Вихід не підтверджено', '', {'shell_state': 'signout-failed', 'viewer': 'student', 'title': 'Вихід не підтверджено — CourseForge'}),
     ], title='Сторінку не знайдено')

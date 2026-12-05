@@ -41,9 +41,10 @@
       <div class="field"><label for="name">Ім’я</label><input class="input" type="text" id="name" required autocomplete="name" maxlength="100"></div>
       <div class="field"><label for="email">Електронна пошта</label><input class="input" type="email" id="email" placeholder="you@example.com" required autocomplete="email" maxlength="254"></div>
       
-      <div class="field"><label for="password">Пароль</label><input class="input" type="password" id="password" required autocomplete="new-password" maxlength="128"></div>
+      <div class="field"><label for="password">Пароль</label><input class="input" type="password" id="password" required autocomplete="new-password" maxlength="128" aria-describedby="password-hint"><p class="field-hint" id="password-hint">Від 8 до 128 символів.</p></div>
       <button class="btn btn-primary btn-block" type="submit">Зареєструватися</button>
     </form>
+    <p class="proto-note muted small">Прототип: пропозиція аудиту Р-018: у продукті підказки з правилом пароля немає (SCREENS, ч. 1 §13 п. 6), а помилка звучить «Пароль не відповідає вимогам.»; тут правило видно до відправки, а помилка його називає.</p>
     <p class="muted small center">Вже маєте обліковий запис? <a href="login.html">Увійти</a></p>
   </section>
 </div>

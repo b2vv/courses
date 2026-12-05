@@ -20,13 +20,13 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
-    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet signout" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     
     <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
     <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
       <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
       <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
-      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary signout" href="../client/shell--signing-out.html">Вийти</a>
       <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
     </dialog>
   </div>
@@ -62,10 +62,10 @@
           </div>
         </div>
         <nav class="lesson-bar" aria-label="Навігація уроками">
-          <a class="neighbour" href="lesson--locked-21.html"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>Пакет context на практиці<span class="chip chip-neutral">Після покупки</span></a>
-          <span class="muted">Урок 2.2 з 8</span>
+          <a class="neighbour prev" href="lesson--locked-21.html"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>Пакет context на практиці<span class="chip chip-neutral">Після покупки</span></a>
+          <span class="muted lesson-count">Урок&nbsp;2.2 з&nbsp;8</span>
           <span class="grow"></span>
-          <a class="neighbour" href="lesson--locked-31.html"><span class="sr-only">Наступний урок: </span>Worker pool<span class="chip chip-neutral">Після покупки</span> <span aria-hidden="true">→</span></a>
+          <a class="neighbour next" href="lesson--locked-31.html"><span class="sr-only">Наступний урок: </span>Worker pool<span class="chip chip-neutral">Після покупки</span> <span aria-hidden="true">→</span></a>
         </nav>
         <details class="keys">
           <summary>Клавіші плеєра</summary>
@@ -99,8 +99,7 @@
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <button class="btn btn-quiet" type="button" disabled>Додати момент 0:01</button>
-              <span class="grow"></span>
+              <div class="composer-moment"><button class="btn btn-quiet" type="button" disabled>Додати момент 0:01</button></div>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
           </div>
@@ -128,19 +127,19 @@
         <p class="outline-module">01 · Основи конкурентності</p>
         <ol>
           <li><a class="outline-lesson" href="lesson--preview.html"><span class="state-dot" aria-hidden="true"></span><span>1.1 Горутини і планувальник Go<span class="tags"><span class="chip chip-outline">Відкритий урок</span></span></span></a></li>
-          <li><a class="outline-lesson" href="lesson--locked.html"><span class="state-dot locked" aria-hidden="true"></span><span>1.2 Канали: буферизовані й небуферизовані<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
-          <li><a class="outline-lesson" href="lesson--locked-13.html"><span class="state-dot locked" aria-hidden="true"></span><span>1.3 select і таймаути<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--locked.html"><span class="state-dot is-locked" aria-hidden="true"></span><span>1.2 Канали: буферизовані й небуферизовані<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--locked-13.html"><span class="state-dot is-locked" aria-hidden="true"></span><span>1.3 select і таймаути<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
         </ol>
         <p class="outline-module">02 · Контекст і скасування</p>
         <ol>
-          <li><a class="outline-lesson" href="lesson--locked-21.html"><span class="state-dot locked" aria-hidden="true"></span><span>2.1 Пакет context на практиці<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--locked-21.html"><span class="state-dot is-locked" aria-hidden="true"></span><span>2.1 Пакет context на практиці<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
           <li><a class="outline-lesson" href="lesson--preview-22.html" aria-current="page"><span class="state-dot" aria-hidden="true"></span><span>2.2 Graceful shutdown HTTP-сервера<span class="tags"><span class="chip chip-outline">Відкритий урок</span><span class="chip">Поточний урок</span></span></span></a></li>
         </ol>
         <p class="outline-module">03 · Патерни</p>
         <ol>
-          <li><a class="outline-lesson" href="lesson--locked-31.html"><span class="state-dot locked" aria-hidden="true"></span><span>3.1 Worker pool<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
-          <li><a class="outline-lesson" href="lesson--locked-32.html"><span class="state-dot locked" aria-hidden="true"></span><span>3.2 Pipeline і fan-out/fan-in<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
-          <li><a class="outline-lesson" href="lesson--locked-33.html"><span class="state-dot locked" aria-hidden="true"></span><span>3.3 Пошук гонок даних з -race<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--locked-31.html"><span class="state-dot is-locked" aria-hidden="true"></span><span>3.1 Worker pool<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--locked-32.html"><span class="state-dot is-locked" aria-hidden="true"></span><span>3.2 Pipeline і fan-out/fan-in<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
+          <li><a class="outline-lesson" href="lesson--locked-33.html"><span class="state-dot is-locked" aria-hidden="true"></span><span>3.3 Пошук гонок даних з -race<span class="tags"><span class="chip chip-neutral">Після покупки</span></span></span></a></li>
         </ol>
       </div>
     </nav>

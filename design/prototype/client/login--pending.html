@@ -20,19 +20,27 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
-    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
+    <div class="header-end header-wide"><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    
     <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
     <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
       <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
       <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
+      
       <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
     </dialog>
   </div>
 </header>
 <main id="main" class="site-main shell page-container" tabindex="-1">
-<div class="auth-wrap"><section class="card auth-card"><h1 class="sr-only">Вхід у кабінет</h1><div class="skeleton-block" role="status" aria-busy="true"><span class="sr-only">Перевіряємо сеанс</span><span class="skeleton" style="inline-size:90%"></span><span class="skeleton" style="inline-size:70%"></span><span class="skeleton" style="inline-size:80%"></span><p class="muted small" aria-hidden="true">Перевіряємо сеанс</p></div></section></div>
+<p class="proto-note muted small">Прототип: пропозиція аудиту Р-015: у продукті шапка гостя має «Увійти» і на сторінці входу (SCREENS, оболонка, п. 2–3); тут другого «Увійти» в шапці немає.</p>
+<div class="auth-wrap">
+  <section class="card auth-card" aria-busy="true">
+    <p class="eyebrow">Кабінет студента</p>
+    <h1>Вхід у кабінет</h1>
+    <p class="muted">Введіть пошту та пароль, щоб продовжити навчання.</p>
+    <div class="form-stack" aria-hidden="true"><div class="field"><span class="skeleton sk-line" style="inline-size:9rem"></span><span class="skeleton sk-input"></span></div><div class="field"><span class="skeleton sk-line" style="inline-size:4rem"></span><span class="skeleton sk-input"></span></div><span class="skeleton sk-input"></span><p class="action-slot muted small" role="status"><span class="spinner" aria-hidden="true"></span>Перевіряємо сеанс</p></div><p class="muted small center" aria-hidden="true"><span class="skeleton sk-line" style="inline-size:16rem"></span></p>
+  </section>
+</div><p class="proto-note muted small">Прототип: пропозиція аудиту Р-016: у продукті тут скелетон на всю ширину сторінки (SCREENS, ProtectedRouteStates); тут — та сама картка, що й у готової сторінки.</p>
 </main>
 <footer class="site-footer">
   <div class="shell footer-row">

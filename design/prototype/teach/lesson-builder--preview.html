@@ -12,7 +12,7 @@
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Редактор уроку (кабінет викладача)</span>
-  <nav aria-label="Стани екрана"><a href="lesson-builder.html">Редактор</a><a href="lesson-builder--dirty.html">Незбережені зміни</a><a href="lesson-builder--saved.html">Чернетку збережено</a><a href="lesson-builder--published.html">Урок опубліковано</a><a href="lesson-builder--preview.html" aria-current="page">Перегляд</a><a href="lesson-builder--empty.html">Порожній урок</a><a href="lesson-builder--preview-empty.html">Перегляд порожнього уроку</a><a href="lesson-builder--image-uploading.html">Зображення завантажується</a><a href="lesson-builder--image-column.html">Зображення завантажено + колонка-зображення</a><a href="lesson-builder--link.html">Додати посилання (коректна адреса)</a><a href="lesson-builder--link-invalid.html">Посилання: некоректна адреса</a><a href="lesson-builder--link-added.html">Посилання додано · курсор у посиланні</a><a href="lesson-builder--link-removed.html">Посилання видалено</a><a href="lesson-builder--conflict.html">Конфлікт</a><a href="lesson-builder--image-error.html">Помилка зображення</a><a href="lesson-builder--loading.html">Завантаження</a><a href="lesson-builder--error.html">Помилка</a><a href="lesson-builder--lesson-channels.html">Інший урок: Канали: буферизовані й небуферизовані</a><a href="lesson-builder--lesson-select.html">Інший урок: select і таймаути</a><a href="lesson-builder--lesson-context.html">Інший урок: Пакет context на практиці</a><a href="lesson-builder--lesson-shutdown.html">Інший урок: Graceful shutdown HTTP-сервера</a><a href="lesson-builder--lesson-nethttp.html">Інший урок: net/http без фреймворків</a><a href="lesson-builder--lesson-sql.html">Інший урок: database/sql і пули з’єднань</a><a href="lesson-builder--forbidden.html">Чужий урок (немає прав)</a><a href="lesson-builder--no-course-access.html">Немає доступу до курсу</a><a href="lesson-builder--messages.html">Усі повідомлення</a></nav>
+  <nav aria-label="Стани екрана"><a href="lesson-builder.html">Редактор</a><a href="lesson-builder--dirty.html">Незбережені зміни</a><a href="lesson-builder--saved.html">Чернетку збережено</a><a href="lesson-builder--published.html">Урок опубліковано</a><a href="lesson-builder--preview.html" aria-current="page">Перегляд</a><a href="lesson-builder--empty.html">Порожній урок</a><a href="lesson-builder--preview-empty.html">Перегляд порожнього уроку</a><a href="lesson-builder--image-uploading.html">Зображення завантажується</a><a href="lesson-builder--image-column.html">Зображення завантажено + колонка-зображення</a><a href="lesson-builder--link.html">Додати посилання (коректна адреса)</a><a href="lesson-builder--link-invalid.html">Посилання: некоректна адреса</a><a href="lesson-builder--link-added.html">Посилання додано · курсор у посиланні</a><a href="lesson-builder--link-removed.html">Посилання видалено</a><a href="lesson-builder--conflict.html">Конфлікт</a><a href="lesson-builder--image-error.html">Помилка зображення (у блоці зображення)</a><a href="lesson-builder--loading.html">Завантаження</a><a href="lesson-builder--error.html">Помилка</a><a href="lesson-builder--lesson-channels.html">Інший урок: Канали: буферизовані й небуферизовані</a><a href="lesson-builder--lesson-select.html">Інший урок: select і таймаути</a><a href="lesson-builder--lesson-context.html">Інший урок: Пакет context на практиці</a><a href="lesson-builder--lesson-shutdown.html">Інший урок: Graceful shutdown HTTP-сервера</a><a href="lesson-builder--lesson-nethttp.html">Інший урок: net/http без фреймворків</a><a href="lesson-builder--lesson-sql.html">Інший урок: database/sql і пули з’єднань</a><a href="lesson-builder--forbidden.html">Чужий урок (немає прав)</a><a href="lesson-builder--no-course-access.html">Немає доступу до курсу</a><a href="lesson-builder--messages.html">Усі повідомлення</a></nav>
   <span class="muted">Лише темна тема</span>
 </div>
 <div class="page-part">
@@ -42,7 +42,7 @@
           <ul>
             <li><b>G</b> — горутина: функція й її стек;</li>
             <li><b>M</b> — потік операційної системи;</li>
-            <li><b>P</b> — логічний процесор, кількість задає <code>GOMAXPROCS</code>.</li>
+            <li><b>P</b> — логічний процесор, кількість задає <span class="nowrap"><code>GOMAXPROCS</code>.</span></li>
           </ul>
           <figure class="figure">
             <img class="figure-img" src="../assets/gmp-scheduler.svg" alt="Схема: три логічні процесори P, у кожного своя черга горутин G, і кожен прив’язаний до потоку операційної системи M" width="520" height="170">
@@ -50,7 +50,7 @@
           </figure>
           <div class="task">
             <span class="task-label">Завдання</span>
-            <p>Запустіть програму з <code>GODEBUG=schedtrace=1000</code> і порівняйте вивід за <code>GOMAXPROCS=1</code> та <code>GOMAXPROCS=4</code>.</p>
+            <p>Запустіть програму з&nbsp;<code>GODEBUG=schedtrace=1000</code> і&nbsp;порівняйте вивід за&nbsp;<code>GOMAXPROCS=1</code> та&nbsp;<span class="nowrap"><code>GOMAXPROCS=4</code>.</span></p>
           </div>
         </div></div>
 </main>

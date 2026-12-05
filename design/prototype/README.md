@@ -25,8 +25,7 @@ Every screen's first file is its main state; the dark strip on top lists the oth
 
 ### What is shown as a gap (SCREENS.md §D/§E), not designed away
 
-- `/teach` index: an empty work area (state «/teach без курсу»), as in the product.
-- Instructor «Доступ» tab: empty, as in the product.
+- `/teach` index and the instructor «Доступ» tab are empty in the product. Since the audit fixes (2026-12-05, `AUDIT-2026-12-04.md` Р-066, Р-078) the prototype proposes an «Оберіть курс» state and an «Доступ видає адміністратор» explanation, each labelled on the page as a proposal.
 - Refund cards show raw course/user ids, no pagination; destructive actions without a confirm stay without one (user delete, comment remove, review remove, roster block, refund/decline).
 - Analytics trend has no error state; only the empty window is shown.
 - The lesson document builder has no link back to the course editor.
@@ -102,3 +101,7 @@ Playwright Chromium, `file://`, pages: catalog, course, lesson, map; 1440, 1024,
 - **P1** the direction as composed here — yes, or what to change?
 - **P2** typeface: system stack (as the brief says) or Inter as in the app (a font file in the prototype folder)?
 - **P3** `/teach` and `/admin` stay dark-only (as `SCREENS.md` §C) in the prototype?
+
+## Audit fixes (2026-12-05, owner: «Усе, крім сумніву»)
+
+Every item of [`AUDIT-2026-12-04.md`](AUDIT-2026-12-04.md) except the 11 «Під сумнівом» items is fixed: shared causes in the `audit 2026-12-04 · shared causes` CSS section, area fixes in the `audit client / learn / teach / admin` sections and the area generators. Where a fix shows behaviour or copy that differs from `SCREENS.md` (for example sign-out not confirmed, no retry on a permission refusal, the revoked report card), the page labels it as an audit proposal. The «Під сумнівом» items are unchanged.

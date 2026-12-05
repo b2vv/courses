@@ -132,6 +132,15 @@ def build():
         assert PLAYER_RE.search(body)
         return PLAYER_RE.sub(lambda _m: html, body, count=1)
 
+    def proposal(item, product):
+        """A visible note on a state that departs from SCREENS.md because an audit item asked for it."""
+        return f'<p class="proto-note muted small">Прототип: пропозиція аудиту {item} — у продукті {product}</p>'
+
+    def note_after_bar(body, note):  # the note sits right under the player / video box and its lesson bar
+        m = BAR_RE.search(body)
+        assert m
+        return body[:m.end()] + '\n        ' + note + body[m.end():]
+
     # ------------------------------------------------------------ outline and neighbours
     def files(course, mode):
         return course['buy'] if mode == 'buy' else course[mode]
@@ -150,7 +159,7 @@ def build():
             lis = []
             for c, t in ls:
                 locked = mode == 'nonmember' and c not in course['preview']
-                dot = ' done' if (mode == 'member' and c in course['watched']) else (' locked' if locked else '')
+                dot = ' done' if (mode == 'member' and c in course['watched']) else (' is-locked' if locked else '')
                 tags = []
                 if mode == 'member' and c in course['watched']:
                     tags.append('<span class="chip chip-success">Переглянуто</span>')
@@ -181,12 +190,12 @@ def build():
         parts = []
         if i > 0:
             c, t = lessons[i - 1]
-            parts.append(f'<a class="neighbour" href="{fm[c]}"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>{t}{tag(c)}</a>')
-        parts.append(f'<span class="muted">Урок {code} з {len(lessons)}</span>')
+            parts.append(f'<a class="neighbour prev" href="{fm[c]}"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>{t}{tag(c)}</a>')
+        parts.append(f'<span class="muted lesson-count">Урок&nbsp;{code} з&nbsp;{len(lessons)}</span>')
         parts.append('<span class="grow"></span>')
         if i < len(lessons) - 1:
             c, t = lessons[i + 1]
-            parts.append(f'<a class="neighbour" href="{fm[c]}"><span class="sr-only">Наступний урок: </span>{t}{tag(c)} <span aria-hidden="true">→</span></a>')
+            parts.append(f'<a class="neighbour next" href="{fm[c]}"><span class="sr-only">Наступний урок: </span>{t}{tag(c)} <span aria-hidden="true">→</span></a>')
         return '<nav class="lesson-bar" aria-label="Навігація уроками">\n          ' + '\n          '.join(parts) + '\n        </nav>'
 
     # ------------------------------------------------------------ transcript
@@ -243,11 +252,11 @@ def build():
 
     def comment(av, who, date, body, *, moment=None, edited=False, acts='', after='', replies='', seek=True, cls='comment', cid=''):
         mh = moment_html(moment, seek) if moment else ''
-        ed = '<span class="muted">змінено</span>' if edited else ''
+        ed = '<span class="muted">змінено</span>' if edited else ''  # kept on one line with the date (Р-004)
         idattr = f' id="{cid}" tabindex="-1"' if cid else ''
         a = f'\n              <div class="comment-acts">{acts}</div>' if acts else ''
         return (f'<li class="{cls}"{idattr}>\n            <span class="avatar" aria-hidden="true">{av}</span>\n            <div class="comment-body">\n'
-                f'              <div class="comment-head"><span class="who">{who}</span><time class="muted" datetime="2026-12-02">{date}</time>{ed}{mh}</div>\n'
+                f'              <div class="comment-head"><span class="who">{who}</span><span class="comment-date"><time class="muted" datetime="2026-12-02">{date}</time>{ed}</span>{mh}</div>\n'
                 f'              {body}{a}{after}{replies}\n            </div>\n          </li>')
 
     def q(href, text, extra=''):
@@ -289,8 +298,7 @@ def build():
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"{ta_attrs}>{text}</textarea>
             <div class="composer-tools">
-              {mom}
-              <span class="grow"></span>
+              {f'<div class="composer-moment">{mom}</div>' if mom else ''}
               {submit}
             </div>
           </div>
@@ -445,7 +453,7 @@ def build():
         <span class="state-icon">{ICON['lock']}</span>
         <h2 id="locked-h">Урок після покупки</h2>
         <p class="muted">Цей урок відкриється після покупки курсу. Відкриті уроки можна дивитися вже зараз.</p>{pr}
-        <div>{b}</div>{er}
+        <div class="locked-action">{b}</div>{er}
       </section>'''
 
     # ------------------------------------------------------------ one lesson page
@@ -501,10 +509,10 @@ def build():
             b = replace_sec(b, 'materials-h', '''      <section class="section measure" aria-labelledby="materials-h">
         <h2 id="materials-h">Матеріали уроку</h2>
         <div class="prose">
-          <p>Небуферизований канал передає значення лише тоді, коли відправник і отримувач зустрілися. Буферизований приймає до <code>cap</code> значень без отримувача.</p>
+          <p>Небуферизований канал передає значення лише тоді, коли відправник і отримувач зустрілися. Буферизований приймає до&nbsp;<code>cap</code> значень без отримувача.</p>
           <div class="task">
             <span class="task-label">Завдання</span>
-            <p>Перепишіть приклад із <code>make(chan int)</code> на <code>make(chan int, 3)</code> і поясніть, чому програма більше не блокується.</p>
+            <p>Перепишіть приклад із&nbsp;<code>make(chan int)</code> на&nbsp;<code>make(chan&nbsp;int,&nbsp;3)</code> і поясніть, чому програма більше не блокується.</p>
           </div>
         </div>
       </section>''')
@@ -545,8 +553,8 @@ def build():
         c = chrome(**kw) if chrome_on else ''
         return set_player(body or base, player(c, overlay=overlay, glyph=glyph, stage_link=stage_link, cls=cls))
 
-    def player_error(text):
-        return f'<div class="player-msg" role="alert"><p>{text}</p><a class="btn btn-secondary" href="lesson--starting.html">Почати перегляд знову</a></div>'
+    def player_error(text, retry='Почати перегляд знову'):
+        return f'<div class="player-msg" role="alert"><p>{text}</p><a class="btn btn-secondary" href="lesson--starting.html">{retry}</a></div>'
 
     spinner = '<span class="player-spinner" role="status"><span class="sr-only">Завантаження</span></span>'
 
@@ -563,13 +571,13 @@ def build():
     def settings_menu(no_captions=False):
         audio = ('<button role="menuitemradio" aria-checked="false">Українська</button><button role="menuitemradio" aria-checked="true">English</button>' if no_captions else
                  '<button role="menuitemradio" aria-checked="true">Українська</button><button role="menuitemradio" aria-checked="false">English</button>')
-        cap = ('<p class="menu-note">Субтитри: немає для цієї доріжки</p>' if no_captions else
+        cap = ('<p class="menu-switch"><span>Субтитри<span class="sr-only">:</span></span><span class="menu-note">немає для цієї доріжки</span></p>' if no_captions else
                '<label class="menu-switch"><span>Субтитри</span><input type="checkbox" role="switch"></label>')
         return f'''<div class="player-menu card" role="menu" aria-label="Налаштування">
               <p class="menu-label">Швидкість</p>
               <div class="menu-radios" role="group" aria-label="Швидкість"><button role="menuitemradio" aria-checked="false">0.75×</button><button role="menuitemradio" aria-checked="true">1×</button><button role="menuitemradio" aria-checked="false">1.25×</button><button role="menuitemradio" aria-checked="false">1.5×</button><button role="menuitemradio" aria-checked="false">2×</button></div>
               <p class="menu-label">Якість</p>
-              <div class="menu-radios" role="group" aria-label="Якість"><button role="menuitemradio" aria-checked="true">Автоматично</button><button role="menuitemradio" aria-checked="false">1080p</button><button role="menuitemradio" aria-checked="false">720p</button><button role="menuitemradio" aria-checked="false">360p</button></div>
+              <div class="menu-radios menu-quality" role="group" aria-label="Якість"><button role="menuitemradio" aria-checked="true">Автоматично</button><button role="menuitemradio" aria-checked="false">1080p</button><button role="menuitemradio" aria-checked="false">720p</button><button role="menuitemradio" aria-checked="false">360p</button></div>
               <p class="menu-label">Аудіо</p>
               <div class="menu-radios" role="group" aria-label="Аудіо">{audio}</div>
               {cap}
@@ -580,12 +588,17 @@ def build():
     fs_layer = ('<div class="fs-layer" role="region" aria-label="Відео на весь екран"><div class="lesson-col">' +
                 player(chrome(play='playing', fs=True), stage_link='lesson.html') +
                 '</div></div><script>document.querySelector(\'.page-part\').inert=true;</script>')
-    pip_window = '<div class="pip-window" aria-hidden="true"><span class="pip-frame"></span></div>'
+    pip_window = ('<p class="pip-note">Відео відтворюється в окремому вікні «картинка в картинці»</p>'
+                  '<span class="pip-window" aria-hidden="true"></span>')
 
     # video / document / gate
     def video_msg(error=False):
-        box = error_state('Не вдалося підготувати відео.', '', '') if error else empty_state('Відео готується до перегляду.', '', '', icon='info')
+        box = (error_state('Не вдалося підготувати відео.', 'Матеріали й обговорення уроку нижче доступні. Можна перейти до наступного уроку й повернутися до цього пізніше.',
+                           '<a class="btn btn-secondary" href="lesson--l12.html">Наступний урок</a>')
+               if error else empty_state('Відео готується до перегляду.', '', '', icon='info'))
         b = PLAYER_RE.sub(lambda _m: box, base, count=1)
+        if error:
+            b = note_after_bar(b, proposal('Р-051', 'тут лише заголовок «Не вдалося підготувати відео.» без пояснення й без дії (SCREENS 2.3).'))
         return replace_sec(b, 'transcript-heading', '')
 
     doc_only = replace_sec(base, 'transcript-heading', '')
@@ -640,7 +653,7 @@ def build():
         return replace_sec(base, 'own-review-h', html)
     edited_text = 'Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити. Бракує лише розділу про профілювання.'
     corrected_text = 'Корисний курс: короткі уроки й задача після кожного.'
-    saved_status = '\n          <p class="muted small" role="status">' + ICON['check'] + 'Відгук збережено</p>'
+    saved_status = '\n          <p class="muted small status-line" role="status">' + ICON['check'] + 'Відгук збережено</p>'
     # static limit: choosing stars / typing does not enable «Зберегти»; the corrected form is its own snapshot
     corrected_link = '\n          <p class="field-hint">Приклад: <a href="lesson--r-corrected.html">оцінку обрано, текст виправлено</a> — кнопка «Зберегти» стає активною.</p>'
 
@@ -657,7 +670,7 @@ def build():
         ('starting', 'Запускаємо…', with_player(play='starting', overlay=spinner)),
         ('buffering', 'Буферизація', with_player(overlay=spinner, buffered=37, **playing_kw)),
         ('muted', 'Звук вимкнено', with_player(muted=True, **playing_kw)),
-        ('pip', 'Картинка в картинці', with_player(pip=True, cls='is-pip', **playing_kw), {'after_main': pip_window}),
+        ('pip', 'Картинка в картинці', note_after_bar(with_player(pip=True, cls='is-pip', overlay=pip_window, **playing_kw), proposal('Р-047', 'вікно «картинка в картинці» відкриває браузер окремо від сторінки; тут його намальовано в кадрі плеєра з підписом, щоб воно не закривало зміст курсу й шапку.'))),
         ('fullscreen', 'На весь екран', with_player(**playing_kw), {'after_main': fs_layer}),
         ('settings', 'Меню налаштувань', with_player(settings_open=True, overlay=settings_menu())),
         ('settings-no-captions', 'Налаштування: доріжка без субтитрів', with_player(settings_open=True, overlay=settings_menu(True))),
@@ -666,7 +679,7 @@ def build():
         ('ended', 'Кінець · без наступного', with_player(pos='11:30', val=690, overlay='<a class="player-replay" href="lesson--playing.html">' + REPLAY + 'Переглянути знову</a>')),
         ('taken-over', 'Збій: інший пристрій', with_player(chrome_on=False, overlay=player_error('Відео відтворюється на іншому пристрої.'))),
         ('denied', 'Збій: доступ зупинено', with_player(chrome_on=False, overlay=player_error('Перегляд зупинено. Курс більше недоступний.'))),
-        ('unavailable', 'Збій: відео недоступне', with_player(chrome_on=False, overlay=player_error('Відео зараз недоступне.'))),
+        ('unavailable', 'Збій: відео недоступне', note_after_bar(with_player(chrome_on=False, overlay=player_error('Відео зараз недоступне.', 'Спробувати знову')), proposal('Р-050', 'під «Відео зараз недоступне.» стоїть та сама кнопка «Почати перегляд знову», що й для інших збоїв перегляду (SCREENS 2.3).'))),
         ('processing', 'Відео готується', video_msg()),
         ('video-failed', 'Відео не підготовлено', video_msg(True)),
         ('document', 'Урок-документ без відео', doc_only),
@@ -806,9 +819,9 @@ def build():
         blocked = ('<span class="chip chip-warning">Доступ обмежено</span><p class="muted small" role="status">Доступ до контенту відкрито, участь в обговореннях обмежено</p>' if state == 'blocked' else '')
         if soon:
             return f'<li class="card ml-card"><h2><a href="{href}">{title}</a></h2>{blocked}<span class="chip chip-neutral">Скоро буде</span></li>'
-        body = (f'<div class="progress-row"><span class="small">Прогрес курсу</span><span class="small muted num">{progress}% пройдено</span></div>'
+        body = (f'<div class="ml-foot"><div class="progress-row"><span class="small">Прогрес курсу</span><span class="small muted num">{progress}% пройдено</span></div>'
                 f'<span class="progress" role="progressbar" aria-label="Прогрес курсу" aria-valuenow="{progress}" aria-valuemin="0" aria-valuemax="100"><span style="inline-size:{progress}%"></span></span>'
-                f'<a class="btn btn-primary" href="{href}">{"Продовжити" if progress else "Почати"}<span class="sr-only">: {title}</span></a>')
+                f'<a class="btn btn-primary" href="{href}">{"Продовжити" if progress else "Почати"}<span class="sr-only">: {title}</span></a></div>')
         return f'<li class="card ml-card"><h2><a href="{href}">{title}</a></h2>{blocked}{body}</li>'
     head = '<div class="page-head"><h1>Моє навчання</h1></div>'
     cards = ('<ul class="course-grid ml-grid">' + ml_card(GO['title'], 'lesson--l12.html', progress=38) +
@@ -816,19 +829,21 @@ def build():
              ml_card('Системний дизайн на практиці', 'course-entry.html', soon=True) + '</ul>')
     screen('learn/my-learning', 'Моє навчання', [
         ('', 'Курси', head + cards),
-        ('empty', 'Ще немає курсів', head + empty_state('Моє навчання', 'Ви ще не записалися на жоден курс.', '<a class="btn btn-primary" href="../client/catalog.html">Переглянути курси</a>')),
-        ('pending', 'Перевіряємо сеанс', skeleton('Перевіряємо сеанс', 3, h1='Моє навчання')),
+        ('empty', 'Ще немає курсів', head + empty_state('Курсів поки немає', 'Ви ще не записалися на жоден курс.', '<a class="btn btn-primary" href="../client/catalog.html">Переглянути курси</a>') +
+         proposal('О-1', 'заголовок цієї картки «Моє навчання» — такий самий, як заголовок сторінки (SCREENS 2, «Моє навчання»).')),
+        ('pending', 'Перевіряємо сеанс', head + '<div class="ml-pending">' + skeleton('Перевіряємо сеанс', 3) + '</div>'),
         ('error', 'Сеанс не перевірено', error_state('Не вдалося перевірити сеанс', 'Оновіть сторінку або спробуйте ще раз.', '<a class="btn btn-secondary" href="my-learning--error.html">Спробувати ще раз</a>', h='h1')),
     ], area='learn', viewer='student', current='learn', title='Моє навчання')
 
     # --- course entry / recovery / denied
     screen('learn/course-entry', 'Вхід у курс', [
         ('', 'Уроки ще готуються', status_page('', 'Системний дизайн на практиці', 'Уроки цього курсу ще готуються', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>')),
-        ('empty', 'Навчання ще не відкрито', empty_state('Ваше навчання', 'Курси з’являться тут після відкриття навчального доступу.', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>', h='h1')),
+        ('empty', 'Навчання ще не відкрито', status_page('', 'Postgres: індекси й плани запитів', 'Відкритих уроків цього курсу для вас ще немає. Вони з’являться тут після відкриття навчального доступу.', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>', label='Вхід у курс') +
+         proposal('Р-041', 'тут без назви курсу: заголовок «Ваше навчання» і текст «Курси з’являться тут після відкриття навчального доступу.» (SCREENS 2.1).')),
         ('denied', 'Немає доступу', empty_state('Немає доступу до курсу', 'Цей курс недоступний для вашого облікового запису.', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>', icon='lock', h='h1')),
         ('changed', 'Програма змінилася', '''<section class="status-page"><h1>Програма курсу змінилася</h1><p class="lede">Відкрийте безкоштовний урок із поточної програми.</p>
   <ul class="rule-list preview-list"><li><a href="lesson--preview.html">Горутини і планувальник Go · Основи конкурентності</a></li><li><a href="lesson--preview-22.html">Graceful shutdown HTTP-сервера · Контекст і скасування</a></li></ul>
   <div class="actions"><a class="btn btn-secondary" href="../client/course--buy.html">До сторінки курсу</a></div></section>'''),
-        ('changed-none', 'Безкоштовних уроків немає', status_page('', 'Програма курсу змінилася', 'Зараз у курсі немає безкоштовних уроків', '<a class="btn btn-secondary" href="../client/course--buy.html">До сторінки курсу</a>')),
+        ('changed-none', 'Безкоштовних уроків немає', status_page('', 'Програма курсу змінилася', 'Зараз у курсі немає безкоштовних уроків', '<a class="btn btn-primary" href="../client/course--buy.html">До сторінки курсу</a>')),
         ('unavailable', 'Курс недоступний', status_page('', 'Курс більше недоступний', '', '<a class="btn btn-primary" href="../client/catalog.html">Перейти до каталогу</a>')),
     ], area='learn', viewer='student', current='learn', title='Навчання')

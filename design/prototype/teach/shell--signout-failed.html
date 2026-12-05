@@ -1,57 +1,42 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-theme="dark" data-surface="admin">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CourseForge — навчання через практику</title>
 <link rel="stylesheet" href="../styles/prototype.css">
 </head>
-<body>
+<body class="admin-body">
 <a class="skip-link" href="#main">До основного вмісту</a>
 <div class="proto-bar" role="region" aria-label="Прототип">
   <strong>Прототип · демо-дані</strong>
   <a href="../index.html">← Карта екранів</a>
   <span class="proto-screen">Оболонка кабінету викладача</span>
-  <nav aria-label="Стани екрана"><a href="shell.html">Меню відкрите (модальне, «Закрити меню»)</a><a href="shell--signing-out.html">Вихід: «Виходимо…» (викладач)</a><a href="shell--signout-failed.html" aria-current="page">Вихід не підтверджено: сеанс завершено локально (гостьова сторінка + сповіщення)</a></nav>
-  <button type="button" onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';">Світла / темна</button>
+  <nav aria-label="Стани екрана"><a href="shell.html">Меню відкрите на вузькій ширині (модальне, «Закрити меню»)</a><a href="shell--signing-out.html">Вихід: «Виходимо…» (викладач)</a><a href="shell--signout-failed.html" aria-current="page">Вихід не підтверджено (пропозиція: сеанс ще активний)</a></nav>
+  <span class="muted">Лише темна тема</span>
 </div>
 <div class="page-part">
-<header class="site-header">
-  <div class="shell header-row">
-    <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
-    <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-    <div class="header-end header-wide"><a class="btn btn-primary" href="../client/login.html">Увійти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
-    <a class="btn btn-quiet compact-login" href="../client/login.html">Увійти</a>
-    <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
-    <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
-      <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
-      <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a></nav>
-      <a class="btn btn-primary btn-block" href="../client/login.html">Увійти</a>
-      <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
-    </dialog>
-  </div>
+<div class="admin-layout">
+<aside class="side" aria-label="Бічна панель"><div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Кабінет викладача</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../teach/workspace--index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>Модерація</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../teach/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a></aside>
+<div class="admin-main">
+<header class="topbar">
+  <button class="icon-btn icon-btn-plain drawer" type="button" aria-label="Основна навігація" aria-haspopup="dialog" onclick="document.getElementById('drawer').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <dialog class="drawer-panel" id="drawer" aria-label="Основна навігація">
+    <button class="btn btn-secondary drawer-close" type="button" onclick="this.closest('dialog').close()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Закрити меню</button>
+    <div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">Кабінет викладача</span></span></div><nav class="side-nav" aria-label="Основна навігація"><div class="side-links"><a href="../teach/workspace--index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>Модерація</a></div><p class="side-group">Люди</p><div class="side-links"><a href="../teach/learners.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>Учні</a></div></nav><a class="side-exit" href="../client/home.html"><span aria-hidden="true">←</span> На клієнт</a>
+  </dialog>
+  <p class="topbar-title">Кабінет викладача</p>
+  <span class="identity-name">Віктор Коваленко</span>
+  <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
+  <a class="btn btn-secondary" href="../teach/shell--signing-out.html">Вийти</a>
 </header>
-<main id="main" class="site-main shell page-container" tabindex="-1">
-<section class="home-hero" aria-labelledby="home-h">
-  <div class="home-copy">
-    <span class="chip chip-outline">Практичне навчання для розробників</span>
-    <h1 id="home-h">Навички, які працюють у <em>production</em></h1>
-    <p class="lede">Від першого рішення до надійної системи. Поглиблюйте знання архітектури, бекенду та інтерфейсів на практиці.</p>
-    <div class="actions"><a class="btn btn-primary" href="../client/catalog.html">Переглянути курси <span aria-hidden="true">↗</span></a></div>
-  </div>
-</section>
-<p class="proto-note muted small">Прототип: сервер не підтвердив вихід, але сеанс у браузері вже завершено — застосунок показує головну сторінку для гостя.</p>
+<main id="main" class="admin-content" tabindex="-1">
+<div class="callout callout-warning signout-failed" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><div class="stack-sm"><p><b>Вихід не підтверджено</b></p><p>Сервер не підтвердив вихід, тому на цьому пристрої ви ще в системі. Спробуйте вийти ще раз.</p><a class="btn btn-secondary" href="../teach/shell--signing-out.html">Спробувати вийти ще раз</a></div></div><p class="proto-note muted small">Прототип: пропозиція аудиту Р-003: у продукті сеанс у браузері вже завершено — шапка гостьова, а сповіщення «Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.» зникає без кнопки повтору (SCREENS, оболонка, п. 5). Тут шапка лишається «увійшли», доки сервер не підтвердить вихід, а повтор веде через «Виходимо…».</p>
+
 </main>
-<footer class="site-footer">
-  <div class="shell footer-row">
-    <div class="footer-brand">
-      <a class="wordmark" href="../client/home.html"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span>CourseForge</a>
-      <p>Знання, які стають практикою.</p>
-    </div>
-    <nav class="footer-nav" aria-label="Навчання"><strong>Навчання</strong><a href="../client/catalog.html">Каталог</a></nav>
-  </div>
-</footer>
 </div>
-<div class="toast" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><p>Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.</p><button class="icon-btn icon-btn-plain" type="button" aria-label="Закрити" onclick="this.closest('.toast').remove()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+</div>
+</div>
+
 </body>
 </html>

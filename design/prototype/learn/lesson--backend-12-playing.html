@@ -20,13 +20,13 @@
   <div class="shell header-row">
     <a class="wordmark" href="../client/home.html" aria-label="CourseForge — головна"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span>CourseForge</span></a>
     <nav class="primary-nav header-wide" aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
-    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
+    <div class="header-end header-wide"><span class="identity-name">Олена Ковальчук</span><a class="btn btn-quiet" href="../client/account.html">Акаунт</a><a class="btn btn-quiet signout" href="../client/shell--signing-out.html">Вийти</a><fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset></div>
     
     <button class="btn btn-secondary header-menu" type="button" aria-haspopup="dialog" onclick="document.getElementById('menu-card').showModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
     <dialog class="dialog card menu-card" id="menu-card" aria-labelledby="menu-card-title">
       <div class="menu-card-head"><h2 id="menu-card-title">Меню</h2><button class="btn btn-secondary" type="button" onclick="this.closest('dialog').close()">Закрити меню</button></div>
       <nav aria-label="Основна навігація"><a href="../client/catalog.html">Каталог</a><a href="../learn/my-learning.html" aria-current="page">Моє навчання</a></nav>
-      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary" href="../client/shell--signing-out.html">Вийти</a>
+      <span class="identity-name">Олена Ковальчук</span><a class="btn btn-secondary" href="../client/account.html">Акаунт</a><a class="btn btn-secondary signout" href="../client/shell--signing-out.html">Вийти</a>
       <fieldset class="lang-switch"><legend>Language / Мова</legend><button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>
     </dialog>
   </div>
@@ -62,10 +62,10 @@
           </div>
         </div>
         <nav class="lesson-bar" aria-label="Навігація уроками">
-          <a class="neighbour" href="lesson--backend-11.html"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>Маршрутизація і обробники</a>
-          <span class="muted">Урок 1.2 з 14</span>
+          <a class="neighbour prev" href="lesson--backend-11.html"><span aria-hidden="true">←</span><span class="sr-only">Попередній урок: </span>Маршрутизація і обробники</a>
+          <span class="muted lesson-count">Урок&nbsp;1.2 з&nbsp;14</span>
           <span class="grow"></span>
-          <a class="neighbour" href="lesson--backend-13.html"><span class="sr-only">Наступний урок: </span>Коди помилок <span aria-hidden="true">→</span></a>
+          <a class="neighbour next" href="lesson--backend-13.html"><span class="sr-only">Наступний урок: </span>Коди помилок <span aria-hidden="true">→</span></a>
         </nav>
         <details class="keys">
           <summary>Клавіші плеєра</summary>
@@ -99,8 +99,7 @@
             <label class="sr-only" for="comment">Коментар</label>
             <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <button class="btn btn-quiet" type="button" disabled>Додати момент 0:01</button>
-              <span class="grow"></span>
+              <div class="composer-moment"><button class="btn btn-quiet" type="button" disabled>Додати момент 0:01</button></div>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
           </div>

@@ -62,7 +62,10 @@ def client_header(path: str, viewer: str, current: str, shell_state: str = '') -
         f'<a href="{L(h)}"{" aria-current=\"page\"" if key == current else ""}>{t}</a>' for h, t, key in nav)
     lang = ('<fieldset class="lang-switch"><legend>Language / Мова</legend>'
             '<button type="button" aria-pressed="true">UA</button><button type="button" aria-pressed="false" disabled title="Англійська версія не входить у прототип">EN</button></fieldset>')
-    if viewer == 'guest':
+    if viewer == 'guest' and path.startswith('client/login'):
+        # audit Р-015: the sign-in page itself carries no second «Увійти» in the header
+        ident = ident_menu = beside = ''
+    elif viewer == 'guest':
         ident = f'<a class="btn btn-primary" href="{L("client/login.html")}">Увійти</a>'
         ident_menu = f'<a class="btn btn-primary btn-block" href="{L("client/login.html")}">Увійти</a>'
         beside = f'<a class="btn btn-quiet compact-login" href="{L("client/login.html")}">Увійти</a>'
@@ -73,8 +76,8 @@ def client_header(path: str, viewer: str, current: str, shell_state: str = '') -
             extra = f'<a class="btn btn-quiet" href="{L("admin/courses.html")}">В адмінку</a>'
         if viewer == 'instructor':
             extra = f'<a class="btn btn-quiet" href="{L("teach/workspace--index.html")}">Кабінет викладача</a>'
-        out_btn = (f'<button class="btn btn-quiet" type="button" disabled><span class="spinner" aria-hidden="true"></span>Виходимо…</button>'
-                   if shell_state == 'signing-out' else f'<a class="btn btn-quiet" href="{L("client/shell--signing-out.html")}">Вийти</a>')
+        out_btn = (f'<button class="btn btn-quiet signout" type="button" disabled><span class="spinner" aria-hidden="true"></span>Виходимо…</button>'
+                   if shell_state == 'signing-out' else f'<a class="btn btn-quiet signout" href="{L("client/shell--signing-out.html")}">Вийти</a>')
         ident = (f'<span class="identity-name">{name}</span>'
                  f'<a class="btn btn-quiet" href="{L("client/account.html")}">Акаунт</a>{extra}' + out_btn)
         ident_menu = (f'<span class="identity-name">{name}</span>'
@@ -123,6 +126,31 @@ def banner_unverified() -> str:
 </div>'''
 
 
+SIGNOUT_FAILURE = 'Сеанс у браузері завершено, але сервер не підтвердив вихід. Спробуйте ще раз пізніше.'
+SIGNOUT_HOME = {'admin': 'admin/shell--signing-out.html', 'teach': 'teach/shell--signing-out.html', 'client': 'client/shell--signing-out.html'}
+
+
+def signout_failed_block(path: str) -> str:
+    """Audit Р-003 (proposal): until the server confirms sign-out the identity stays signed in; the failure is a
+    stable block whose retry goes through the «Виходимо…» state to the outcome."""
+    area = path.split('/')[0]
+    return (f'<div class="callout callout-warning signout-failed" role="alert">{ICON["alert"]}<div class="stack-sm">'
+            '<p><b>Вихід не підтверджено</b></p><p>Сервер не підтвердив вихід, тому на цьому пристрої ви ще в системі. Спробуйте вийти ще раз.</p>'
+            f'<a class="btn btn-secondary" href="{rel(path, SIGNOUT_HOME.get(area, SIGNOUT_HOME["client"]))}">Спробувати вийти ще раз</a></div></div>'
+            '<p class="proto-note muted small">Прототип: пропозиція аудиту Р-003: у продукті сеанс у браузері вже завершено — шапка гостьова, '
+            f'а сповіщення «{SIGNOUT_FAILURE}» зникає без кнопки повтору (SCREENS, оболонка, п. 5). '
+            'Тут шапка лишається «увійшли», доки сервер не підтвердить вихід, а повтор веде через «Виходимо…».</p>')
+
+
+def signing_out_note(path: str) -> str:
+    """The pending sign-out leads to its two outcomes (Р-003 sequence)."""
+    area = path.split('/')[0]
+    failed = f'{area}/shell--signout-failed.html' if area in ('admin', 'teach') else 'client/shell--signout-failed.html'
+    return (f'<p class="proto-note muted small signing-out-note">Прототип: результат «Виходимо…» — '
+            f'<a href="{rel(path, "client/home.html")}">вихід підтверджено (головна для гостя)</a> або '
+            f'<a href="{rel(path, failed)}">вихід не підтверджено</a>.</p>')
+
+
 def proto_bar(path: str, screen: str, states: list[tuple[str, str]], current_file: str, dark_only: bool = False) -> str:
     links = ''.join(
         f'<a href="{pathlib.PurePosixPath(f).name}"{" aria-current=\"page\"" if f == current_file else ""}>{esc(lbl)}</a>'
@@ -144,6 +172,23 @@ def write(path: str, title: str, body: str, *, screen: str, states: list[tuple[s
     """shell_state: '' | 'signing-out' (the shell's «Вийти» shows its pending label) | 'signout-failed'
     (the shell shows the sign-out failure toast)."""
     css = rel(path, 'styles/prototype.css')
+    # Р-003: every page of a screen names the sign-out failure state the same way
+    states = [(f, 'Вихід не підтверджено (пропозиція: сеанс ще активний)' if f.endswith('--signout-failed.html') else l) for f, l in states]
+    if shell_state == 'signout-failed' or 'сервер не підтвердив вихід' in after_main:
+        # Р-003: the identity stays signed in until the server confirms; back-office pages keep their own shell
+        after_main = re.sub(r'<div class="toast" role="status">.*?</div>', '', after_main, flags=re.S)
+        area_dir = path.split('/')[0]
+        if area_dir in ('admin', 'teach'):
+            surface, viewer, current, body = 'admin', ('admin' if area_dir == 'admin' else 'instructor'), '', ''
+        elif viewer == 'guest':
+            viewer = 'student'
+        body = signout_failed_block(path) + '\n' + body
+        shell_state = ''
+    if shell_state == 'signing-out':
+        body = body + '\n' + signing_out_note(path)
+    if path.startswith('client/login') and viewer == 'guest':
+        body = ('<p class="proto-note muted small">Прототип: пропозиція аудиту Р-015: у продукті шапка гостя має «Увійти» і на сторінці входу '
+                '(SCREENS, оболонка, п. 2–3); тут другого «Увійти» в шапці немає.</p>\n' + body)
     if surface == 'client':
         chrome_top = client_header(path, viewer, current, shell_state) + (banner_unverified() if banner else '')
         main = f'<main id="main" class="site-main shell page-container" tabindex="-1">\n{body}\n</main>'
@@ -351,12 +396,14 @@ def admin_nav(path, viewer, current):
         prim = [('admin/courses.html', 'Курси', 'courses', 'courses')]
         if viewer == 'admin':
             prim.append(('admin/analytics.html', 'Аналітика', 'analytics', 'analytics'))
-        people = [('admin/learners.html', 'Учні', 'learners', 'learners')]
-        if viewer == 'admin':
-            people.append(('admin/users.html', 'Користувачі', 'users', 'users'))
-        groups = [('', prim), ('Люди', people),
-                  ('Модерація', [('admin/reports.html', 'Скарги учасників', 'reports', 'reports'),
-                                 ('admin/refunds.html', 'Повернення', 'refunds', 'refunds')])]
+            groups = [('', prim), ('Люди', [('admin/learners.html', 'Учні', 'learners', 'learners'),
+                                            ('admin/users.html', 'Користувачі', 'users', 'users')]),
+                      ('Модерація', [('admin/reports.html', 'Скарги учасників', 'reports', 'reports'),
+                                     ('admin/refunds.html', 'Повернення', 'refunds', 'refunds')])]
+        else:
+            # audit Р-075 (proposal): learners, reports and refunds refuse an instructor — not offered; the role's own area is
+            prim = [('admin/courses--instructor.html', 'Курси', 'courses', 'courses')]  # the instructor's own course list
+            groups = [('', prim), ('Кабінет викладача', [('teach/workspace--index.html', 'Модерація', 'moderation', 'teach')])]
     out = []
     for title, items in groups:
         head = f'<p class="side-group">{title}</p>' if title else ''
@@ -365,6 +412,9 @@ def admin_nav(path, viewer, current):
             for h, t, ic, key in items)
         out.append(f'{head}<div class="side-links">{links}</div>')
     area = 'Кабінет викладача' if teach else 'Адмінка'
+    if not teach and viewer != 'admin':
+        out.append('<p class="proto-note muted small side-note">Прототип: пропозиція аудиту Р-075: у продукті викладач бачить тут також «Учні», '
+                   '«Скарги учасників» і «Повернення», які йому відмовляють (SCREENS, адмінка §0).</p>')
     nav = (f'<div class="side-brand"><span class="wordmark-mark" aria-hidden="true">&lt;/&gt;</span><span><b>CourseForge</b><span class="muted small">{area}</span></span></div>'
            f'<nav class="side-nav" aria-label="Основна навігація">{"".join(out)}</nav>'
            f'<a class="side-exit" href="{L("client/home.html")}"><span aria-hidden="true">←</span> На клієнт</a>')
