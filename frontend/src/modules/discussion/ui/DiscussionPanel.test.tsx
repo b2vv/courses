@@ -1,5 +1,5 @@
 import { expect, test } from '@rstest/core';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
@@ -360,18 +360,73 @@ test('LD-12 cancel restores Delete focus and a failed DELETE leaves the card and
   const user = userEvent.setup();
   const button = () => screen.getByRole('button', { name: 'Delete' });
   await user.click(button());
-  const cancel = screen.getByRole('button', { name: 'Cancel' });
-  expect(document.activeElement).toBe(cancel);
+  const dialog = () => screen.getByRole('dialog', { name: 'Delete this comment?' });
+  const cancel = within(dialog()).getByRole('button', { name: 'Cancel' });
+  await waitFor(() => expect(document.activeElement).toBe(cancel));
   await user.click(cancel);
-  expect(document.activeElement).toBe(button());
+  await waitFor(() => expect(document.activeElement).toBe(button()));
   expect(calls).toBe(0);
   await user.click(button());
-  await user.click(button());
+  await user.click(within(dialog()).getByRole('button', { name: 'Delete' }));
   expect(calls).toBe(1);
-  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect((await within(dialog()).findByRole('alert')).textContent).toBe(
+    'The service is unavailable. Try again.',
+  );
   expect(screen.getByText('Watch this part')).toBeTruthy();
-  expect(screen.getByText('Delete this comment?')).toBeTruthy();
+  expect(dialog()).toBeTruthy();
 });
+
+test.each(['tombstone', 'next comment', 'heading'] as const)(
+  'LD-12 confirmed DELETE moves focus to the %s',
+  async (destination) => {
+    const own = { ...rootComment, canEdit: true, canRemove: true };
+    const next = { ...rootComment, id: 'next', body: 'Next comment' };
+    const otherThreads = destination === 'heading' ? [] : [{ root: next, replies: [] }];
+    const deletion = deferred<void>();
+
+    function Panel() {
+      const [removed, setRemoved] = useState(false);
+      const threads = removed
+        ? destination === 'tombstone'
+          ? [{ root: { ...own, removed: true }, replies: [] }, ...otherThreads]
+          : otherThreads
+        : [{ root: own, replies: [] }, ...otherThreads];
+      return (
+        <DiscussionPanel
+          page={{ threads, nextCursor: null }}
+          isLoading={false}
+          onRetry={() => undefined}
+          positionMs={0}
+          onPublish={async () => rootComment}
+          onUpdate={async () => rootComment}
+          onRemove={() => {
+            setRemoved(true);
+            return deletion.promise;
+          }}
+        />
+      );
+    }
+
+    render(
+      <I18nProvider instance={createI18n('en')}>
+        <Panel />
+      </I18nProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete this comment?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => deletion.resolve());
+    const target =
+      destination === 'heading'
+        ? screen.getByRole('heading', { name: 'Discussion' })
+        : screen
+            .getByText(destination === 'tombstone' ? 'Comment removed' : 'Next comment')
+            .closest('article');
+    await waitFor(() => expect(document.activeElement === target).toBe(true));
+  },
+);
 
 test('LD-13 displays the date in the selected locale', () => {
   render(

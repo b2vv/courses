@@ -437,8 +437,8 @@
   flex-wrap: wrap;
   margin-block-start: var(--space-6);
 }
-.ui-confirm-dialog {
-  overflow-wrap: anywhere;
+.ui-confirm-dialog-consequence {
+  overflow-wrap: break-word;
 }
 .ui-confirm-dialog .ui-dialog-actions {
   gap: var(--space-2);

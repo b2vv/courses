@@ -448,6 +448,7 @@ export const en = {
         edit: 'Edit',
         remove: 'Delete',
         confirmRemove: 'Delete this comment?',
+        removeConsequence: 'This comment will be removed from the discussion.',
         refreshError: 'Discussion did not refresh.',
         nextPageError: 'Could not load more comments.',
         seek: 'Go to {{time}}',

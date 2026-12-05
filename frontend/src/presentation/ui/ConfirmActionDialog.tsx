@@ -65,7 +65,9 @@ export function ConfirmActionDialog({
               <>
                 {fallbackFocus && <RestoreMissingTriggerFocus target={fallbackFocus} />}
                 <Heading slot="title">{title}</Heading>
-                <p id={descriptionId}>{consequence}</p>
+                <p id={descriptionId} className="ui-confirm-dialog-consequence">
+                  {consequence}
+                </p>
                 {pending && <output>{t('confirmAction.pending')}</output>}
                 {error && <p role="alert">{error}</p>}
                 <div className="ui-dialog-actions">

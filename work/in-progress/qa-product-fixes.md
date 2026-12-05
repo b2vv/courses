@@ -157,3 +157,19 @@ Codex rounds 1–5: CHANGES (QA10 unverified gate, stale access read, in-place r
   - e2e specs that click these buttons directly now need a confirm step. Scan `frontend/e2e` for each action's button name (admin users, moderation, roster, refunds, document builder), by viewport.
   - The race and gotcha notes about `isPending` on a vanishing button apply (`_gotchas` 2026-10-14, 2026-11-27).
 - **Readiness:** READY.
+
+### S4b — owner decision (2026-12-05)
+
+The owner was asked whether to convert the existing inline confirm for deleting a comment on the lesson page (LD, plan §19) to the same dialog for consistency. The owner answered «Так, теж на діалог». S4b does this conversion with the shared `ConfirmActionDialog` from S4 (S4 commit `5b887497`).
+
+#### S4b pre-code checkpoint (2026-12-05, author)
+
+READY on `qa-fixes` at `5b887497`. The owner approved the lesson comment confirmation change above. The scoped author implementation covers the existing `DiscussionPanel` action, its English and Ukrainian dialog copy, the shared dialog consequence CSS and the affected frontend tests. `learn.$.tsx` supplies the existing scoped mutation and acknowledgement overlay. The action's `canRemove` permission also covers course-owner and admin use on the lesson page, as exercised by K20. Preserve the LD-12 focus targets and GET-only retry. The task record already contains the owner edit, and the prior working logs are untracked. The narrow frontend delta uses the small route. Checks are format, typecheck, lint, all frontend unit tests with loopback, and isolated Chromium layout. The brief excludes Docker, e2e execution and Git writes.
+
+### S4b implementation evidence (2026-12-05)
+
+Implemented the author's S4b brief on `qa-fixes` at `5b887497`, following the owner's decision above. The lesson's existing Delete action uses `ConfirmActionDialog` wherever the server grants `canRemove`. Cancel restores the trigger, and DELETE errors stay in the dialog with the existing localized message. Confirmed deletion keeps the LD mutation and refresh flow. Focus moves to the tombstone, next comment, or Discussion heading according to the refreshed list. A failed refresh moves focus to its warning and preserves the GET-only retry. Updated the existing unit and browser scenarios and added unit coverage for all three success targets after the trigger disappears. The [working log](../../docs/design-pass/_wip-qa-s4b.md) records each test decision.
+
+The shared dialog consequence uses `overflow-wrap: break-word`. An isolated headless Chromium fixture loaded the dialog styles and local fonts at a 320 CSS px viewport with 16 px and 32 px root text in English and Ukrainian, in both themes. Across eight combinations, the dialog measured 294.41 px wide, with no internal or viewport horizontal overflow. A 64-character unbroken sample name wrapped to four lines at 16 px and eight at 32 px. Text ranges detected zero ordinary word splits in the surrounding consequence copy.
+
+From `frontend/`, final exits were 0 for `npm run format`, `npm run typecheck`, `npm run lint`, and `npm run test` with loopback. Rstest passed 1,823 tests across 124 files with zero skips. The initial full run stalled in an affected lesson route test and was stopped. Using the existing isolated portal pattern in those route fixtures resolved it. The first Chromium launch hit the sandbox's Mach-port restriction and passed with local browser-launch permission. Docker and e2e runs were excluded by the brief. The test diff removed zero `test(`, `it(`, or `test.each(` declaration lines.

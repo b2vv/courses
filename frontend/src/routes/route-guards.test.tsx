@@ -439,6 +439,14 @@ function adminTree(owner: AuthenticatedUser): CourseTree {
   };
 }
 
+function createRoutePortalHost() {
+  // Keep modal portal listeners off document.body, which later route tests share.
+  const host = document.createElement('div');
+  document.body.append(host);
+  multilingualTeardown.push(() => host.remove());
+  return host;
+}
+
 function renderRouter(
   router: ReturnType<typeof createTestRouter>,
   onCommit?: () => void,
@@ -2745,6 +2753,7 @@ test('QA10 known unverified identity gates contributions without mounting the pl
 
 test('QA10 playback email refusal makes the contribution forms unavailable', async () => {
   await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     play: async () => ({ ok: false, error: { code: 'email_not_verified' } }),
     readDiscussion: async () => ({
       ok: true,
@@ -2772,7 +2781,7 @@ test('QA10 playback email refusal makes the contribution forms unavailable', asy
   await userEvent.click(discussion.getByRole('button', { name: 'Edit' }));
   expect(discussion.getByDisplayValue(ldComment.body)).toBeTruthy();
   await userEvent.click(discussion.getByRole('button', { name: 'Delete' }));
-  expect(discussion.getByText('Delete this comment?')).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Delete this comment?' })).toBeTruthy();
 });
 
 test.each([
@@ -3163,6 +3172,7 @@ test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () 
     release = resolve;
   });
   const { router } = await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     readDiscussion: async (lessonId) => ({
       ok: true,
       value: {
@@ -3200,13 +3210,13 @@ test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () 
     const deleteButton = await panel().findByRole('button', { name: 'Delete' });
     expect(deleteButton.getAttribute('aria-disabled')).toBe('true');
     await user.click(deleteButton);
-    expect(panel().queryByText('Delete this comment?')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Delete this comment?' })).toBeNull();
     expect(deletes).toBe(0);
     release();
     await panel().findByText('Held patch');
     await waitFor(() => expect(deleteButton.getAttribute('aria-disabled')).toBeNull());
     await user.click(deleteButton);
-    expect(panel().getByText('Delete this comment?')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Delete this comment?' })).toBeTruthy();
   } finally {
     release();
   }
@@ -3220,6 +3230,7 @@ test('LD-12 a held DELETE keeps Edit pending across lesson remounts', async () =
   let deletes = 0;
   let patches = 0;
   const { router } = await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     readDiscussion: async (lessonId) => ({
       ok: true,
       value: {
@@ -3248,7 +3259,8 @@ test('LD-12 a held DELETE keeps Edit pending across lesson remounts', async () =
   const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
   try {
     await human.click(await panel().findByRole('button', { name: 'Delete' }));
-    await human.click(panel().getByRole('button', { name: 'Delete' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete this comment?' }));
+    await human.click(dialog.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(deletes).toBe(1));
     await goTo(lessonB);
     await panel().findByText('No comments yet.');
@@ -3287,6 +3299,7 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
   });
   let hold = false;
   const { router } = await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     readDiscussion: async () => {
       if (hold) await heldRefresh;
       if (removed && refreshFails) return { ok: false, error: { code: 'dependency_unavailable' } };
@@ -3310,9 +3323,12 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
   try {
     await panel().findByText(comment.body);
     await userAction.click(deleteButton());
-    await userAction.click(deleteButton());
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete this comment?' }));
+    await userAction.click(dialog.getByRole('button', { name: 'Delete' }));
     const refreshError = await panel().findByText('Discussion did not refresh.');
-    expect(document.activeElement).toBe(refreshError.closest('[role="alert"]'));
+    await waitFor(() =>
+      expect(document.activeElement === refreshError.closest('[role="alert"]')).toBe(true),
+    );
     expect(panel().getByText('Comment removed')).toBeTruthy();
 
     await act(async () => {
@@ -5701,16 +5717,12 @@ test.each([
     const lessonId = '30000000-0000-4000-8000-000000000001';
     const courseId = '10000000-0000-4000-8000-000000000001';
     const reviewDeletion = scenario.action === 'delete review';
+    const commentDeletion = scenario.action === 'delete comment';
     const comment =
       scenario.action === 'report' ? { ...ldComment, canEdit: false, canRemove: false } : ldComment;
     const discussionApi = createApiDiscussionRepository();
     if (discussionApi.report === undefined) throw new Error('Missing discussion report API');
-    const portalHost = reviewDeletion ? document.createElement('div') : undefined;
-    if (portalHost !== undefined) {
-      // Keep the modal's React event listeners off document.body, which later route tests share.
-      document.body.append(portalHost);
-      multilingualTeardown.push(() => portalHost.remove());
-    }
+    const portalHost = reviewDeletion || commentDeletion ? createRoutePortalHost() : undefined;
     const { router } = await captionRouteFixture({
       ...(portalHost === undefined ? {} : { portalHost }),
       readDiscussion: async () => ({
@@ -5740,9 +5752,13 @@ test.each([
     if (scenario.open !== null) {
       await human.click(card.getByRole('button', { name: scenario.open }));
     }
-    const form = reviewDeletion
-      ? within(await screen.findByRole('dialog', { name: 'Delete review?' }))
-      : card;
+    const dialog =
+      reviewDeletion || commentDeletion
+        ? await screen.findByRole('dialog', {
+            name: reviewDeletion ? 'Delete review?' : 'Delete this comment?',
+          })
+        : undefined;
+    const form = dialog === undefined ? card : within(dialog);
     const draft = 'Keep this offline draft';
     let expectedBody: unknown = null;
     let path = `/learn/comments/${comment.id}`;
@@ -5786,8 +5802,8 @@ test.each([
       if (scenario.action !== 'edit') {
         expect(card.getByText(originalBody).isConnected).toBe(true);
       }
-      if (scenario.action === 'delete comment')
-        expect(form.getByText('Delete this comment?')).toBeTruthy();
+      if (commentDeletion)
+        expect(screen.getByRole('dialog', { name: 'Delete this comment?' }) === dialog).toBe(true);
       expect(
         cache.getAll().map(({ state }) => ({ status: state.status, isPaused: state.isPaused })),
       ).toEqual([{ status: 'error', isPaused: false }]);

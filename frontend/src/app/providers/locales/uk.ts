@@ -454,6 +454,7 @@ export const uk = {
         edit: 'Змінити',
         remove: 'Видалити',
         confirmRemove: 'Видалити коментар?',
+        removeConsequence: 'Цей коментар буде видалено з обговорення.',
         refreshError: 'Обговорення не оновилось',
         nextPageError: 'Не вдалося завантажити інші коментарі.',
         seek: 'Перейти до {{time}}',
