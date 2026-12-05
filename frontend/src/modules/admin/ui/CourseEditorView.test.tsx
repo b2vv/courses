@@ -289,6 +289,64 @@ describe('course editor', () => {
     expect(statuses).toEqual(['archived', 'published']);
   });
 
+  it.each([
+    { status: 'archived', label: 'Restore' },
+    { status: 'draft', label: 'Publish' },
+  ] satisfies ReadonlyArray<{ status: CourseTree['status']; label: string }>)(
+    'keeps $label focus while pending and moves it to Course status after success',
+    async ({ status, label }) => {
+      const browser = userEvent.setup();
+      const statuses: CourseTree['status'][] = [];
+      let finish!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      function Editor() {
+        const [course, setCourse] = useState<CourseTree>({ ...tree, status });
+        return (
+          <CourseEditorView
+            course={course}
+            actor={admin}
+            ownerOptions={null}
+            onSave={async (current) => current}
+            onTransition={async (current, next) => {
+              statuses.push(next);
+              await pending;
+              const published = { ...current, status: next };
+              setCourse(published);
+              return published;
+            }}
+            onDelete={async () => {}}
+            onAuthenticationRequired={() => {}}
+          />
+        );
+      }
+      render(
+        <I18nProvider instance={createI18n('en')}>
+          <Editor />
+        </I18nProvider>,
+      );
+
+      const button = screen.getByRole('button', { name: label });
+      act(() => button.focus());
+      await browser.keyboard('{Enter}');
+      expect(statuses).toEqual(['published']);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(document.activeElement).toBe(button);
+      await browser.keyboard('{Enter}');
+      expect(statuses).toEqual(['published']);
+      expect(document.activeElement).toBe(button);
+
+      finish();
+      expect(await screen.findByRole('button', { name: 'Archive' })).toBeTruthy();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Course status' })),
+      );
+    },
+  );
+
   it('routes a loaded draft to only its lesson transcript editor', async () => {
     const browser = userEvent.setup();
     const firstLessonId = asBrandedId('20000000-0000-4000-8000-000000000101', 'lesson');

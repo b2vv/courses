@@ -76,6 +76,11 @@ test.describe('with a stored admin session', () => {
       .getByRole('button', { name: 'Заблокувати', exact: true })
       .click();
     await expect(blockRow).toContainText('Заблокований');
+    const blockResult = page
+      .locator('section.admin-user-list')
+      .getByRole('status')
+      .filter({ hasText: /^Обліковий запис оновлено\.$/ });
+    await expect(blockResult).toBeFocused();
     await blockRow.getByRole('button', { name: `Відновити ${users.block.name}` }).click();
     await expect(blockRow).toContainText('Активний');
 

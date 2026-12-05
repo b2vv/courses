@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem } from '../domain/teach';
 import { Button, ConfirmActionDialog } from '../../../presentation/ui';
+import { AuthorModerationAction } from './AuthorModerationAction';
 
 // A reported review in the instructor queue. Only an admin can remove it (G9); the course owner can only
 // dismiss the reports.
@@ -69,29 +70,15 @@ export function ReviewModerationRow({
               {...(formatError ? { formatError } : {})}
             />
           ) : null}
-          <ConfirmActionDialog
-            trigger={
-              item.authorBlocked ? null : (
-                <Button variant="danger" {...(authorPending ? { 'aria-disabled': true } : {})}>
-                  {t('teach.blockAuthor')}
-                </Button>
-              )
-            }
-            triggerDisabled={authorPending}
-            title={t('confirmAction.blockAuthor', {
-              name: item.review.authorDisplayName ?? t('ratings.formerAuthor'),
-            })}
-            consequence={t('confirmAction.blockAuthorConsequence')}
-            confirmLabel={t('teach.blockAuthor')}
-            onConfirm={onBlockAuthor}
+          <AuthorModerationAction
+            blocked={item.authorBlocked}
+            pending={authorPending}
+            name={item.review.authorDisplayName ?? t('ratings.formerAuthor')}
+            onBlock={onBlockAuthor}
+            onUnblock={onUnblockAuthor}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />
-          {item.authorBlocked && (
-            <Button variant="secondary" isPending={authorPending} onPress={onUnblockAuthor}>
-              {t('teach.unblockAuthor')}
-            </Button>
-          )}
         </div>
       </article>
     </li>

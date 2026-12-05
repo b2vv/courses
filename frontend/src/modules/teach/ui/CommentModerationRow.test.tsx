@@ -1,6 +1,7 @@
 import { expect, rs, test } from '@rstest/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import { CommentModerationRow } from './CommentModerationRow';
 
 test('confirms a queued comment, and cancel restores focus without removing it', async () => {
@@ -21,8 +22,10 @@ test('confirms a queued comment, and cancel restores focus without removing it',
 });
 
 test('blocks a comment author only after confirmation and restores focus on cancel', async () => {
-  const block = rs.fn(async () => {});
-  renderRow(undefined, block);
+  const block = rs.fn(async () => {
+    refresh(true);
+  });
+  const { refresh, heading } = renderRow(undefined, block);
   const browser = userEvent.setup();
   const trigger = screen.getByRole('button', { name: 'Заблокувати автора' });
   const dialog = () =>
@@ -36,37 +39,72 @@ test('blocks a comment author only after confirmation and restores focus on canc
   await browser.click(trigger);
   await browser.click(within(dialog()).getByRole('button', { name: 'Заблокувати автора' }));
   expect(block).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(heading.current));
 });
 
-function renderRow(remove = rs.fn(async () => {}), block = rs.fn(async () => {})) {
-  render(
-    <ul>
-      <CommentModerationRow
-        item={{
-          kind: 'comment',
-          openReports: 1,
-          authorBlocked: false,
-          review: null,
-          comment: {
-            id: 'c1',
-            lessonId: 'l1',
-            lessonTitle: 'Основи',
-            parentId: null,
-            author: { displayName: 'Марія' },
-            body: 'Коментар до уроку',
-            positionMs: null,
-            createdAt: '2026-12-01T00:00:00Z',
-            editedAt: null,
-            removed: false,
-          },
-        }}
-        busy={false}
-        authorPending={false}
-        onDismiss={rs.fn()}
-        onRemove={remove}
-        onBlockAuthor={block}
-        onUnblockAuthor={rs.fn()}
-      />
-    </ul>,
+test('keyboard Unblock keeps focus on the comment author action after refresh', async () => {
+  const browser = userEvent.setup();
+  const unblock = rs.fn();
+  const { refresh } = renderRow(undefined, undefined, true, unblock);
+  const trigger = screen.getByRole('button', { name: 'Розблокувати автора' });
+  await browser.tab();
+  await browser.tab();
+  await browser.tab();
+  expect(document.activeElement).toBe(trigger);
+  await browser.keyboard('{Enter}');
+  expect(unblock).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+
+  refresh(false);
+  const block = screen.getByRole('button', { name: 'Заблокувати автора' });
+  await waitFor(() => expect(document.activeElement).toBe(block));
+});
+
+function renderRow(
+  remove = rs.fn(async () => {}),
+  block = rs.fn(async () => {}),
+  initiallyBlocked = false,
+  unblock = rs.fn(),
+) {
+  const heading = createRef<HTMLHeadingElement>();
+  const view = (authorBlocked: boolean) => (
+    <>
+      <h2 ref={heading} tabIndex={-1}>
+        Черга модерації
+      </h2>
+      <ul>
+        <CommentModerationRow
+          item={{
+            kind: 'comment',
+            openReports: 1,
+            authorBlocked,
+            review: null,
+            comment: {
+              id: 'c1',
+              lessonId: 'l1',
+              lessonTitle: 'Основи',
+              parentId: null,
+              author: { displayName: 'Марія' },
+              body: 'Коментар до уроку',
+              positionMs: null,
+              createdAt: '2026-12-01T00:00:00Z',
+              editedAt: null,
+              removed: false,
+            },
+          }}
+          busy={false}
+          authorPending={false}
+          onDismiss={rs.fn()}
+          onRemove={remove}
+          onBlockAuthor={block}
+          onUnblockAuthor={unblock}
+          fallbackFocus={heading}
+        />
+      </ul>
+    </>
   );
+  const { rerender } = render(view(initiallyBlocked));
+  return { heading, refresh: (blocked: boolean) => rerender(view(blocked)) };
 }

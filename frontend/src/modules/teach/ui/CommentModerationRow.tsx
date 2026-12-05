@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem, TeachComment } from '../domain/teach';
 import { Button, ConfirmActionDialog } from '../../../presentation/ui';
+import { AuthorModerationAction } from './AuthorModerationAction';
 
 export function CommentLabel({ comment }: { readonly comment: TeachComment }) {
   const { t } = useTranslation();
@@ -74,29 +75,15 @@ export function CommentModerationRow({
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
-          <ConfirmActionDialog
-            trigger={
-              item.authorBlocked ? null : (
-                <Button variant="danger" {...(authorPending ? { 'aria-disabled': true } : {})}>
-                  {t('teach.blockAuthor')}
-                </Button>
-              )
-            }
-            triggerDisabled={authorPending}
-            title={t('confirmAction.blockAuthor', {
-              name: item.comment.author.displayName ?? t('learn.discussion.formerParticipant'),
-            })}
-            consequence={t('confirmAction.blockAuthorConsequence')}
-            confirmLabel={t('teach.blockAuthor')}
-            onConfirm={onBlockAuthor}
+          <AuthorModerationAction
+            blocked={item.authorBlocked}
+            pending={authorPending}
+            name={item.comment.author.displayName ?? t('learn.discussion.formerParticipant')}
+            onBlock={onBlockAuthor}
+            onUnblock={onUnblockAuthor}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />
-          {item.authorBlocked && (
-            <Button variant="secondary" isPending={authorPending} onPress={onUnblockAuthor}>
-              {t('teach.unblockAuthor')}
-            </Button>
-          )}
         </div>
       </article>
     </li>

@@ -845,6 +845,8 @@ export function CourseEditorView({
   });
   const resetVersion = useRef(course.updatedAt);
   const lifecycleHeading = useRef<HTMLHeadingElement>(null);
+  const directTransitionButton = useRef<HTMLButtonElement>(null);
+  const directTransitionInFlight = useRef(false);
 
   useEffect(() => {
     if (resetVersion.current === course.updatedAt) return;
@@ -945,8 +947,25 @@ export function CourseEditorView({
     </span>
   );
   const lessonCount = course.modules.reduce((total, module) => total + module.lessons.length, 0);
-  const lifecycleDisabled =
-    lifecyclePending || form.formState.isSubmitting || form.formState.isDirty;
+  const lifecycleFormDisabled = form.formState.isSubmitting || form.formState.isDirty;
+  const lifecycleDisabled = lifecyclePending || lifecycleFormDisabled;
+
+  async function transitionDirect() {
+    if (lifecycleDisabled || directTransitionInFlight.current) return;
+    directTransitionInFlight.current = true;
+    const trigger = directTransitionButton.current;
+    try {
+      await transition();
+      if (document.activeElement === trigger || document.activeElement === document.body) {
+        lifecycleHeading.current?.focus();
+      }
+    } catch (error) {
+      showError(error);
+    } finally {
+      directTransitionInFlight.current = false;
+    }
+  }
+
   const transitionLabel =
     course.status === 'published'
       ? t('administration.archive')
@@ -1087,8 +1106,10 @@ export function CourseEditorView({
                     <Button
                       type="button"
                       variant="secondary"
-                      isDisabled={lifecycleDisabled}
-                      onPress={() => void transition().catch(showError)}
+                      ref={directTransitionButton}
+                      isDisabled={!lifecyclePending && lifecycleFormDisabled}
+                      {...(lifecyclePending ? { 'aria-disabled': true } : {})}
+                      onPress={() => void transitionDirect()}
                     >
                       {transitionLabel}
                     </Button>

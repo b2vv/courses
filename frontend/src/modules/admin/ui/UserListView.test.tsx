@@ -83,7 +83,11 @@ function renderList(overrides: Partial<React.ComponentProps<typeof UserListView>
     onAuthenticationRequired: () => {},
     ...overrides,
   };
-  return render(<UserListView {...props} />);
+  const view = render(<UserListView {...props} />);
+  return {
+    ...view,
+    refresh: (page: AdminUserPage) => view.rerender(<UserListView {...props} page={page} />),
+  };
 }
 
 describe('admin user directory', () => {
@@ -92,9 +96,12 @@ describe('admin user directory', () => {
     const statuses: string[] = [];
     const resets: Array<{ id: string; password: string }> = [];
     const deletes: string[] = [];
-    const { rerender } = renderList({
+    const { refresh } = renderList({
       onSetStatus: async (id, status) => {
         statuses.push(`${id}:${status}`);
+        if (status === 'blocked') {
+          refresh({ ...firstPage, items: [{ ...listedUser, status }] });
+        }
       },
       onDelete: async (id) => {
         deletes.push(id);
@@ -118,30 +125,11 @@ describe('admin user directory', () => {
     );
     await waitFor(() => expect(statuses).toEqual([`${listedUser.id}:blocked`]));
 
-    rerender(
-      <UserListView
-        page={{ ...firstPage, items: [{ ...listedUser, status: 'blocked' }] }}
-        state={{ q: '', page: 1, sort: 'name' }}
-        actor={actor}
-        onStatusChange={() => {}}
-        onRoleChange={() => {}}
-        onSortChange={() => {}}
-        onSearch={() => {}}
-        onPageChange={() => {}}
-        onClearFilters={() => {}}
-        onSetStatus={async (id, status) => {
-          statuses.push(`${id}:${status}`);
-        }}
-        onDelete={async (id) => {
-          deletes.push(id);
-        }}
-        onResetPassword={async (id, password) => {
-          resets.push({ id, password });
-        }}
-        onAuthenticationRequired={() => {}}
-      />,
-    );
-    await browser.click(screen.getByRole('button', { name: 'Відновити Student' }));
+    const restore = await screen.findByRole('button', { name: 'Відновити Student' });
+    expect(screen.queryByRole('button', { name: 'Заблокувати Student' })).toBeNull();
+    const result = await screen.findByText('Обліковий запис оновлено.');
+    await waitFor(() => expect(document.activeElement).toBe(result));
+    await browser.click(restore);
     expect(statuses.at(-1)).toBe(`${listedUser.id}:active`);
 
     await browser.click(screen.getByRole('button', { name: 'Скинути пароль Student' }));
@@ -167,7 +155,8 @@ describe('admin user directory', () => {
   it('confirms account block and returns focus to the block button on cancel', async () => {
     const statuses: string[] = [];
     let release!: () => void;
-    renderList({
+    const { refresh } = renderList({
+      state: { q: '', page: 1, sort: 'name', status: 'active' },
       page: { items: [listedUser, secondUser], pagination: { limit: 20, offset: 0, total: 2 } },
       onSetStatus: (id, status) => {
         statuses.push(`${id}:${status}`);
@@ -195,8 +184,12 @@ describe('admin user directory', () => {
     expect(confirm.getAttribute('aria-disabled')).toBe('true');
     expect(trigger.getAttribute('aria-disabled')).toBe('true');
     expect(deleteTeacher.getAttribute('aria-disabled')).toBe('true');
+    refresh({ items: [secondUser], pagination: { limit: 20, offset: 0, total: 1 } });
     release();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText('Student')).toBeNull();
+    const result = await screen.findByText('Обліковий запис оновлено.');
+    await waitFor(() => expect(document.activeElement).toBe(result));
   });
 
   it('P07b locks every row action while one action is in flight and stays axe-clean', async () => {

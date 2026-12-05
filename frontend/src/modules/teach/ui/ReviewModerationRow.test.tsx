@@ -1,6 +1,7 @@
 import { describe, expect, it, rs } from '@rstest/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import type { ModerationQueueItem } from '../domain/teach';
 import { ReviewModerationRow } from './ReviewModerationRow';
 
@@ -28,26 +29,41 @@ function renderRow(
     onDismiss?: () => void;
     onRemove?: () => Promise<unknown>;
     onBlockAuthor?: () => Promise<unknown>;
+    onUnblockAuthor?: () => void;
   } = {},
 ) {
   const onDismiss = handlers.onDismiss ?? rs.fn();
   const onRemove = handlers.onRemove ?? rs.fn(async () => {});
   const onBlockAuthor = handlers.onBlockAuthor ?? rs.fn(async () => {});
-  render(
-    <ul>
-      <ReviewModerationRow
-        item={{ ...item, ...overrides }}
-        busy={false}
-        admin={admin}
-        authorPending={false}
-        onDismiss={onDismiss}
-        onRemove={onRemove}
-        onBlockAuthor={onBlockAuthor}
-        onUnblockAuthor={rs.fn()}
-      />
-    </ul>,
+  const heading = createRef<HTMLHeadingElement>();
+  const view = (authorBlocked: boolean) => (
+    <>
+      <h2 ref={heading} tabIndex={-1}>
+        Черга модерації
+      </h2>
+      <ul>
+        <ReviewModerationRow
+          item={{ ...item, authorBlocked }}
+          busy={false}
+          admin={admin}
+          authorPending={false}
+          onDismiss={onDismiss}
+          onRemove={onRemove}
+          onBlockAuthor={onBlockAuthor}
+          onUnblockAuthor={handlers.onUnblockAuthor ?? (() => {})}
+          fallbackFocus={heading}
+        />
+      </ul>
+    </>
   );
-  return { onDismiss, onRemove, onBlockAuthor };
+  const { rerender } = render(view(overrides.authorBlocked ?? item.authorBlocked));
+  return {
+    onDismiss,
+    onRemove,
+    onBlockAuthor,
+    heading,
+    refresh: (blocked: boolean) => rerender(view(blocked)),
+  };
 }
 
 describe('teach queue review row', () => {
@@ -81,7 +97,10 @@ describe('teach queue review row', () => {
   });
 
   it('blocks the review author from the queue (Lo13)', async () => {
-    const owner = renderRow(false, { authorBlocked: false });
+    const onBlockAuthor = rs.fn(async () => {
+      owner.refresh(true);
+    });
+    const owner = renderRow(false, { authorBlocked: false }, { onBlockAuthor });
     expect(screen.queryByRole('button', { name: 'Розблокувати автора' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Заблокувати автора' }));
     await userEvent.click(
@@ -90,6 +109,8 @@ describe('teach queue review row', () => {
       }),
     );
     expect(owner.onBlockAuthor).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(owner.heading.current));
   });
 
   it('cancels review author block with Escape and keeps a failed confirmation in the dialog', async () => {
@@ -121,5 +142,23 @@ describe('teach queue review row', () => {
     renderRow(false, { authorBlocked: true });
     expect(screen.getByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Заблокувати автора' })).toBeNull();
+  });
+
+  it('keeps keyboard focus on the review author action after Unblock refreshes the row', async () => {
+    const browser = userEvent.setup();
+    const onUnblockAuthor = rs.fn();
+    const { refresh } = renderRow(false, { authorBlocked: true }, { onUnblockAuthor });
+    const trigger = screen.getByRole('button', { name: 'Розблокувати автора' });
+    await browser.tab();
+    await browser.tab();
+    expect(document.activeElement).toBe(trigger);
+    await browser.keyboard('{Enter}');
+    expect(onUnblockAuthor).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    refresh(false);
+    const block = screen.getByRole('button', { name: 'Заблокувати автора' });
+    await waitFor(() => expect(document.activeElement).toBe(block));
   });
 });
