@@ -175,14 +175,15 @@ export function ReviewBlock({
       inFlight.current = false;
     }
   };
+  const showOwnRetry = ownError && (acknowledgement !== undefined || own === undefined);
   return (
     <>
-      {(canWrite || review != null) && (
+      {(canWrite || review != null || showOwnRetry) && (
         <section ref={panel} aria-labelledby="your-review-heading" className="review-section">
           <h2 ref={heading} id="your-review-heading" tabIndex={-1}>
             {t('ratings.yourHeading')}
           </h2>
-          {ownError && (acknowledgement !== undefined || own === undefined) ? (
+          {showOwnRetry ? (
             <div role="alert">
               <p>{t(warning)}</p>
               <Button variant="secondary" onPress={onRetryOwn}>

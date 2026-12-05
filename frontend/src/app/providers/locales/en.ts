@@ -510,7 +510,13 @@ export const en = {
       },
     },
     teach: {
-      index: { title: 'Your courses', empty: 'You have no courses yet.' },
+      index: {
+        title: 'Your courses',
+        empty: 'You have no courses yet.',
+        adminTitle: 'Course moderation',
+        adminDescription: 'As an administrator, you can find courses in the administration area.',
+        adminCourses: 'Go to the course list',
+      },
       workspace: {
         loadError: 'Could not load the instructor workspace',
         commentsTitle: 'Course comments',

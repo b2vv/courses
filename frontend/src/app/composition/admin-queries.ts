@@ -96,8 +96,7 @@ export function createAdminQueries(authoring: ReturnType<typeof createAuthoring>
       queryOptions({
         queryKey: [...adminCourseListKey, 'own', viewer.id, viewer.role] as const,
         queryFn: async ({ signal }) => {
-          // The existing endpoint scopes instructors in SQL and returns all owners for admins.
-          // Walk its supported pages so courses on later pages are included before showing empty.
+          // This query is used by the instructor index. The endpoint scopes its pages to the instructor.
           const limit = 50;
           const courses = new Map<CourseId, AdminCourse>();
           for (let offset = 0; offset <= 10_000; offset += limit) {

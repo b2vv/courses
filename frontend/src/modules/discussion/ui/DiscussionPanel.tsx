@@ -13,7 +13,7 @@ type DiscussionPanelProps = {
   readonly page: DiscussionPage | undefined;
   readonly error?: DiscussionErrorCode;
   readonly isLoading: boolean;
-  readonly readOnly?: boolean;
+  readonly emailUnverified?: boolean;
   readonly isRefreshing?: boolean;
   readonly isRefreshError?: boolean;
   readonly isNextPageError?: boolean;
@@ -90,7 +90,7 @@ type CardProps = Pick<
   | 'onUpdate'
   | 'onRemove'
   | 'onReport'
-  | 'readOnly'
+  | 'emailUnverified'
   | 'isCommentRemoved'
   | 'isCommentPending'
 > & {
@@ -153,7 +153,7 @@ function CommentCard(props: CardProps) {
             {t('learn.discussion.seek', { time: moment(position) })}
           </Button>
         )}
-        {editing && !removed && !props.readOnly ? (
+        {editing && !removed ? (
           <form
             className="discussion-edit-form"
             onSubmit={(event) => {
@@ -193,7 +193,7 @@ function CommentCard(props: CardProps) {
             {removed ? t('learn.discussion.removed') : (comment.body ?? '')}
           </p>
         )}
-        {!removed && !props.readOnly && (
+        {!removed && (
           <>
             <div className="discussion-actions">
               {confirming ? (
@@ -272,7 +272,7 @@ function CommentCard(props: CardProps) {
                       {t('learn.discussion.remove')}
                     </Button>
                   )}
-                  {onReport !== undefined && !comment.canEdit && (
+                  {!props.emailUnverified && onReport !== undefined && !comment.canEdit && (
                     <Button
                       variant="secondary"
                       className="ui-button--quiet"
@@ -419,7 +419,7 @@ export function DiscussionPanel(props: DiscussionPanelProps) {
       <h2 id="discussion-heading" tabIndex={-1} ref={heading}>
         {t('learn.discussion.heading')}
       </h2>
-      {!props.readOnly && (
+      {!props.emailUnverified && (
         <form
           className="discussion-compose"
           onSubmit={(event) => {
@@ -504,7 +504,7 @@ export function DiscussionPanel(props: DiscussionPanelProps) {
               {...props}
               comment={thread.root}
               replies={thread.replies}
-              canReply
+              canReply={!props.emailUnverified}
               onWritten={setFocusTarget}
               nextComment={nextComment}
             />

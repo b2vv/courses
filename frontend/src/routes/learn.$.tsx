@@ -207,8 +207,10 @@ function LessonRoutePlayer({
 }) {
   const { learn, identityDependencies } = Route.useRouteContext();
   // The /learn guard refreshes this query after the root has taken its identity snapshot.
-  const { data: viewer } = useQuery({ ...identityDependencies.current(), refetchOnMount: false });
-  const { data: course } = useSuspenseQuery(learn.course(slug));
+  const viewerQuery = useQuery({ ...identityDependencies.current(), refetchOnMount: false });
+  const viewer = viewerQuery.data;
+  const courseQuery = useSuspenseQuery(learn.course(slug));
+  const course = courseQuery.data;
   if (viewer == null) return null;
   const found = lessonInCourse(course, lessonId);
   if (!found.ok) throw notFound();
@@ -222,7 +224,9 @@ function LessonRoutePlayer({
     );
   return (
     <OpenLesson
-      key={viewer.id}
+      key={JSON.stringify([viewer.id, course.id])}
+      courseUpdatedAt={courseQuery.dataUpdatedAt}
+      identityUpdatedAt={viewerQuery.isSuccess ? viewerQuery.dataUpdatedAt : 0}
       identity={{ status: 'signed-in', user: viewer }}
       slug={slug}
       course={course}
@@ -274,11 +278,15 @@ function LockedLesson({ course }: { readonly course: LearningCourse }) {
 
 function OpenLesson({
   identity,
+  identityUpdatedAt,
+  courseUpdatedAt,
   slug,
   course,
   lesson,
 }: {
   readonly identity: Extract<RootIdentity, { status: 'signed-in' }>;
+  readonly identityUpdatedAt: number;
+  readonly courseUpdatedAt: number;
   readonly slug: string;
   readonly course: LearningCourse;
   readonly lesson: LearningLesson;
@@ -294,12 +302,63 @@ function OpenLesson({
   const viewerId = viewer.id;
   const lessonId = lesson.id;
   const mount = useMemo(() => Symbol(`player:${lessonId}`), [lessonId]);
+  // An open preview grants access to this lesson. The reviews endpoint checks the whole course.
+  const membershipOptions = enrollment.membership(course.id, viewerId);
+  const membership = useQuery({
+    ...membershipOptions,
+    enabled: viewer.role !== 'admin',
+    refetchOnMount: 'always',
+  });
+  const membershipKnown = membership.isSuccess && membership.isFetchedAfterMount;
+  const canConsumeAsMember =
+    membershipKnown &&
+    (membership.data?.state === 'active' || membership.data?.state === 'blocked');
+  const checkOwner = viewer.role === 'instructor' && !canConsumeAsMember;
+  const ownershipKey = ['learn', 'course-owner', course.id, viewerId] as const;
+  const ownership = useQuery({
+    queryKey: ownershipKey,
+    queryFn: async ({ signal }) => {
+      try {
+        await teach.readDetail(asBrandedId(course.id, 'course'), signal);
+        return true;
+      } catch (error) {
+        if (
+          error instanceof AuthoringQueryError &&
+          ['course_forbidden', 'forbidden', 'course_not_found'].includes(error.code)
+        )
+          return false;
+        throw error;
+      }
+    },
+    enabled: checkOwner,
+    refetchOnMount: 'always',
+  });
+  const ownershipKnown = ownership.isSuccess && ownership.isFetchedAfterMount;
+  const emailGated = shouldGateLessonPlayback(identity);
   const [playbackAccess, setPlaybackAccess] = useState<{
     mount: symbol;
     refusal: ContributionRefusal;
-  }>({ mount, refusal: null });
-  if (playbackAccess.mount !== mount) setPlaybackAccess({ mount, refusal: null });
-  const contributionRefusal = playbackAccess.mount === mount ? playbackAccess.refusal : null;
+    observedAt: number;
+  }>({ mount, refusal: null, observedAt: 0 });
+  // An unlocked outline alone does not prove access to a free non-preview lesson.
+  // Only a successful access read after the refusal can supersede it.
+  const observedAt = playbackAccess.observedAt;
+  const courseAccessRestored =
+    (canConsumeAsMember && membership.dataUpdatedAt > observedAt) ||
+    (checkOwner &&
+      ownershipKnown &&
+      ownership.data === true &&
+      ownership.dataUpdatedAt > observedAt) ||
+    (courseUpdatedAt > observedAt &&
+      (viewer.role === 'admin' || (course.status === 'published' && lesson.isPreview)));
+  const emailAccessRestored = !emailGated && identityUpdatedAt > observedAt;
+  const refusalCleared =
+    playbackAccess.mount !== mount ||
+    (playbackAccess.refusal === 'course' && courseAccessRestored) ||
+    (playbackAccess.refusal === 'email' && emailAccessRestored);
+  if (refusalCleared) setPlaybackAccess({ mount, refusal: null, observedAt: 0 });
+  const playbackRefusal = refusalCleared ? null : playbackAccess.refusal;
+  const contributionRefusal = playbackRefusal ?? (emailGated ? 'email' : null);
   const recordPlaybackAccess = useCallback(
     (result: PlaybackResult<unknown>) => {
       let refusal: ContributionRefusal = null;
@@ -310,8 +369,11 @@ function OpenLesson({
         else if (code === 'email_not_verified') refusal = 'email';
         else return;
       }
+      const observedAt = Date.now();
       setPlaybackAccess((current) =>
-        current.mount !== mount || current.refusal === refusal ? current : { mount, refusal },
+        current.mount !== mount || (current.refusal === null && refusal === null)
+          ? current
+          : { mount, refusal, observedAt },
       );
     },
     [mount],
@@ -330,7 +392,6 @@ function OpenLesson({
       return record === current.record ? current : { ...current, record };
     });
   }, []);
-  const emailGated = shouldGateLessonPlayback(identity);
   const query = captionQuery({
     locked: lesson.locked,
     emailGated,
@@ -400,38 +461,11 @@ function OpenLesson({
     lesson.videoState !== 'ready' &&
     documentQuery.isSuccess &&
     !hasRenderableSections(documentQuery.data);
-  const discussionQuery = useInfiniteQuery(learn.discussion.lesson(lessonId, viewerId));
+  const discussionQuery = useInfiniteQuery({
+    ...learn.discussion.lesson(lessonId, viewerId),
+    enabled: contributionRefusal !== 'course',
+  });
   const ownReview = useQuery(learn.ownReview(course.id, viewerId));
-  // An open preview grants access to this lesson. The reviews endpoint checks the whole course.
-  const membership = useQuery({
-    ...enrollment.membership(course.id, viewerId),
-    enabled: viewer.role !== 'admin',
-    refetchOnMount: 'always',
-  });
-  const membershipKnown = membership.isSuccess && membership.isFetchedAfterMount;
-  const canConsumeAsMember =
-    membershipKnown &&
-    (membership.data?.state === 'active' || membership.data?.state === 'blocked');
-  const checkOwner = viewer.role === 'instructor' && !canConsumeAsMember;
-  const ownership = useQuery({
-    queryKey: ['learn', 'course-owner', course.id, viewerId] as const,
-    queryFn: async ({ signal }) => {
-      try {
-        await teach.readDetail(asBrandedId(course.id, 'course'), signal);
-        return true;
-      } catch (error) {
-        if (
-          error instanceof AuthoringQueryError &&
-          ['course_forbidden', 'forbidden', 'course_not_found'].includes(error.code)
-        )
-          return false;
-        throw error;
-      }
-    },
-    enabled: checkOwner,
-    refetchOnMount: 'always',
-  });
-  const ownershipKnown = ownership.isSuccess && ownership.isFetchedAfterMount;
   const canReadReviews =
     viewer.role === 'admin' ||
     canConsumeAsMember ||
@@ -607,15 +641,20 @@ function OpenLesson({
       )}
       {contributionRefusal !== null && (
         <output className="notice">
-          {contributionRefusal === 'email'
-            ? t('learn.contributionsNeedVerifiedEmail')
-            : t('learn.contributionsUnavailable')}
+          {contributionRefusal === 'email' ? (
+            <>
+              {t('learn.contributionsNeedVerifiedEmail')}{' '}
+              <Link href="/verify-email">{t('verify.resendLink')}</Link>
+            </>
+          ) : (
+            t('learn.contributionsUnavailable')
+          )}
         </output>
       )}
       {contributionRefusal !== 'course' && (
         <DiscussionPanel
           key={lessonId}
-          readOnly={contributionRefusal === 'email'}
+          emailUnverified={contributionRefusal === 'email'}
           page={discussionPage}
           {...(discussionError === undefined ? {} : { error: discussionError })}
           isLoading={discussionQuery.isPending}

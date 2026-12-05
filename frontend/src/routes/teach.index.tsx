@@ -9,12 +9,14 @@ import { EmptyState, Link } from '../presentation/ui';
 export const Route = createFileRoute('/teach/')({
   ssr: false,
   loader: ({ context, abortController }) =>
-    ensureRouteQuery(
-      context.queryClient,
-      context.admin.ownCourses(context.teachActor),
-      abortController.signal,
-      { fresh: true },
-    ),
+    context.teachActor.role === 'admin'
+      ? undefined
+      : ensureRouteQuery(
+          context.queryClient,
+          context.admin.ownCourses(context.teachActor),
+          abortController.signal,
+          { fresh: true },
+        ),
   head: ({ match }) => pageTitleHead(match.context.i18n, 'teach'),
   component: TeachIndex,
   pendingComponent: CourseListPending,
@@ -22,6 +24,22 @@ export const Route = createFileRoute('/teach/')({
 });
 
 function TeachIndex() {
+  const { teachActor } = Route.useRouteContext();
+  return teachActor.role === 'admin' ? <AdminTeachIndex /> : <InstructorTeachIndex />;
+}
+
+function AdminTeachIndex() {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h1 className="admin-page-heading">{t('teach.index.adminTitle')}</h1>
+      <p>{t('teach.index.adminDescription')}</p>
+      <Link href="/admin">{t('teach.index.adminCourses')}</Link>
+    </section>
+  );
+}
+
+function InstructorTeachIndex() {
   const { t } = useTranslation();
   const { admin, teachActor } = Route.useRouteContext();
   const { data: courses } = useSuspenseQuery(admin.ownCourses(teachActor));
