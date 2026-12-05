@@ -30,4 +30,8 @@ Route: small fixes, grouped into four slices. Each slice has its own branch and 
 
 Per the author's brief for slice S1 (copy fixes), Codex worked on `qa-s1-copy` at `709f0431`. Updated the Ukrainian and English login, instructor workspace, enrollment and purchase messages. Added login error coverage, workspace error mapping tests, and an after-press enrollment assertion in the existing account e2e spec. The API JSON 429 maps to the new rate-limit message. An nginx HTML 429 follows the existing `invalid_response` path, which has named copy in both locales.
 
-Frontend format, typecheck and lint passed. All 1,786 unit tests passed once Rstest could bind its loopback port. Browser and e2e verification remain pending. The branch has no implementation commit. Command results are in [the S1 working log](../../docs/design-pass/_wip-qa-s1.md).
+Frontend format, typecheck and lint passed. All 1,786 unit tests passed once Rstest could bind its loopback port. Browser and e2e verification remain pending. Command results are in [the S1 working log](../../docs/design-pass/_wip-qa-s1.md).
+
+### S1 review fixes (2026-12-05)
+
+Per the author’s follow-up brief, buy and enrol refusals now link to the signed-in resend page at `/verify-email`. The account e2e spec follows the enrolment link and checks for the resend button. Instructor comment dates use the selected app language. Known limitation (Codex, 2026-12-05) — My Learning can still show the blocked note after a blocked learner becomes the course owner. The membership response and frontend row lack ownership, while `CanCommunicate` checks ownership. Frontend format, typecheck and lint exited 0. All 1,786 unit tests passed after a retry with loopback binding. Docker and e2e were outside this run. Exit codes are in the [S1 review fixes log](../../docs/design-pass/_wip-qa-s1-fix1.md).

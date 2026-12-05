@@ -262,7 +262,7 @@ export const en = {
         course_already_owned: 'You already have access to this course.',
         course_not_found: 'Course not found.',
         email_not_verified:
-          'Confirm your email to enroll in this course. Use the link in the email or resend it from account settings.',
+          'Confirm your email to enroll in this course. Use the link in the verification email.',
         admin_not_learner: 'Administrators are not learners and cannot enroll in courses.',
         invalid_request: 'Could not complete the action. Please try again.',
         authentication_required: 'Sign in to continue.',
@@ -381,7 +381,7 @@ export const en = {
           notFound: 'Order not found.',
           checkoutAlreadyOpened: 'This payment attempt is already open. Starting a new attempt…',
           emailNotVerified:
-            'Confirm your email to buy the course. Use the link in the email or resend it from account settings.',
+            'Confirm your email to buy the course. Use the link in the verification email.',
           adminNotLearner: 'Administrators cannot buy courses.',
         },
       },
@@ -1395,6 +1395,7 @@ export const en = {
       successTitle: 'Email verified',
       success: 'Thank you. Your account is verified.',
       expired: 'This link is invalid or has already been used.',
+      resendLink: 'Request a new verification email',
       resend: 'Send another email',
       resending: 'Sending…',
       resendAccepted:

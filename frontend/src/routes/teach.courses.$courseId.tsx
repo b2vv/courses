@@ -88,7 +88,7 @@ function CommentLabel({ comment }: { readonly comment: TeachComment }) {
 }
 
 function TeachCourseRoute() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { teach } = Route.useRouteContext();
   const { enrollment } = Route.useRouteContext();
   const { identity } = Route.useRouteContext();
@@ -195,7 +195,7 @@ function TeachCourseRoute() {
                     </time>
                   )}
                   <time dateTime={comment.createdAt}>
-                    {new Date(comment.createdAt).toLocaleString()}
+                    {new Date(comment.createdAt).toLocaleString(i18n.resolvedLanguage)}
                   </time>
                 </article>
               </li>

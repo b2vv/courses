@@ -3,7 +3,7 @@ import type { CourseDetail } from '../../../contracts/course';
 import type { PublicReviewPage } from '../../../contracts/course';
 import type { EnrollmentErrorCode } from '../../enrollment';
 import type { PurchaseErrorCode } from '../../purchase';
-import { purchaseErrorKey } from '../../purchase';
+import { PurchaseErrorMessage } from '../../purchase';
 import { Button, Link } from '../../../presentation/ui';
 import { useTranslation } from 'react-i18next';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -305,7 +305,15 @@ function CourseActionBox({
             {t('enrollment.enroll')}
           </Button>
           {enrollError !== undefined && enrollError !== 'authentication_required' && (
-            <p role="alert">{t(`enrollment.errors.${enrollErrorKey(enrollError)}`)}</p>
+            <p role="alert">
+              {t(`enrollment.errors.${enrollErrorKey(enrollError)}`)}
+              {enrollError === 'email_not_verified' && (
+                <>
+                  {' '}
+                  <Link href="/verify-email">{t('verify.resendLink')}</Link>
+                </>
+              )}
+            </p>
           )}
         </aside>
       );
@@ -321,9 +329,11 @@ function CourseActionBox({
             <p role="alert">
               {/* A paid course that cannot be bought again (revoked by an administrator) is
                   refused by design: say so, not "no connection". */}
-              {buyError === 'course_already_owned'
-                ? t('learn.purchase.errors.notPurchasable')
-                : t(`learn.purchase.errors.${purchaseErrorKey(buyError)}`)}
+              {buyError === 'course_already_owned' ? (
+                t('learn.purchase.errors.notPurchasable')
+              ) : (
+                <PurchaseErrorMessage code={buyError} />
+              )}
             </p>
           )}
         </aside>
