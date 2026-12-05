@@ -129,3 +129,7 @@ The author's brief requests the [round-5 fix](../../docs/design-pass/_wip-review
 The paginated list and slug recovery now use the viewer-scoped cache. Instructors get a Moderation link only for courses they own. The route regression reproduced the foreign row and link before the fix, then verified that signing in as an instructor fetches a separate list and shows only the owned row and its Moderation link. The mixed-owner fixture independently checks the per-row link for both roles. All existing tests were preserved.
 
 From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and loopback `npm run test` each exited 0. Rstest passed 1,814 tests across 121 files with zero failures or skips. [Working log](../../docs/design-pass/_wip-qa-s3-fix5.md).
+
+### S3 review (2026-12-05)
+
+Codex rounds 1–5: CHANGES (QA10 unverified gate, stale access read, in-place restore, admin moderation handoff, course-scan cap, actor-scoped list cache). Fix runs twice deleted unrelated tests (QA5, G05); the author restored them from `4416f011` and later briefs forbade removing tests. Round 6 on `97ff7e92`: PASS (`docs/design-pass/_wip-review-qa-s3-r6.md`). S4 waits on the owner's confirm-style decision.
