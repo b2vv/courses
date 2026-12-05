@@ -1,0 +1,27 @@
+# QA1–QA11 — product fixes from the DP4 inventory and audit
+
+Primary task record for QA1–QA11 (`work/tasks/qa*.md`). Owner's choice, 2026-12-05: «QA1–QA11 (Recommended)» over porting the DP4 prototype, answered in the Courses session. The owner accepted the directions for QA6–QA11 the same day («Suggest all»). QA1–QA5 were filed earlier, on 2026-12-03 («Заводити на них задачі зараз щоб не тратити»).
+
+Route: small fixes, grouped into four slices. Each slice has its own branch and PR from `main`, one writer (Courses 1, implementing through Codex), an independent Codex review, and an ordered `make check` with the owner's consent before merge. Every slice touches the frontend, so it also follows design-pass: browser checks at 390/768/1024/1440, 200 % text, 320 px and keyboard.
+
+| Slice | Tasks | What | Status |
+|---|---|---|---|
+| S1 copy | QA1, QA4, QA7, QA8, QA11 | missing or misleading copy, raw error codes; i18n only, no behaviour change | checkpoint below |
+| S2 course card | QA6, QA9 | lock mark on non-preview lessons; no price while access is checking or failed | planned |
+| S3 access and navigation | QA3, QA5, QA10 | `/teach` index, frontend guard on admin-only screens, disabled forms on a denied lesson | planned |
+| S4 confirmations | QA2 | confirm before destructive actions; the confirm style for each action needs an owner decision before code | planned |
+
+## S1 — pre-code checkpoint (2026-12-05)
+
+- **Root / HEAD / dirty:** `/Users/strelia/projects/courses`, `main` @ `c8515de8`. Dirty: only untracked `_wip-*` review files under `docs/` from earlier phases. Nothing tracked is modified.
+- **Scope and acceptance:**
+  - QA1: `login.error` in `uk.ts`/`en.ts` gets `rate_limited` (today only the account-settings `error` block has it, `uk.ts:1272`). `LoginView.tsx:69,104` renders `login.error.${errorCode}`, so a 429 shows the raw key. A unit test checks that every `SessionErrorCode` (`modules/identity/domain/identity.ts:10`) the login view can show has copy.
+  - QA4: hardcoded strings in the `/teach/courses/<id>` workspace move to i18n keys. Raw error codes map to named messages, with a unit test.
+  - QA7: the after-press `email_not_verified` copy on buy and enrol names the next step (resend verification) in both locales.
+  - QA8: `enrollment.blockedNote` becomes «Матеріали курсу доступні. Коментувати й писати відгуки не можна.», with an English equivalent.
+  - QA11: `login.label` «Кабінет студента» and `login.title` «Вхід у кабінет» become role-neutral (e.g. «Вхід» / «Увійдіть, щоб продовжити»). The description no longer says «навчання» alone.
+- **Non-goals:** no layout or behaviour change; no backend change; the prototype's other proposals are not ported.
+- **Grilling:** these are copy fixes whose wording the owner accepted with the audit directions. Exact strings are the author's proposal and are checked in the browser. No further owner question is needed.
+- **Impact:** the strings are used by `LoginView.tsx` and `CourseView.tsx` (member card), the purchase/enrol error mapping (`CourseView.tsx` `enrollErrorKey`, `purchase/ui/LockedLessonPanel.tsx:52`) and the teach workspace route. e2e selectors that match the old text must be searched and updated: `grep -rn "Кабінет студента\|Вхід у кабінет\|Доступ до контенту відкрито" frontend/e2e`.
+- **Review:** `review_mode=independent_subagent` → Codex `codex exec` on the slice diff. No planning gate (small route).
+- **Readiness:** READY for S1. S2–S4 get their own checkpoints. S4 is BLOCKED on the owner's confirm-style decision.
