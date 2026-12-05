@@ -290,6 +290,16 @@ test('Acc01–Acc08 register, gate unverified playback and mutation, verify, res
 
   await page.goto(`/courses/${course.slug}`);
   await expect(page.getByText('A course visible before email verification.')).toBeVisible();
+  const enrollment = page
+    .getByRole('main')
+    .getByRole('complementary')
+    .filter({
+      has: page.getByRole('button', { name: 'Записатися' }),
+    });
+  await enrollment.getByRole('button', { name: 'Записатися' }).click();
+  await expect(enrollment.getByRole('alert')).toHaveText(
+    'Підтвердіть пошту, щоб записатися на курс. Скористайтеся посиланням у листі або надішліть лист повторно в налаштуваннях акаунта.',
+  );
   await page.goto(`/learn/${course.slug}/${course.lessonId}`);
   await expect(
     page.getByRole('heading', { name: 'Підтвердіть пошту, щоб дивитися' }),

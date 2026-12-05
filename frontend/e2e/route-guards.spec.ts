@@ -33,7 +33,9 @@ test('anonymous protected roots and nested addresses preserve their return URL',
     await expect(page).toHaveURL((url) => {
       return url.pathname === '/login' && url.searchParams.get('returnTo') === route;
     });
-    await expect(page.getByRole('heading', { name: 'Вхід у кабінет' })).toBeVisible();
+    await expect(
+      page.getByRole('main').getByRole('heading', { level: 1, name: 'Увійдіть до CourseForge' }),
+    ).toBeVisible();
   }
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@rstest/core';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MyLearningList } from './MyLearningList';
 
 const item = {
@@ -54,9 +54,9 @@ test('shows a blocked membership note and an empty-state catalog action', () => 
   const { rerender } = render(<MyLearningList items={[{ ...item, state: 'blocked' }]} />);
   expect(screen.getByText('Доступ обмежено')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Продовжити' })).toBeTruthy();
-  expect(screen.getByRole('status').textContent).toContain(
-    'Доступ до контенту відкрито, участь в обговореннях обмежено',
-  );
+  expect(
+    within(screen.getByRole('region', { name: 'Моє навчання' })).getByRole('status').textContent,
+  ).toContain('Матеріали курсу доступні. Коментувати й писати відгуки не можна.');
   rerender(<MyLearningList items={[]} />);
   expect(screen.getByText('Ви ще не записалися на жоден курс.')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Переглянути курси' }).getAttribute('href')).toBe(

@@ -210,8 +210,8 @@ describe('catalog presentation', () => {
         action={{ kind: 'member', blocked: true, comingSoon: false }}
       />,
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'Доступ до контенту відкрито, участь в обговореннях обмежено',
+    expect(within(screen.getByRole('complementary')).getByRole('status').textContent).toContain(
+      'Матеріали курсу доступні. Коментувати й писати відгуки не можна.',
     );
 
     rerender(

@@ -2,8 +2,10 @@ import { expect, test } from '@rstest/core';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nProvider, createI18n } from '../../../app/providers/i18n';
+import { en } from '../../../app/providers/locales/en';
+import { uk } from '../../../app/providers/locales/uk';
 import { LoginView } from './LoginView';
-import type { AuthenticatedUser, CredentialsInput } from '../domain/identity';
+import type { AuthenticatedUser, CredentialsInput, SessionErrorCode } from '../domain/identity';
 
 const signedIn: AuthenticatedUser = {
   id: '40000000-0000-4000-8000-000000000001',
@@ -80,6 +82,30 @@ test.each([
   ['origin_forbidden', 'Запит відхилено з міркувань безпеки. Оновіть сторінку.'],
 ] as const)('localizes the %s refusal', (code, message) => {
   view({ errorCode: code });
+  expect(screen.getByRole('alert').textContent).toBe(message);
+});
+
+test.each([
+  ['uk', uk.translation.login.error],
+  ['en', en.translation.login.error],
+] as const satisfies readonly (readonly ['uk' | 'en', Record<SessionErrorCode, string>])[])(
+  'has named copy for every login view error in %s',
+  (locale, messages) => {
+    const i18n = createI18n(locale);
+    for (const [code, message] of Object.entries(messages)) {
+      const key = `login.error.${code}`;
+      expect(message.trim()).not.toBe('');
+      expect(i18n.t(key)).toBe(message);
+      expect(message).not.toBe(key);
+    }
+  },
+);
+
+test.each([
+  ['uk', 'Забагато спроб входу. Спробуйте за хвилину.'],
+  ['en', 'Too many sign-in attempts. Try again in a minute.'],
+] as const)('renders the rate limit refusal in %s', (locale, message) => {
+  view({ errorCode: 'rate_limited' }, locale);
   expect(screen.getByRole('alert').textContent).toBe(message);
 });
 

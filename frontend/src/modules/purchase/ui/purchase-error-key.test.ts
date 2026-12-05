@@ -6,8 +6,8 @@ import { purchaseErrorKey } from './LockedLessonPanel';
 test.each([
   [
     'email_not_verified',
-    'Confirm your email to buy the course.',
-    'Підтвердіть пошту, щоб купити курс.',
+    'Confirm your email to buy the course. Use the link in the email or resend it from account settings.',
+    'Підтвердіть пошту, щоб купити курс. Скористайтеся посиланням у листі або надішліть лист повторно в налаштуваннях акаунта.',
   ],
   [
     'admin_not_learner',

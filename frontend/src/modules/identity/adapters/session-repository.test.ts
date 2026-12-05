@@ -104,6 +104,8 @@ test.each([
   [401, 'invalid_credentials', 'invalid_credentials'],
   [400, 'invalid_request', 'invalid_request'],
   [403, 'origin_forbidden', 'origin_forbidden'],
+  [429, 'rate_limited', 'rate_limited'],
+  [429, 'unnamed', 'dependency_unavailable'],
   [503, 'dependency_unavailable', 'dependency_unavailable'],
   [500, 'internal_error', 'dependency_unavailable'],
 ])('maps login status %i to %s', async (status, code, expected) => {
@@ -115,6 +117,18 @@ test.each([
   const result = await createApiSessionRepository().logIn(credentials);
   expect(result.ok).toBe(false);
   if (!result.ok) expect(result.error.code).toBe(expected);
+});
+
+test('maps an nginx login 429 with an HTML body to the named invalid-response refusal', async () => {
+  server.use(
+    http.post(`${apiOrigin()}/api/v1/auth/login`, () =>
+      HttpResponse.html('<h1>429 Too Many Requests</h1>', { status: 429 }),
+    ),
+  );
+  expect(await createApiSessionRepository().logIn(credentials)).toEqual({
+    ok: false,
+    error: { code: 'invalid_response' },
+  });
 });
 
 test('refuses a login response whose body is not an authenticated user', async () => {
