@@ -223,3 +223,14 @@ READY for finding 2 of the [round-3 review](../../docs/design-pass/_wip-review-q
 Claude's round-3 finding 2 brief is implemented in four existing tests. Tab reaches each Block trigger, Enter opens the confirmation, and Tab from Cancel followed by Enter confirms. The refreshed comment and review rows offer Unblock and focus the queue heading. The all-status account row offers Restore, the active-only row disappears, and both flows focus the live result. The active-only test retains its pending Confirm focus and its Confirm, trigger and cross-row lock checks. The keyboard journeys passed with the existing components. The local run used the author's worktree copy of `AuthorModerationAction.tsx`.
 
 From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and `npm run test` with loopback each exited 0. The initial sandboxed test attempt exited 1 because Rstest could not bind `::1:3000`. With loopback, Rstest passed 1,832 of 1,832 tests across 124 files, with zero failures, skips or todos. `git diff --check` passed. Removed declarations from `git diff -- '*.test.ts*' '*.spec.ts'` for `test(`, `it(`, or `test.each(` were none. Docker and Playwright were outside this verification. [Working log and per-test decisions](../../docs/design-pass/_wip-qa-s4-fix3.md)
+
+### S4 + S4b + S4c review — PASS (2026-12-05)
+
+Independent review by a separate Codex runtime (`codex exec`, fresh context), four rounds over `883d1dc8..882992b5`:
+- r1 (`7d22f0fa`) BLOCK — 1 major (focus on `<body>` during the post-DELETE refresh), 3 minor; fixed in `4e8da889`.
+- r2 (`234cf4a0`, after S4c) BLOCK — 1 major (direct Unblock drops focus at the state swap), 2 minor; fixed in `e237c345`.
+- r3 (`e237c345`) BLOCK — 1 blocker (`AuthorModerationAction.tsx` left untracked by the author's commit), 1 minor (click-driven focus tests); fixed in `882992b5`.
+- r4 (`882992b5`) **PASS** — imports resolve from the committed archive; typecheck and 1,832 unit tests pass from it.
+
+Review logs (untracked): `docs/design-pass/_wip-review-qa-s4.md`, `-r2.md`, `-r3.md`, `-r4.md`. Not checked: Docker, Playwright e2e (the updated and new e2e scenarios have not run yet; they run in the ordered `make check` after S4), browser design-pass checks.
+Open for the owner: the r2 report lists remaining one-press controls outside QA2/S4c (unsaved module/lesson removal, transcript line removal and snapshot discard, loading or regenerating a transcript draft over current lines, abandoning an interrupted upload, dismissing moderation and participant reports).
