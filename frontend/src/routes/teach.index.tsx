@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link as RouterLink } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
 import { pageTitleHead } from '../app/composition/page-title';
@@ -34,7 +34,9 @@ function AdminTeachIndex() {
     <section>
       <h1 className="admin-page-heading">{t('teach.index.adminTitle')}</h1>
       <p>{t('teach.index.adminDescription')}</p>
-      <Link href="/admin">{t('teach.index.adminCourses')}</Link>
+      <RouterLink to="/admin" className="ui-link">
+        {t('teach.index.adminCourses')}
+      </RouterLink>
     </section>
   );
 }

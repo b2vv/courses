@@ -514,7 +514,7 @@ export const en = {
         title: 'Your courses',
         empty: 'You have no courses yet.',
         adminTitle: 'Course moderation',
-        adminDescription: 'As an administrator, you can find courses in the administration area.',
+        adminDescription: 'Open the admin course list and select Moderation next to a course.',
         adminCourses: 'Go to the course list',
       },
       workspace: {

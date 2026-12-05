@@ -736,6 +736,23 @@ test('W guard gives a student the same not-found answer for /teach as an unknown
 });
 
 test.each(['instructor', 'admin'] satisfies Role[])(
+  'G05 opens /admin for the %s role',
+  async (role) => {
+    const signedIn = user(role);
+    answerWith(signedIn);
+    const router = createTestRouter('/admin', signedIn);
+
+    await router.load();
+    renderRouter(router);
+
+    expect(router.state.location.href).toBe('/admin');
+    expect(screen.getByRole('heading', { name: 'Курси' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Створити курс' })).toBeTruthy();
+    expect(screen.queryByText('Сторінку не знайдено')).toBeNull();
+  },
+);
+
+test.each(['instructor', 'admin'] satisfies Role[])(
   'QA5 shows admin-only links according to the %s role',
   async (role) => {
     const viewer = user(role);
@@ -806,13 +823,45 @@ test('QA3 sends admins to the course list without requesting courses from the te
 
   expect(screen.getByRole('heading', { name: 'Course moderation' })).toBeTruthy();
   expect(
-    screen.getByText('As an administrator, you can find courses in the administration area.'),
+    screen.getByText('Open the admin course list and select Moderation next to a course.'),
   ).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Go to the course list' }).getAttribute('href')).toBe(
     '/admin',
   );
   expect(observedAdminQueries).toEqual([]);
 });
+
+test.each(['admin', 'instructor'] satisfies Role[])(
+  'QA3 shows the course moderation entry according to the %s role',
+  async (role) => {
+    const viewer = user(role);
+    answerWith(viewer);
+    const course: AdminCourse = {
+      ...adminTree(user('instructor')),
+      title: 'Instructor-owned course',
+      lessonCount: 0,
+    };
+    const router = createTestRouter(role === 'admin' ? '/teach' : '/admin', viewer, 'en', [course]);
+    await router.load();
+    renderRouter(router);
+
+    if (role === 'admin') {
+      await userEvent.click(screen.getByRole('link', { name: 'Go to the course list' }));
+    }
+    const table = await screen.findByRole('table', { name: 'Courses' });
+    const row = within(table).getByRole('row', { name: /Instructor-owned course/ });
+    const moderation = within(row).queryByRole('link', { name: 'Moderation' });
+    if (role === 'admin') {
+      const href = `/teach/courses/${course.id}`;
+      expect(moderation?.getAttribute('href')).toBe(href);
+      await userEvent.click(within(row).getByRole('link', { name: 'Moderation' }));
+      expect(await screen.findByRole('heading', { name: 'Instructor workspace' })).toBeTruthy();
+      expect(router.state.location.pathname).toBe(href);
+    } else {
+      expect(moderation).toBeNull();
+    }
+  },
+);
 
 test('QA3 gives an instructor with no courses a localized empty state', async () => {
   const instructor = user('instructor');
@@ -2482,6 +2531,55 @@ test('QA10 a free lesson hides both write forms after denial and restores them i
     '/learn/caption-course/30000000-0000-4000-8000-000000000001',
   );
   expect(playRequests).toBe(1);
+});
+
+test('QA10 a pending initial membership read cannot undo a playback denial', async () => {
+  let releaseInitialRead = () => {};
+  const initialRead = new Promise<void>((resolve) => {
+    releaseInitialRead = resolve;
+  });
+  let membershipReads = 0;
+  let revoked = false;
+  const { router } = await captionRouteFixture({
+    play: async () => {
+      revoked = true;
+      return { ok: false, error: { code: 'playback_forbidden' } };
+    },
+    courseAccess: {
+      membership: async () => {
+        const state = revoked ? 'revoked' : 'active';
+        membershipReads += 1;
+        if (membershipReads === 1) await initialRead;
+        return { ok: true, value: { state } };
+      },
+    },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+    },
+  });
+  const { enrollment, queryClient } = router.options.context;
+  const { queryKey } = enrollment.membership(
+    '10000000-0000-4000-8000-000000000001',
+    user('student').id,
+  );
+
+  try {
+    await waitFor(() => expect(membershipReads).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const refusal =
+      'Comments and reviews are unavailable because you no longer have access to this lesson.';
+    await screen.findByText(refusal);
+    await act(async () => releaseInitialRead());
+    await waitFor(() => expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('idle'));
+
+    expect(screen.getByText(refusal)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your review' })).toBeNull();
+    expect(queryClient.getQueryData(queryKey)).toEqual({ state: 'revoked' });
+    expect(membershipReads).toBe(2);
+  } finally {
+    releaseInitialRead();
+  }
 });
 
 test('QA10 known unverified identity gates contributions without mounting the player', async () => {

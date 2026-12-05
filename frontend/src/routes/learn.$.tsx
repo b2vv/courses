@@ -7,9 +7,11 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useNavigate } from '@tanstack/react-router';
 import { AuthoringQueryError } from '../app/composition/admin-queries';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
+import { sessionQueryKey } from '../app/composition/identity-queries';
 import type { RootIdentity } from '../app/composition/root-identity';
 import {
   LearnQueryError,
@@ -71,7 +73,11 @@ import { useTranslation } from 'react-i18next';
 
 const emptyPlaybackChannel = { positionMs: 0, seek: null };
 
-type ContributionRefusal = 'course' | 'email' | null;
+type PlaybackAccess = { mount: symbol } & (
+  | { refusal: null }
+  | { refusal: 'email'; previousIdentity: number }
+  | { refusal: 'course'; previousMembership: number; previousOwner: number; previousCourse: number }
+);
 
 export const Route = createFileRoute('/learn/$')({
   ssr: false,
@@ -314,7 +320,10 @@ function OpenLesson({
     membershipKnown &&
     (membership.data?.state === 'active' || membership.data?.state === 'blocked');
   const checkOwner = viewer.role === 'instructor' && !canConsumeAsMember;
-  const ownershipKey = ['learn', 'course-owner', course.id, viewerId] as const;
+  const ownershipKey = useMemo(
+    () => ['learn', 'course-owner', course.id, viewerId] as const,
+    [course.id, viewerId],
+  );
   const ownership = useQuery({
     queryKey: ownershipKey,
     queryFn: async ({ signal }) => {
@@ -335,48 +344,59 @@ function OpenLesson({
   });
   const ownershipKnown = ownership.isSuccess && ownership.isFetchedAfterMount;
   const emailGated = shouldGateLessonPlayback(identity);
-  const [playbackAccess, setPlaybackAccess] = useState<{
-    mount: symbol;
-    refusal: ContributionRefusal;
-    observedAt: number;
-  }>({ mount, refusal: null, observedAt: 0 });
+  const [playbackAccess, setPlaybackAccess] = useState<PlaybackAccess>({ mount, refusal: null });
   // An unlocked outline alone does not prove access to a free non-preview lesson.
   // Only a successful access read after the refusal can supersede it.
-  const observedAt = playbackAccess.observedAt;
   const courseAccessRestored =
-    (canConsumeAsMember && membership.dataUpdatedAt > observedAt) ||
-    (checkOwner &&
-      ownershipKnown &&
-      ownership.data === true &&
-      ownership.dataUpdatedAt > observedAt) ||
-    (courseUpdatedAt > observedAt &&
-      (viewer.role === 'admin' || (course.status === 'published' && lesson.isPreview)));
-  const emailAccessRestored = !emailGated && identityUpdatedAt > observedAt;
+    playbackAccess.refusal === 'course' &&
+    ((canConsumeAsMember && membership.dataUpdatedAt > playbackAccess.previousMembership) ||
+      (checkOwner &&
+        ownershipKnown &&
+        ownership.data === true &&
+        ownership.dataUpdatedAt > playbackAccess.previousOwner) ||
+      (courseUpdatedAt > playbackAccess.previousCourse &&
+        (viewer.role === 'admin' || (course.status === 'published' && lesson.isPreview))));
+  const emailAccessRestored =
+    playbackAccess.refusal === 'email' &&
+    !emailGated &&
+    identityUpdatedAt > playbackAccess.previousIdentity;
   const refusalCleared =
-    playbackAccess.mount !== mount ||
-    (playbackAccess.refusal === 'course' && courseAccessRestored) ||
-    (playbackAccess.refusal === 'email' && emailAccessRestored);
-  if (refusalCleared) setPlaybackAccess({ mount, refusal: null, observedAt: 0 });
+    playbackAccess.mount !== mount || courseAccessRestored || emailAccessRestored;
+  if (refusalCleared) setPlaybackAccess({ mount, refusal: null });
   const playbackRefusal = refusalCleared ? null : playbackAccess.refusal;
   const contributionRefusal = playbackRefusal ?? (emailGated ? 'email' : null);
   const recordPlaybackAccess = useCallback(
-    (result: PlaybackResult<unknown>) => {
-      let refusal: ContributionRefusal = null;
-      if (!result.ok) {
-        const { code } = result.error;
-        if (code === 'playback_forbidden' || code === 'course_purchase_required')
-          refusal = 'course';
-        else if (code === 'email_not_verified') refusal = 'email';
-        else return;
+    async (result: PlaybackResult<unknown>) => {
+      const record = (next: PlaybackAccess) =>
+        setPlaybackAccess((current) => (current.mount === mount ? next : current));
+      if (result.ok) {
+        setPlaybackAccess((current) =>
+          current.mount === mount && current.refusal !== null ? { mount, refusal: null } : current,
+        );
+        return;
       }
-      const observedAt = Date.now();
-      setPlaybackAccess((current) =>
-        current.mount !== mount || (current.refusal === null && refusal === null)
-          ? current
-          : { mount, refusal, observedAt },
-      );
+
+      // Invalidation can reuse a pending initial fetch. Discard it before the player's
+      // denial refresh so a pre-denial response cannot be used as recovery evidence.
+      const discardAccessRead = async (queryKey: QueryKey) => {
+        await queryClient.cancelQueries({ queryKey, exact: true });
+        return queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+      };
+      const { code } = result.error;
+      if (code === 'playback_forbidden' || code === 'course_purchase_required') {
+        const [previousMembership, previousOwner, previousCourse] = await Promise.all([
+          discardAccessRead(enrollment.membership(course.id, viewerId).queryKey),
+          discardAccessRead(ownershipKey),
+          discardAccessRead(learningCourseQueryKey(slug)),
+        ]);
+        record({ mount, refusal: 'course', previousMembership, previousOwner, previousCourse });
+        void queryClient.invalidateQueries({ queryKey: ownershipKey, exact: true });
+      } else if (code === 'email_not_verified') {
+        const previousIdentity = await discardAccessRead(sessionQueryKey);
+        record({ mount, refusal: 'email', previousIdentity });
+      }
     },
-    [mount],
+    [course.id, enrollment, mount, ownershipKey, queryClient, slug, viewerId],
   );
   const [captionState, setCaptionState] = useState<{
     mount: symbol;
@@ -414,12 +434,12 @@ function OpenLesson({
     () => ({
       play: async () => {
         const result = await learn.playback.play(lessonId);
-        recordPlaybackAccess(result);
+        await recordPlaybackAccess(result);
         return result;
       },
       heartbeat: async (heartbeat: Parameters<typeof learn.playback.heartbeat>[0]) => {
         const result = await learn.playback.heartbeat(heartbeat);
-        recordPlaybackAccess(result);
+        await recordPlaybackAccess(result);
         void refreshAfterHeartbeat(queryClient, {
           slug,
           courseId: course.id,

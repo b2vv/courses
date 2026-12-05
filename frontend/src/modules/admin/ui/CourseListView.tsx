@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { Link as RouterLink, useRouter } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocale } from '../../../app/providers/format-locale';
@@ -53,6 +53,7 @@ type CourseListViewProps = {
   onDelete: (course: AdminCourse) => Promise<void>;
   onAuthenticationRequired: () => void;
   createAction?: ReactNode;
+  showModerationLink?: boolean;
 };
 
 export function CourseListView({
@@ -66,6 +67,7 @@ export function CourseListView({
   onDelete,
   onAuthenticationRequired,
   createAction,
+  showModerationLink = false,
 }: CourseListViewProps) {
   const { t, i18n } = useTranslation();
   const locale = formatLocale(i18n.resolvedLanguage);
@@ -229,7 +231,13 @@ export function CourseListView({
         rows={page.items}
         rowId={(course) => course.id}
         actionsLabel={t('administration.actions')}
-        actions={(course) => <CourseRowActions course={course} onConfirmDelete={runDelete} />}
+        actions={(course) => (
+          <CourseRowActions
+            course={course}
+            onConfirmDelete={runDelete}
+            showModerationLink={showModerationLink}
+          />
+        )}
         sort={{ key: state.sort, dir: naturalDirection[state.sort] }}
         onSortChange={(next) => onSortChange(sortFromKey(next.key))}
         mobileSortLabel={t('administration.sortMobile')}
@@ -265,9 +273,11 @@ export function CourseListView({
 function CourseRowActions({
   course,
   onConfirmDelete,
+  showModerationLink,
 }: {
   course: AdminCourse;
   onConfirmDelete: (course: AdminCourse) => Promise<void>;
+  showModerationLink: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -287,6 +297,15 @@ function CourseRowActions({
         >
           <ActionIcon name="preview" />
         </Link>
+      )}
+      {showModerationLink && (
+        <RouterLink
+          to="/teach/courses/$courseId"
+          params={{ courseId: course.id }}
+          className="ui-link admin-row-action"
+        >
+          {t('common.navModeration')}
+        </RouterLink>
       )}
       {course.status === 'draft' && (
         <Dialog

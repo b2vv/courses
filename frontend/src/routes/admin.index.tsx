@@ -86,6 +86,7 @@ function AdminCourseListRoute() {
       }}
       onAuthenticationRequired={() => queryClient.setQueryData(sessionQueryKey, null)}
       createAction={<CourseCreateAction actor={adminActor} />}
+      showModerationLink={adminActor.role === 'admin'}
     />
   );
 }
