@@ -133,3 +133,27 @@ From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and loo
 ### S3 review (2026-12-05)
 
 Codex rounds 1–5: CHANGES (QA10 unverified gate, stale access read, in-place restore, admin moderation handoff, course-scan cap, actor-scoped list cache). Fix runs twice deleted unrelated tests (QA5, G05); the author restored them from `4416f011` and later briefs forbade removing tests. Round 6 on `97ff7e92`: PASS (`docs/design-pass/_wip-review-qa-s3-r6.md`). S4 waits on the owner's confirm-style decision.
+
+## S4 — pre-code checkpoint (2026-12-05)
+
+- **Owner decision, 2026-12-05:** confirm style «Б», a dialog. The owner saw both variants rendered (inline in the row versus a dialog) and chose the dialog for every destructive action in QA2. The author's mixed recommendation was declined.
+- **Scope (QA2, `work/tasks/qa2-destructive-actions-confirm.md`):** a confirmation dialog before each of these actions:
+  - admin user delete (`/admin/users`);
+  - comment remove and review remove in moderation;
+  - roster block;
+  - refund approve and decline (`/admin/refunds`);
+  - section delete and material delete in the lesson-document builder.
+- **Dialog behaviour:**
+  - The dialog says what will be lost and names the object.
+  - Cancel is the safe default and takes initial focus. The destructive button is labelled with the verb.
+  - Esc and Cancel close the dialog. Focus returns to the trigger.
+  - Pending and error states stay inside the dialog, so the action cannot be sent twice.
+  - The dialog is built as one shared React Aria component, reused across the codebase. `ResetPasswordDialog.tsx`, `ReportDialog.tsx`, `RefundQueue.tsx` and `ParticipantReportQueue.tsx` already use Aria dialogs: reuse their pattern and primitives and do not add a new dependency.
+- **Non-goals:**
+  - No backend change.
+  - The existing inline confirm for comment delete on the lesson page (LD, plan §19) stays as is, because it is not a QA2 item. Converting it for consistency is a separate owner question.
+- **Impact:**
+  - Unit tests for each trigger.
+  - e2e specs that click these buttons directly now need a confirm step. Scan `frontend/e2e` for each action's button name (admin users, moderation, roster, refunds, document builder), by viewport.
+  - The race and gotcha notes about `isPending` on a vanishing button apply (`_gotchas` 2026-10-14, 2026-11-27).
+- **Readiness:** READY.
