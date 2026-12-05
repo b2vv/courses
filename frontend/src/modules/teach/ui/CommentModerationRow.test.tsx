@@ -31,13 +31,22 @@ test('blocks a comment author only after confirmation and restores focus on canc
   const dialog = () =>
     screen.getByRole('dialog', { name: 'Заблокувати автора «Марія» в обговореннях курсу?' });
 
-  await browser.click(trigger);
+  await browser.tab();
+  await browser.tab();
+  await browser.tab();
+  expect(document.activeElement).toBe(trigger);
+  await browser.keyboard('{Enter}');
   expect(block).not.toHaveBeenCalled();
   await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
   expect(block).not.toHaveBeenCalled();
   await waitFor(() => expect(document.activeElement).toBe(trigger));
-  await browser.click(trigger);
-  await browser.click(within(dialog()).getByRole('button', { name: 'Заблокувати автора' }));
+  await browser.keyboard('{Enter}');
+  const cancel = within(dialog()).getByRole('button', { name: 'Скасувати' });
+  const confirm = within(dialog()).getByRole('button', { name: 'Заблокувати автора' });
+  await waitFor(() => expect(document.activeElement).toBe(cancel));
+  await browser.tab();
+  expect(document.activeElement).toBe(confirm);
+  await browser.keyboard('{Enter}');
   expect(block).toHaveBeenCalledTimes(1);
   expect(await screen.findByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(heading.current));

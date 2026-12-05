@@ -102,12 +102,19 @@ describe('teach queue review row', () => {
     });
     const owner = renderRow(false, { authorBlocked: false }, { onBlockAuthor });
     expect(screen.queryByRole('button', { name: 'Розблокувати автора' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Заблокувати автора' }));
-    await userEvent.click(
-      within(screen.getByRole('dialog', { name: /Студентка/ })).getByRole('button', {
-        name: 'Заблокувати автора',
-      }),
-    );
+    const browser = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Заблокувати автора' });
+    await browser.tab();
+    await browser.tab();
+    expect(document.activeElement).toBe(trigger);
+    await browser.keyboard('{Enter}');
+    const dialog = within(screen.getByRole('dialog', { name: /Студентка/ }));
+    const cancel = dialog.getByRole('button', { name: 'Скасувати' });
+    const confirm = dialog.getByRole('button', { name: 'Заблокувати автора' });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await browser.tab();
+    expect(document.activeElement).toBe(confirm);
+    await browser.keyboard('{Enter}');
     expect(owner.onBlockAuthor).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(owner.heading.current));

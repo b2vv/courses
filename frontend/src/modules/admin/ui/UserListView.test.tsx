@@ -90,6 +90,14 @@ function renderList(overrides: Partial<React.ComponentProps<typeof UserListView>
   };
 }
 
+async function tabToBlock(browser: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
+  // Bound the traversal so a missing tab stop fails without looping through the page indefinitely.
+  for (let attempt = 0; attempt < 15 && document.activeElement !== trigger; attempt++) {
+    await browser.tab();
+  }
+  expect(document.activeElement).toBe(trigger);
+}
+
 describe('admin user directory', () => {
   it('P07 renders the directory and completes block, restore, reset and delete actions', async () => {
     const browser = userEvent.setup();
@@ -117,12 +125,18 @@ describe('admin user directory', () => {
     expect(within(table).getByText('Студент')).toBeTruthy();
     expect(within(table).getByText('Активний')).toBeTruthy();
 
-    await browser.click(screen.getByRole('button', { name: 'Заблокувати Student' }));
-    await browser.click(
-      within(
-        screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' }),
-      ).getByRole('button', { name: 'Заблокувати' }),
+    const trigger = screen.getByRole('button', { name: 'Заблокувати Student' });
+    await tabToBlock(browser, trigger);
+    await browser.keyboard('{Enter}');
+    const blockDialog = within(
+      screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' }),
     );
+    const cancel = blockDialog.getByRole('button', { name: 'Скасувати' });
+    const confirm = blockDialog.getByRole('button', { name: 'Заблокувати' });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await browser.tab();
+    expect(document.activeElement).toBe(confirm);
+    await browser.keyboard('{Enter}');
     await waitFor(() => expect(statuses).toEqual([`${listedUser.id}:blocked`]));
 
     const restore = await screen.findByRole('button', { name: 'Відновити Student' });
@@ -169,16 +183,21 @@ describe('admin user directory', () => {
     const trigger = screen.getByRole('button', { name: 'Заблокувати Student' });
     const dialog = () =>
       screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' });
-    await browser.click(trigger);
+    await tabToBlock(browser, trigger);
+    await browser.keyboard('{Enter}');
     expect(dialog().textContent).toContain(listedUser.email);
     expect(statuses).toEqual([]);
     await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
     expect(statuses).toEqual([]);
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     const deleteTeacher = screen.getByRole('button', { name: 'Видалити Teacher' });
-    await browser.click(trigger);
+    await browser.keyboard('{Enter}');
+    const cancel = within(dialog()).getByRole('button', { name: 'Скасувати' });
     const confirm = within(dialog()).getByRole('button', { name: 'Заблокувати' });
-    await browser.click(confirm);
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await browser.tab();
+    expect(document.activeElement).toBe(confirm);
+    await browser.keyboard('{Enter}');
     expect(statuses).toEqual([`${listedUser.id}:blocked`]);
     expect(document.activeElement).toBe(confirm);
     expect(confirm.getAttribute('aria-disabled')).toBe('true');
