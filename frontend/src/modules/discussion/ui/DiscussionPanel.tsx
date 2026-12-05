@@ -108,6 +108,7 @@ function CommentCard(props: CardProps) {
   const { t, i18n } = useTranslation();
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const [body, setBody] = useState('');
   const [replyBody, setReplyBody] = useState('');
   const [reported, setReported] = useState(false);
@@ -181,49 +182,53 @@ function CommentCard(props: CardProps) {
             {removed ? t('learn.discussion.removed') : (comment.body ?? '')}
           </p>
         )}
-        {!removed && (
-          <>
-            <div className="discussion-actions">
-              {canReply && (
-                <Button
-                  variant="secondary"
-                  className="ui-button--quiet"
-                  data-comment-action="reply"
-                  aria-expanded={replying}
-                  isPending={busy}
-                  onPress={() => setReplying((value) => !value)}
-                >
-                  {t('learn.discussion.reply')}
-                </Button>
-              )}
-              {comment.canEdit && (
-                <Button
-                  variant="secondary"
-                  className="ui-button--quiet"
-                  data-comment-action="edit"
-                  isPending={busy}
-                  onPress={() => {
-                    setBody(comment.body ?? '');
-                    edit.clearError();
-                    setEditing(true);
-                  }}
-                >
-                  {t('learn.discussion.edit')}
-                </Button>
-              )}
-              {comment.canRemove && (
-                <ConfirmActionDialog
-                  trigger={
+        {(!removed || confirmingRemoval) && (
+          <div className="discussion-actions">
+            {!removed && canReply && (
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                data-comment-action="reply"
+                aria-expanded={replying}
+                isPending={busy}
+                onPress={() => setReplying((value) => !value)}
+              >
+                {t('learn.discussion.reply')}
+              </Button>
+            )}
+            {!removed && comment.canEdit && (
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                data-comment-action="edit"
+                isPending={busy}
+                onPress={() => {
+                  setBody(comment.body ?? '');
+                  edit.clearError();
+                  setEditing(true);
+                }}
+              >
+                {t('learn.discussion.edit')}
+              </Button>
+            )}
+            {((!removed && comment.canRemove) || confirmingRemoval) && (
+              <ConfirmActionDialog
+                trigger={
+                  removed ? null : (
                     <Button variant="secondary" className="ui-button--quiet" isPending={busy}>
                       {t('learn.discussion.remove')}
                     </Button>
-                  }
-                  triggerDisabled={busy}
-                  title={t('learn.discussion.confirmRemove')}
-                  consequence={t('learn.discussion.removeConsequence')}
-                  confirmLabel={t('learn.discussion.remove')}
-                  onConfirm={async () => {
-                    const nextId = props.nextComment(comment.id);
+                  )
+                }
+                triggerDisabled={busy}
+                title={t('learn.discussion.confirmRemove')}
+                consequence={t('learn.discussion.removeConsequence')}
+                confirmLabel={t('learn.discussion.remove')}
+                onConfirm={async () => {
+                  const nextId = props.nextComment(comment.id);
+                  // The acknowledgement can hide the trigger before the refresh finishes.
+                  setConfirmingRemoval(true);
+                  try {
                     const request = props.onRemove(comment.id);
                     if (request === undefined) throw new Error('dependency_unavailable');
                     await request;
@@ -232,33 +237,39 @@ function CommentCard(props: CardProps) {
                       ...(nextId === undefined ? {} : { fallbackId: nextId }),
                       fromDeleteDialog: true,
                     });
-                  }}
-                  formatError={(failure) => {
-                    const code =
-                      failure instanceof Error ? failure.message : 'dependency_unavailable';
-                    return t(`learn.discussion.errors.${code}`, {
-                      defaultValue: t('learn.discussion.errors.generic'),
-                    });
-                  }}
-                />
-              )}
-              {!props.emailUnverified && onReport !== undefined && !comment.canEdit && (
-                <Button
-                  variant="secondary"
-                  className="ui-button--quiet"
-                  isPending={busy || report.pending}
-                  isDisabled={reported}
-                  onPress={() =>
-                    void report.run(
-                      () => onReport(comment.id),
-                      () => setReported(true),
-                    )
+                  } finally {
+                    setConfirmingRemoval(false);
                   }
-                >
-                  {reported ? t('learn.discussion.reported') : t('learn.discussion.report')}
-                </Button>
-              )}
-            </div>
+                }}
+                formatError={(failure) => {
+                  const code =
+                    failure instanceof Error ? failure.message : 'dependency_unavailable';
+                  return t(`learn.discussion.errors.${code}`, {
+                    defaultValue: t('learn.discussion.errors.generic'),
+                  });
+                }}
+              />
+            )}
+            {!removed && !props.emailUnverified && onReport !== undefined && !comment.canEdit && (
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                isPending={busy || report.pending}
+                isDisabled={reported}
+                onPress={() =>
+                  void report.run(
+                    () => onReport(comment.id),
+                    () => setReported(true),
+                  )
+                }
+              >
+                {reported ? t('learn.discussion.reported') : t('learn.discussion.report')}
+              </Button>
+            )}
+          </div>
+        )}
+        {!removed && (
+          <>
             <WriteError error={report.error} report />
             {canReply && replying && (
               <form

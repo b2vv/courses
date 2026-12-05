@@ -382,11 +382,12 @@ test.each(['tombstone', 'next comment', 'heading'] as const)(
     const own = { ...rootComment, canEdit: true, canRemove: true };
     const next = { ...rootComment, id: 'next', body: 'Next comment' };
     const otherThreads = destination === 'heading' ? [] : [{ root: next, replies: [] }];
-    const deletion = deferred<void>();
+    const refresh = deferred<void>();
 
     function Panel() {
-      const [removed, setRemoved] = useState(false);
-      const threads = removed
+      const [acknowledged, setAcknowledged] = useState(false);
+      const [refreshed, setRefreshed] = useState(false);
+      const threads = refreshed
         ? destination === 'tombstone'
           ? [{ root: { ...own, removed: true }, replies: [] }, ...otherThreads]
           : otherThreads
@@ -399,9 +400,12 @@ test.each(['tombstone', 'next comment', 'heading'] as const)(
           positionMs={0}
           onPublish={async () => rootComment}
           onUpdate={async () => rootComment}
-          onRemove={() => {
-            setRemoved(true);
-            return deletion.promise;
+          isCommentRemoved={(id) => acknowledged && id === own.id}
+          isRefreshing={acknowledged && !refreshed}
+          onRemove={async () => {
+            setAcknowledged(true);
+            await refresh.promise;
+            setRefreshed(true);
           }}
         />
       );
@@ -415,9 +419,13 @@ test.each(['tombstone', 'next comment', 'heading'] as const)(
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete this comment?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Delete' });
+    await user.click(confirm);
+    expect(screen.getByText('Comment removed')).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(confirm);
+    await act(async () => refresh.resolve());
     expect(screen.queryByRole('dialog')).toBeNull();
-    await act(async () => deletion.resolve());
     const target =
       destination === 'heading'
         ? screen.getByRole('heading', { name: 'Discussion' })

@@ -33,6 +33,12 @@ test('focuses Cancel by default, guards pending submission and keeps failure in 
 
   await user.keyboard('{Enter}');
   const submit = dialog().getByRole('button', { name: 'Delete' });
+  await waitFor(() => expect(document.activeElement).toBe(cancel()));
+  await user.tab();
+  expect(document.activeElement).toBe(submit);
+  await user.keyboard('{Enter}');
+  expect(document.activeElement).toBe(submit);
+  expect(submit.getAttribute('aria-disabled')).toBe('true');
   await user.dblClick(submit);
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(dialog().getByRole('status').textContent).toBe('Виконуємо дію…');
@@ -43,6 +49,9 @@ test('focuses Cancel by default, guards pending submission and keeps failure in 
   expect(dialog().getByRole('alert').textContent).toBe('Try again.');
   expect(dialog().queryByRole('status')).toBeNull();
   expect(submit.getAttribute('aria-disabled')).toBeNull();
+  await user.tab({ shift: true });
+  await user.tab();
+  expect(document.activeElement).toBe(submit);
   await user.keyboard('{Escape}');
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 

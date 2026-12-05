@@ -76,11 +76,11 @@ async function axeViolations(page: Page) {
   });
 }
 
-async function createPaidCourse(admin: BrowserContext, baseURL: string) {
-  const slug = runNamespace;
+async function createPaidCourse(admin: BrowserContext, baseURL: string, label: string) {
+  const slug = `${runNamespace}-${label}`;
   const draft = {
     slug,
-    title: `Refund ${runNamespace}`,
+    title: `Refund ${slug}`,
     summary: 'Refund e2e course.',
     description: 'A run-scoped paid course for the refund queue.',
     instructorId: adminID,
@@ -131,6 +131,41 @@ async function createPaidCourse(admin: BrowserContext, baseURL: string) {
   return { courseId: createdToken.id };
 }
 
+async function flagRefund(
+  page: Page,
+  admin: BrowserContext,
+  baseURL: string,
+  label: 'approve' | 'decline',
+) {
+  const { courseId } = await createPaidCourse(admin, baseURL, label);
+
+  // Student starts a purchase (pending order) BEFORE any grant exists, so CanStartOrder allows it.
+  const start = await page.request.post(`/api/v1/learn/courses/${courseId}/purchase`, {
+    headers: { ...origin(baseURL), 'Idempotency-Key': `refund-${runNamespace}-${label}` },
+  });
+  expect(start.status(), await start.text()).toBe(201);
+  const order = (await start.json()) as { id: string };
+
+  // The student's own id, read from their session, to grant them access as admin.
+  const me = (await (await page.request.get('/api/v1/auth/me')).json()) as { id: string };
+  const userID = me.id;
+
+  // Admin grants access while the order is pending — now the settle will conflict.
+  const granted = await admin.request.post(`/api/v1/admin/courses/${courseId}/grants`, {
+    data: { userId: userID, reason: 'granted while payment pending (refund e2e)' },
+    headers: origin(baseURL),
+  });
+  expect(granted.status(), await granted.text()).toBe(201);
+
+  // A valid Approved callback settles the order; the grant insert conflicts with the admin grant,
+  // so the order is flagged refund_required with reason grant_conflict (production path).
+  const callback = await page.request.post('/api/v1/payments/wayforpay/callback', {
+    data: approvedCallback(order.id),
+  });
+  expect(callback.status(), await callback.text()).toBe(200);
+  return { courseId, orderId: order.id };
+}
+
 test.use({ storageState: authStatePath('student') });
 
 test('Rf-e2e refund queue surfaces a grant conflict; revoke, refund and the Refunded filter', async ({
@@ -142,34 +177,8 @@ test('Rf-e2e refund queue surfaces a grant conflict; revoke, refund and the Refu
   const admin = await browser.newContext({ baseURL, storageState: authStatePath('admin') });
 
   let courseId: string;
-  let userID: string;
   try {
-    ({ courseId } = await createPaidCourse(admin, baseURL));
-
-    // Student starts a purchase (pending order) BEFORE any grant exists, so CanStartOrder allows it.
-    const start = await page.request.post(`/api/v1/learn/courses/${courseId}/purchase`, {
-      headers: { ...origin(baseURL), 'Idempotency-Key': `refund-${runNamespace}` },
-    });
-    expect(start.status(), await start.text()).toBe(201);
-    const order = (await start.json()) as { id: string };
-
-    // The student's own id, read from their session, to grant them access as admin.
-    const me = (await (await page.request.get('/api/v1/auth/me')).json()) as { id: string };
-    userID = me.id;
-
-    // Admin grants access while the order is pending — now the settle will conflict.
-    const granted = await admin.request.post(`/api/v1/admin/courses/${courseId}/grants`, {
-      data: { userId: userID, reason: 'granted while payment pending (refund e2e)' },
-      headers: origin(baseURL),
-    });
-    expect(granted.status(), await granted.text()).toBe(201);
-
-    // A valid Approved callback settles the order; the grant insert conflicts with the admin grant,
-    // so the order is flagged refund_required with reason grant_conflict (production path).
-    const callback = await page.request.post('/api/v1/payments/wayforpay/callback', {
-      data: approvedCallback(order.id),
-    });
-    expect(callback.status(), await callback.text()).toBe(200);
+    ({ courseId } = await flagRefund(page, admin, baseURL, 'approve'));
   } finally {
     await admin.close();
   }
@@ -220,5 +229,36 @@ test('Rf-e2e refund queue surfaces a grant conflict; revoke, refund and the Refu
     await expect(settled.getByRole('button', { name: 'Відхилити' })).toHaveCount(0);
   } finally {
     await adminPage.close();
+  }
+});
+
+test('a pending refund can be declined through confirmation', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+  const admin = await browser.newContext({ baseURL, storageState: authStatePath('admin') });
+  try {
+    const { orderId } = await flagRefund(page, admin, baseURL, 'decline');
+    const refunds = await admin.newPage();
+    await refunds.goto('/admin/refunds');
+
+    const row = refunds.locator('li', { hasText: orderId });
+    await row.getByRole('button', { name: 'Відхилити', exact: true }).click();
+    const dialog = refunds.getByRole('dialog', {
+      name: 'Відхилити повернення коштів?',
+      exact: true,
+    });
+    await expect(dialog).toContainText(orderId);
+    await dialog.getByRole('button', { name: 'Відхилити', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+
+    await refunds.getByRole('radio', { name: 'Відхилені', exact: true }).click();
+    await expect(row.getByText('Відхилено', { exact: true })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Відхилити', exact: true })).toHaveCount(0);
+  } finally {
+    await admin.close();
   }
 });

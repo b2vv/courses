@@ -89,7 +89,12 @@ test.describe('with a stored admin session', () => {
       .getByRole('dialog', { name: 'Видалити обліковий запис?', exact: true })
       .getByRole('button', { name: 'Видалити', exact: true })
       .click();
-    await expect(page.getByRole('status')).toHaveText('Обліковий запис видалено.');
+    const deleteResult = page
+      .locator('section.admin-user-list')
+      .getByRole('status')
+      .filter({ hasText: /^Обліковий запис видалено\.$/ });
+    await expect(deleteResult).toHaveText('Обліковий запис видалено.');
+    await expect(deleteResult).toBeFocused();
     await expect(deleteRow).toHaveCount(0);
 
     await page.getByRole('radio', { name: 'Видалений' }).click();

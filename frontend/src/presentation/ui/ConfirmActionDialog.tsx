@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from './controls';
 
 type Props = {
-  readonly trigger: ReactElement;
+  readonly trigger: ReactElement | null;
   readonly title: string;
   readonly consequence: string;
   readonly confirmLabel: string;

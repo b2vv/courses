@@ -3293,6 +3293,10 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
   };
   let removed = false;
   let refreshFails = true;
+  let releaseAfterDelete = () => {};
+  const afterDelete = new Promise<void>((resolve) => {
+    releaseAfterDelete = resolve;
+  });
   let release = () => {};
   const heldRefresh = new Promise<void>((resolve) => {
     release = resolve;
@@ -3301,6 +3305,7 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
   const { router } = await captionRouteFixture({
     portalHost: createRoutePortalHost(),
     readDiscussion: async () => {
+      if (removed) await afterDelete;
       if (hold) await heldRefresh;
       if (removed && refreshFails) return { ok: false, error: { code: 'dependency_unavailable' } };
       return {
@@ -3324,7 +3329,13 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
     await panel().findByText(comment.body);
     await userAction.click(deleteButton());
     const dialog = within(screen.getByRole('dialog', { name: 'Delete this comment?' }));
-    await userAction.click(dialog.getByRole('button', { name: 'Delete' }));
+    const confirm = dialog.getByRole('button', { name: 'Delete' });
+    await userAction.click(confirm);
+    await screen.findByText('Comment removed');
+    expect(client.getQueryState(key)?.fetchStatus).toBe('fetching');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(confirm);
+    releaseAfterDelete();
     const refreshError = await panel().findByText('Discussion did not refresh.');
     await waitFor(() =>
       expect(document.activeElement === refreshError.closest('[role="alert"]')).toBe(true),
@@ -3352,6 +3363,7 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
     await panel().findByText('No comments yet.');
     expect(panel().queryByText('Comment removed')).toBeNull();
   } finally {
+    releaseAfterDelete();
     release();
   }
 });
