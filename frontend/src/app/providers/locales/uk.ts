@@ -518,6 +518,10 @@ export const uk = {
       index: {
         title: 'Ваші курси',
         empty: 'У вас ще немає курсів.',
+        truncated_one: 'Показано перший {{count}} курс.',
+        truncated_few: 'Показано перші {{count}} курси.',
+        truncated_many: 'Показано перші {{count}} курсів.',
+        truncated_other: 'Показано перші {{count}} курсу.',
         adminTitle: 'Модерація курсів',
         adminDescription: 'Відкрийте список курсів в адмінці та виберіть «Модерація» біля курсу.',
         adminCourses: 'Перейти до списку курсів',

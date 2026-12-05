@@ -44,10 +44,20 @@ function AdminTeachIndex() {
 function InstructorTeachIndex() {
   const { t } = useTranslation();
   const { admin, teachActor } = Route.useRouteContext();
-  const { data: courses } = useSuspenseQuery(admin.ownCourses(teachActor));
+  const {
+    data: { courses, truncated },
+  } = useSuspenseQuery(admin.ownCourses(teachActor));
   return (
     <section>
       <h1 className="admin-page-heading">{t('teach.index.title')}</h1>
+      {truncated && (
+        <p>
+          {t('teach.index.truncated', { count: courses.length })}{' '}
+          <RouterLink to="/admin" className="ui-link">
+            {t('teach.index.adminCourses')}
+          </RouterLink>
+        </p>
+      )}
       {courses.length === 0 ? (
         <EmptyState title={t('teach.index.empty')} />
       ) : (

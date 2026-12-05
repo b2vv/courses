@@ -789,21 +789,33 @@ test.each(['/admin/learners', '/admin/participant-reports', '/admin/refunds'])(
   },
 );
 
-test('QA3 links the instructor’s courses across owner-scoped pages', async () => {
-  const viewer = user('instructor');
-  answerWith(viewer);
-  const courses = Array.from({ length: 51 }, (_, index): AdminCourse => ({
+function teachIndexCourse(index: number, instructorId: string): AdminCourse {
+  return {
     id: asBrandedId(`10000000-0000-4000-8000-${String(index).padStart(12, '0')}`, 'course'),
     slug: `owned-course-${index}`,
     title: `Owned course ${index}`,
     status: 'draft',
-    instructorId: viewer.id,
+    instructorId,
     updatedAt: '2026-09-05T10:15:30.000000Z',
     lessonCount: 0,
     studentCount: 0,
     price: null,
+  };
+}
+
+test('QA3 links the instructor’s courses across owner-scoped pages', async () => {
+  const viewer = user('instructor');
+  answerWith(viewer);
+  const courses = Array.from({ length: 51 }, (_, index) => teachIndexCourse(index, viewer.id));
+  const foreignCourses = [51, 52].map((index) => ({
+    ...teachIndexCourse(index, '40000000-0000-4000-8000-000000000004'),
+    title: `Other course ${index}`,
   }));
-  const router = createTestRouter('/teach', viewer, 'en', courses);
+  const router = createTestRouter('/teach', viewer, 'en', [
+    ...foreignCourses.slice(0, 1),
+    ...courses,
+    ...foreignCourses.slice(1),
+  ]);
   await router.load();
   renderRouter(router);
 
@@ -811,8 +823,38 @@ test('QA3 links the instructor’s courses across owner-scoped pages', async () 
   expect(screen.getByRole('link', { name: 'Owned course 50' }).getAttribute('href')).toBe(
     `/teach/courses/${courses[50]?.id}`,
   );
+  expect(screen.queryAllByRole('link', { name: /^Other course/ })).toHaveLength(0);
   expect(observedAdminQueries.map((query) => query.offset)).toEqual([0, 50]);
 });
+
+test.each([500, 501])(
+  'QA3 stops at ten course requests when the instructor owns %i courses',
+  async (total) => {
+    const viewer = user('instructor');
+    answerWith(viewer);
+    const courses = Array.from({ length: total }, (_, index) => teachIndexCourse(index, viewer.id));
+    const router = createTestRouter('/teach', viewer, 'uk', courses);
+    await router.load();
+    renderRouter(router);
+
+    expect(observedAdminQueries.map((query) => query.offset)).toEqual([
+      0, 50, 100, 150, 200, 250, 300, 350, 400, 450,
+    ]);
+    expect(screen.getByText('Owned course 499', { selector: 'a' })).toBeTruthy();
+    expect(screen.queryByText('Owned course 500')).toBeNull();
+    const note = 'Показано перші 500 курсів.';
+    const courseListLink = 'Перейти до списку курсів';
+    if (total === 501) {
+      expect(screen.getByText(note)).toBeTruthy();
+      expect(screen.getByRole('link', { name: courseListLink }).getAttribute('href')).toBe(
+        '/admin',
+      );
+    } else {
+      expect(screen.queryByText(note)).toBeNull();
+      expect(screen.queryByRole('link', { name: courseListLink })).toBeNull();
+    }
+  },
+);
 
 test('QA3 sends admins to the course list without requesting courses from the teach index', async () => {
   const viewer = user('admin');

@@ -513,6 +513,8 @@ export const en = {
       index: {
         title: 'Your courses',
         empty: 'You have no courses yet.',
+        truncated_one: 'Showing the first {{count}} course.',
+        truncated_other: 'Showing the first {{count}} courses.',
         adminTitle: 'Course moderation',
         adminDescription: 'Open the admin course list and select Moderation next to a course.',
         adminCourses: 'Go to the course list',
