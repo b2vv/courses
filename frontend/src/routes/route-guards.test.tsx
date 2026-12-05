@@ -846,9 +846,22 @@ test.each([500, 501])(
     const courseListLink = 'Перейти до списку курсів';
     if (total === 501) {
       expect(screen.getByText(note)).toBeTruthy();
-      expect(screen.getByRole('link', { name: courseListLink }).getAttribute('href')).toBe(
-        '/admin',
-      );
+      const fallback = screen.getByRole('link', { name: courseListLink });
+      expect(fallback.getAttribute('href')).toBe('/admin');
+      await userEvent.click(fallback);
+
+      const search = await screen.findByRole('textbox', { name: 'Пошук курсів' });
+      await userEvent.type(search, 'Owned course 500');
+      await userEvent.click(screen.getByRole('button', { name: 'Знайти' }));
+
+      const table = await screen.findByRole('table', { name: 'Курси' });
+      const row = await within(table).findByRole('row', { name: /Owned course 500/ });
+      const moderation = within(row).getByRole('link', { name: 'Модерація' });
+      const href = `/teach/courses/${courses[500]?.id}`;
+      expect(moderation.getAttribute('href')).toBe(href);
+      await userEvent.click(moderation);
+      expect(await screen.findByRole('heading', { name: 'Робоче місце інструктора' })).toBeTruthy();
+      expect(router.state.location.pathname).toBe(href);
     } else {
       expect(screen.queryByText(note)).toBeNull();
       expect(screen.queryByRole('link', { name: courseListLink })).toBeNull();
@@ -892,16 +905,12 @@ test.each(['admin', 'instructor'] satisfies Role[])(
     }
     const table = await screen.findByRole('table', { name: 'Courses' });
     const row = within(table).getByRole('row', { name: /Instructor-owned course/ });
-    const moderation = within(row).queryByRole('link', { name: 'Moderation' });
-    if (role === 'admin') {
-      const href = `/teach/courses/${course.id}`;
-      expect(moderation?.getAttribute('href')).toBe(href);
-      await userEvent.click(within(row).getByRole('link', { name: 'Moderation' }));
-      expect(await screen.findByRole('heading', { name: 'Instructor workspace' })).toBeTruthy();
-      expect(router.state.location.pathname).toBe(href);
-    } else {
-      expect(moderation).toBeNull();
-    }
+    const moderation = within(row).getByRole('link', { name: 'Moderation' });
+    const href = `/teach/courses/${course.id}`;
+    expect(moderation.getAttribute('href')).toBe(href);
+    await userEvent.click(moderation);
+    expect(await screen.findByRole('heading', { name: 'Instructor workspace' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(href);
   },
 );
 

@@ -113,3 +113,11 @@ Decision by Codex, per the author's 2026-12-05 brief. Scan up to 500 course rows
 Restored the mixed-owner QA3 fixture with foreign rows on both response pages and checked that no foreign course link appears. Added /teach route tests for 500 and 501 owned courses. Both stop after ten requests and show the 500th course. Only the 501-course case shows «Показано перші 500 курсів.» and the /admin link. No existing test was removed or weakened.
 
 Frontend verification on the working tree at `4cf50726`: `npm run format`, `npm run typecheck`, `npm run lint`, and loopback `npm test` each exited 0. Rstest reported 1,813 passed across 121 files, with zero failures, skips, or todos. Docker and e2e were outside the brief.
+
+### S3 round-4 fix (2026-12-05)
+
+The author’s brief requests the [round-4 fix](../../docs/design-pass/_wip-review-qa-s3-r4.md#L27) on `qa-fixes` at `b557601f`. The tracked tree was clean at entry. The `/admin` list can show the existing moderation action to both roles because the [repository passes the authenticated actor’s ID](../../backend/internal/course/adapters/postgres/authoring.go#L84) and [SQL applies it to instructor rows and counts](../../backend/sql/queries/courses.sql#L108). This small frontend correction is ready for the route and regression changes and the four requested frontend checks.
+
+Decision per the author’s brief (2026-12-05). Update `QA3 shows the course moderation entry according to the %s role` to require the link and workspace navigation for the instructor’s owned course. Extend `QA3 stops at ten course requests when the instructor owns %i courses` to follow the 501-course fallback to the omitted draft’s workspace.
+
+The instructor can now open «Модерація» / “Moderation” from an owned course row in `/admin`. The 501-course regression follows the fallback, searches for the omitted draft, and opens its workspace. From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and loopback `npm test` each exited 0. Rstest passed all 1,813 tests across 121 files. Backend ownership was verified in source. Docker and browser e2e were outside this run. [Working log](../../docs/design-pass/_wip-qa-s3-fix4.md).
