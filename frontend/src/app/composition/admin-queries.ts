@@ -36,9 +36,15 @@ function unwrap<T>(result: AuthoringResult<T>): T {
   return result.value;
 }
 
-export function adminCourseListQueryKey(query: AdminCourseQuery) {
+type CourseListViewer = Pick<AuthenticatedUser, 'id' | 'role'>;
+
+export function adminCourseListViewerKey(viewer: CourseListViewer) {
+  return [...adminCourseListKey, 'page', viewer.id, viewer.role] as const;
+}
+
+export function adminCourseListQueryKey(query: AdminCourseQuery, viewer: CourseListViewer) {
   return [
-    ...adminCourseListKey,
+    ...adminCourseListViewerKey(viewer),
     query.status ?? 'all',
     query.search,
     query.sort,
@@ -88,9 +94,9 @@ export function createAdminQueries(authoring: ReturnType<typeof createAuthoring>
 
   return {
     authoring,
-    list: (query: AdminCourseQuery) =>
+    list: (query: AdminCourseQuery, viewer: CourseListViewer) =>
       queryOptions({
-        queryKey: adminCourseListQueryKey(query),
+        queryKey: adminCourseListQueryKey(query, viewer),
         queryFn: async ({ signal }) => unwrap(await authoring.list(query, signal)),
         staleTime: adminListStaleMs,
       }),

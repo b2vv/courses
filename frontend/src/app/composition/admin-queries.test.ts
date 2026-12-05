@@ -39,6 +39,7 @@ const edit: CourseTreeEdit = {
   instructorId: tree.instructorId,
   modules: [],
 };
+const viewer = { id: tree.instructorId, role: 'instructor' } as const;
 const query: AdminCourseQuery = {
   limit: 20,
   offset: 0,
@@ -74,17 +75,20 @@ function clientForTest() {
 describe('admin query boundary', () => {
   test('keeps list and reference-data staleness explicit in query option shapes', () => {
     const queries = createAdminQueries(createAuthoring(repository()));
-    expect(queries.list(query).queryKey).toEqual([
+    expect(queries.list(query, viewer).queryKey).toEqual([
       'admin',
       'courses',
       'list',
+      'page',
+      viewer.id,
+      viewer.role,
       'draft',
       '',
       'recent',
       20,
       0,
     ]);
-    expect(queries.list(query).staleTime).toBe(adminListStaleMs);
+    expect(queries.list(query, viewer).staleTime).toBe(adminListStaleMs);
     expect(queries.instructors().queryKey).toEqual(instructorListKey);
     expect(queries.instructors().staleTime).toBe(instructorListStaleMs);
     expect(queries.detail(tree.id).queryKey).toEqual(adminCourseTreeQueryKey(tree.id));
@@ -99,15 +103,19 @@ describe('admin query boundary', () => {
       ),
     );
     const client = clientForTest();
-    await expect(client.fetchQuery(queries.list(query))).rejects.toThrow(AuthoringQueryError);
-    const error = await client.fetchQuery(queries.list(query)).catch((cause: unknown) => cause);
+    await expect(client.fetchQuery(queries.list(query, viewer))).rejects.toThrow(
+      AuthoringQueryError,
+    );
+    const error = await client
+      .fetchQuery(queries.list(query, viewer))
+      .catch((cause: unknown) => cause);
     expect(error instanceof AuthoringQueryError && error.code).toBe('forbidden');
-    expect(client.getQueryData(adminCourseListQueryKey(query))).toBeUndefined();
+    expect(client.getQueryData(adminCourseListQueryKey(query, viewer))).toBeUndefined();
   });
 
   test('invalidates list and tree after writes and removes a deleted tree', async () => {
     const client = clientForTest();
-    const listKey = adminCourseListQueryKey(query);
+    const listKey = adminCourseListQueryKey(query, viewer);
     const treeKey = adminCourseTreeQueryKey(tree.id);
     client.setQueryData(listKey, { items: [], pagination: { limit: 20, offset: 0, total: 0 } });
     client.setQueryData(treeKey, tree);
@@ -134,7 +142,7 @@ describe('admin query boundary', () => {
       ),
     );
     const client = clientForTest();
-    const listKey = adminCourseListQueryKey(query);
+    const listKey = adminCourseListQueryKey(query, viewer);
     const treeKey = adminCourseTreeQueryKey(tree.id);
     client.setQueryData(listKey, { items: [], pagination: { limit: 20, offset: 0, total: 0 } });
     const detail = new QueryObserver(client, queries.detail(tree.id));

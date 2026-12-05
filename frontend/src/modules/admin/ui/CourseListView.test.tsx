@@ -254,7 +254,11 @@ describe('admin course list', () => {
       getParentRoute: () => root,
       path: '/admin',
       loader: ({ abortController }) =>
-        ensureRouteQuery(queryClient, admin.list(query), abortController.signal),
+        ensureRouteQuery(
+          queryClient,
+          admin.list(query, { id: draftCourse.instructorId, role: 'instructor' }),
+          abortController.signal,
+        ),
       component: () => <p>Courses recovered</p>,
       errorComponent: CourseListFailure,
     });

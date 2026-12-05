@@ -896,7 +896,14 @@ test.each(['admin', 'instructor'] satisfies Role[])(
       title: 'Instructor-owned course',
       lessonCount: 0,
     };
-    const router = createTestRouter(role === 'admin' ? '/teach' : '/admin', viewer, 'en', [course]);
+    const foreign = {
+      ...teachIndexCourse(2, '40000000-0000-4000-8000-000000000004'),
+      title: 'Other instructor’s course',
+    };
+    const router = createTestRouter(role === 'admin' ? '/teach' : '/admin', viewer, 'en', [
+      course,
+      foreign,
+    ]);
     await router.load();
     renderRouter(router);
 
@@ -904,6 +911,10 @@ test.each(['admin', 'instructor'] satisfies Role[])(
       await userEvent.click(screen.getByRole('link', { name: 'Go to the course list' }));
     }
     const table = await screen.findByRole('table', { name: 'Courses' });
+    const foreignRow = within(table).getByRole('row', { name: /Other instructor’s course/ });
+    expect(within(foreignRow).queryAllByRole('link', { name: 'Moderation' })).toHaveLength(
+      role === 'admin' ? 1 : 0,
+    );
     const row = within(table).getByRole('row', { name: /Instructor-owned course/ });
     const moderation = within(row).getByRole('link', { name: 'Moderation' });
     const href = `/teach/courses/${course.id}`;
@@ -913,6 +924,73 @@ test.each(['admin', 'instructor'] satisfies Role[])(
     expect(router.state.location.pathname).toBe(href);
   },
 );
+
+test('QA3 does not reuse a fresh admin course list after signing in as an instructor', async () => {
+  const admin = user('admin');
+  const instructor = user('instructor');
+  const owned = teachIndexCourse(1, instructor.id);
+  const foreign = {
+    ...teachIndexCourse(2, '40000000-0000-4000-8000-000000000004'),
+    title: 'Foreign course',
+  };
+  let current: AuthenticatedUser | null = admin;
+  server.use(
+    http.get(currentUserUrl, () =>
+      current === null
+        ? HttpResponse.json(authenticationRequired, { status: 401 })
+        : HttpResponse.json(current),
+    ),
+    http.post(logoutUrl, () => {
+      current = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${apiOrigin()}/api/v1/auth/login`, () => {
+      current = instructor;
+      return HttpResponse.json(instructor);
+    }),
+  );
+  const router = createTestRouter('/admin', admin, 'en', [], {
+    list: async (query) => {
+      observedAdminQueries.push(query);
+      const items = current?.role === 'admin' ? [owned, foreign] : [owned];
+      return {
+        ok: true,
+        value: {
+          items,
+          pagination: { limit: query.limit, offset: query.offset, total: items.length },
+          statusCounts: { total: items.length, draft: items.length, published: 0, archived: 0 },
+        },
+      };
+    },
+  });
+
+  await router.load();
+  renderRouter(router);
+  const adminRow = screen.getByRole('row', { name: /Foreign course/ });
+  const foreignHref = `/teach/courses/${foreign.id}`;
+  expect(within(adminRow).getByRole('link', { name: 'Moderation' }).getAttribute('href')).toBe(
+    foreignHref,
+  );
+  expect(observedAdminQueries).toHaveLength(1);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/courses'));
+  await act(() => router.navigate({ to: '/admin' }));
+  expect(router.state.location.href).toBe('/login?returnTo=%2Fadmin');
+  await userEvent.type(screen.getByLabelText('Email'), instructor.email);
+  await userEvent.type(screen.getByLabelText('Password'), 'fixture-password');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+  const instructorList = await screen.findByRole('table', { name: 'Courses' });
+  expect(router.state.location.pathname).toBe('/admin');
+  expect(within(instructorList).queryByRole('row', { name: /Foreign course/ })).toBeNull();
+  expect(
+    within(instructorList)
+      .getAllByRole('link', { name: 'Moderation' })
+      .map((link) => link.getAttribute('href')),
+  ).toEqual([`/teach/courses/${owned.id}`]);
+  expect(observedAdminQueries).toHaveLength(2);
+});
 
 test('QA3 gives an instructor with no courses a localized empty state', async () => {
   const instructor = user('instructor');

@@ -53,7 +53,7 @@ type CourseListViewProps = {
   onDelete: (course: AdminCourse) => Promise<void>;
   onAuthenticationRequired: () => void;
   createAction?: ReactNode;
-  showModerationLink?: boolean;
+  canModerateCourse?: (course: AdminCourse) => boolean;
 };
 
 export function CourseListView({
@@ -67,7 +67,7 @@ export function CourseListView({
   onDelete,
   onAuthenticationRequired,
   createAction,
-  showModerationLink = false,
+  canModerateCourse,
 }: CourseListViewProps) {
   const { t, i18n } = useTranslation();
   const locale = formatLocale(i18n.resolvedLanguage);
@@ -235,7 +235,7 @@ export function CourseListView({
           <CourseRowActions
             course={course}
             onConfirmDelete={runDelete}
-            showModerationLink={showModerationLink}
+            showModerationLink={canModerateCourse?.(course) ?? false}
           />
         )}
         sort={{ key: state.sort, dir: naturalDirection[state.sort] }}
