@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Дата | 2026-12-02 |
-| Задача | [`work/in-progress/dp4-client-redesign.md`](../../work/in-progress/dp4-client-redesign.md), бриф [`redesign-brief.md`](redesign-brief.md) |
+| Задача | [`work/archive/dp4-client-redesign.md`](../../work/archive/dp4-client-redesign.md) (закрито 2026-12-05, власник прийняв), бриф [`redesign-brief.md`](redesign-brief.md) |
 | База | `main` @ `85137021` (злиті LD, PL, CC, AUTH, G0, C2/C3, ACCT і хвости DP2 #127–#130) |
 | Стек | Kiri, `http://localhost:8080`, образи з `main` (frontend `Up 45 min` на момент знімків) |
 | Метод | `design-pass` + `frontend-design` + `anti-slop-design`; знімки Playwright (Chromium, `deviceScaleFactor` 1, `reducedMotion: reduce`), full-page |

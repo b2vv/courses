@@ -1,6 +1,6 @@
 # CourseForge — static HTML MVP prototype (DP4)
 
-Brief: [`BRIEF.md`](BRIEF.md). Functional source: [`SCREENS.md`](SCREENS.md). Task record: [`work/in-progress/dp4-client-redesign.md`](../../work/in-progress/dp4-client-redesign.md).
+Brief: [`BRIEF.md`](BRIEF.md). Functional source: [`SCREENS.md`](SCREENS.md). Task record: [`work/archive/dp4-client-redesign.md`](../../work/archive/dp4-client-redesign.md) (closed 2026-12-05, accepted by the owner).
 
 ## How to open
 
