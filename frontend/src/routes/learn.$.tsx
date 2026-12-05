@@ -32,7 +32,12 @@ import {
   readPreferences,
   reduceCaptionSelection,
 } from '../modules/playback';
-import type { CaptionSelectionEvent, LearningCourse, LearningLesson } from '../modules/playback';
+import type {
+  CaptionSelectionEvent,
+  LearningCourse,
+  LearningLesson,
+  PlaybackResult,
+} from '../modules/playback';
 import { PurchaseQueryError } from '../app/composition/purchase-queries';
 import { LockedLessonPanel } from '../modules/purchase';
 import { CourseLearningView } from '../presentation/learn/CourseLearningView';
@@ -65,6 +70,8 @@ import { Link } from '../presentation/ui';
 import { useTranslation } from 'react-i18next';
 
 const emptyPlaybackChannel = { positionMs: 0, seek: null };
+
+type ContributionRefusal = 'course' | 'email' | null;
 
 export const Route = createFileRoute('/learn/$')({
   ssr: false,
@@ -287,6 +294,28 @@ function OpenLesson({
   const viewerId = viewer.id;
   const lessonId = lesson.id;
   const mount = useMemo(() => Symbol(`player:${lessonId}`), [lessonId]);
+  const [playbackAccess, setPlaybackAccess] = useState<{
+    mount: symbol;
+    refusal: ContributionRefusal;
+  }>({ mount, refusal: null });
+  if (playbackAccess.mount !== mount) setPlaybackAccess({ mount, refusal: null });
+  const contributionRefusal = playbackAccess.mount === mount ? playbackAccess.refusal : null;
+  const recordPlaybackAccess = useCallback(
+    (result: PlaybackResult<unknown>) => {
+      let refusal: ContributionRefusal = null;
+      if (!result.ok) {
+        const { code } = result.error;
+        if (code === 'playback_forbidden' || code === 'course_purchase_required')
+          refusal = 'course';
+        else if (code === 'email_not_verified') refusal = 'email';
+        else return;
+      }
+      setPlaybackAccess((current) =>
+        current.mount !== mount || current.refusal === refusal ? current : { mount, refusal },
+      );
+    },
+    [mount],
+  );
   const [captionState, setCaptionState] = useState<{
     mount: symbol;
     record: CaptionSelectionEvent | null;
@@ -322,9 +351,14 @@ function OpenLesson({
   }, [course.id, enrollment, queryClient, slug, viewerId]);
   const actions = useMemo(
     () => ({
-      play: () => learn.playback.play(lessonId),
+      play: async () => {
+        const result = await learn.playback.play(lessonId);
+        recordPlaybackAccess(result);
+        return result;
+      },
       heartbeat: async (heartbeat: Parameters<typeof learn.playback.heartbeat>[0]) => {
         const result = await learn.playback.heartbeat(heartbeat);
+        recordPlaybackAccess(result);
         void refreshAfterHeartbeat(queryClient, {
           slug,
           courseId: course.id,
@@ -334,7 +368,7 @@ function OpenLesson({
       },
       refresh: refreshAccess,
     }),
-    [course.id, learn, lessonId, queryClient, refreshAccess, slug],
+    [course.id, learn, lessonId, queryClient, recordPlaybackAccess, refreshAccess, slug],
   );
   // The transcript is not suspended on: a lesson must stay watchable when its transcript fails
   // to load. A11 says the refusal does not stop playback, so this query is allowed to be absent.
@@ -571,44 +605,59 @@ function OpenLesson({
           {...(channel.seek === null ? {} : { onSeek: channel.seek })}
         />
       )}
-      <DiscussionPanel
-        key={lessonId}
-        page={discussionPage}
-        {...(discussionError === undefined ? {} : { error: discussionError })}
-        isLoading={discussionQuery.isPending}
-        isRefreshing={discussionQuery.fetchStatus !== 'idle' && !discussionQuery.isFetchingNextPage}
-        isRefreshError={discussionQuery.isRefetchError}
-        isNextPageError={discussionQuery.isFetchNextPageError}
-        paginationPending={discussionQuery.fetchStatus !== 'idle' || discussionQuery.isRefetchError}
-        onRetry={() => discussionQuery.refetch()}
-        {...(discussionQuery.hasNextPage ? { onLoadMore: loadMoreDiscussion } : {})}
-        positionMs={channel.positionMs}
-        {...(channel.seek === null ? {} : { onSeek: channel.seek })}
-        isCommentRemoved={commentIsRemoved}
-        isCommentPending={(id) => pendingComments.includes(id)}
-        onPublish={(input) => publishDiscussion.mutateAsync({ lessonId, viewerId, input })}
-        onUpdate={(commentId, body) =>
-          runDiscussionMutation(queryClient, commentId, () =>
-            queryClient
-              .getMutationCache()
-              .build(queryClient, learn.discussion.update(queryClient, commentId))
-              .execute({ lessonId, viewerId, input: { commentId, body } }),
-          )
-        }
-        onRemove={(commentId) =>
-          runDiscussionMutation(queryClient, commentId, () =>
-            queryClient
-              .getMutationCache()
-              .build(
-                queryClient,
-                learn.discussion.remove(queryClient, acknowledgedDeletions, commentId),
-              )
-              .execute({ lessonId, viewerId }),
-          )
-        }
-        onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, viewerId, commentId })}
-      />
+      {contributionRefusal !== null && (
+        <output className="notice">
+          {contributionRefusal === 'email'
+            ? t('learn.contributionsNeedVerifiedEmail')
+            : t('learn.contributionsUnavailable')}
+        </output>
+      )}
+      {contributionRefusal !== 'course' && (
+        <DiscussionPanel
+          key={lessonId}
+          readOnly={contributionRefusal === 'email'}
+          page={discussionPage}
+          {...(discussionError === undefined ? {} : { error: discussionError })}
+          isLoading={discussionQuery.isPending}
+          isRefreshing={
+            discussionQuery.fetchStatus !== 'idle' && !discussionQuery.isFetchingNextPage
+          }
+          isRefreshError={discussionQuery.isRefetchError}
+          isNextPageError={discussionQuery.isFetchNextPageError}
+          paginationPending={
+            discussionQuery.fetchStatus !== 'idle' || discussionQuery.isRefetchError
+          }
+          onRetry={() => discussionQuery.refetch()}
+          {...(discussionQuery.hasNextPage ? { onLoadMore: loadMoreDiscussion } : {})}
+          positionMs={channel.positionMs}
+          {...(channel.seek === null ? {} : { onSeek: channel.seek })}
+          isCommentRemoved={commentIsRemoved}
+          isCommentPending={(id) => pendingComments.includes(id)}
+          onPublish={(input) => publishDiscussion.mutateAsync({ lessonId, viewerId, input })}
+          onUpdate={(commentId, body) =>
+            runDiscussionMutation(queryClient, commentId, () =>
+              queryClient
+                .getMutationCache()
+                .build(queryClient, learn.discussion.update(queryClient, commentId))
+                .execute({ lessonId, viewerId, input: { commentId, body } }),
+            )
+          }
+          onRemove={(commentId) =>
+            runDiscussionMutation(queryClient, commentId, () =>
+              queryClient
+                .getMutationCache()
+                .build(
+                  queryClient,
+                  learn.discussion.remove(queryClient, acknowledgedDeletions, commentId),
+                )
+                .execute({ lessonId, viewerId }),
+            )
+          }
+          onReport={(commentId) => reportDiscussion.mutateAsync({ lessonId, viewerId, commentId })}
+        />
+      )}
       <ReviewBlock
+        canWrite={contributionRefusal === null}
         key={JSON.stringify(['reviews', lessonId, viewerId])}
         own={ownReview.data}
         ownError={ownReview.isError}

@@ -335,6 +335,9 @@ export const en = {
       lessons_other: '{{count}} lessons',
     },
     learn: {
+      contributionsNeedVerifiedEmail: 'Verify your email to comment or write a review.',
+      contributionsUnavailable:
+        'Comments and reviews are unavailable because you no longer have access to this lesson.',
       previewRecovery: {
         changed: 'The course program has changed',
         unavailable: 'This course is no longer available',
@@ -507,6 +510,7 @@ export const en = {
       },
     },
     teach: {
+      index: { title: 'Your courses', empty: 'You have no courses yet.' },
       workspace: {
         loadError: 'Could not load the instructor workspace',
         commentsTitle: 'Course comments',

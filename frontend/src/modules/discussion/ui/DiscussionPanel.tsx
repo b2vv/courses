@@ -13,6 +13,7 @@ type DiscussionPanelProps = {
   readonly page: DiscussionPage | undefined;
   readonly error?: DiscussionErrorCode;
   readonly isLoading: boolean;
+  readonly readOnly?: boolean;
   readonly isRefreshing?: boolean;
   readonly isRefreshError?: boolean;
   readonly isNextPageError?: boolean;
@@ -89,6 +90,7 @@ type CardProps = Pick<
   | 'onUpdate'
   | 'onRemove'
   | 'onReport'
+  | 'readOnly'
   | 'isCommentRemoved'
   | 'isCommentPending'
 > & {
@@ -151,7 +153,7 @@ function CommentCard(props: CardProps) {
             {t('learn.discussion.seek', { time: moment(position) })}
           </Button>
         )}
-        {editing && !removed ? (
+        {editing && !removed && !props.readOnly ? (
           <form
             className="discussion-edit-form"
             onSubmit={(event) => {
@@ -191,7 +193,7 @@ function CommentCard(props: CardProps) {
             {removed ? t('learn.discussion.removed') : (comment.body ?? '')}
           </p>
         )}
-        {!removed && (
+        {!removed && !props.readOnly && (
           <>
             <div className="discussion-actions">
               {confirming ? (
@@ -417,57 +419,59 @@ export function DiscussionPanel(props: DiscussionPanelProps) {
       <h2 id="discussion-heading" tabIndex={-1} ref={heading}>
         {t('learn.discussion.heading')}
       </h2>
-      <form
-        className="discussion-compose"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (body.trim() === '') return;
-          void publish.run(
-            () => props.onPublish({ body, positionMs: position }),
-            (comment) => {
-              setBody('');
-              setPosition(null);
-              setFocusTarget({ id: comment.id, fromComposer: true });
-            },
-          );
-        }}
-      >
-        <TextArea
-          label={t('learn.discussion.form.body')}
-          value={body}
-          onChange={setBody}
-          placeholder={t('learn.discussion.form.prompt')}
-          isReadOnly={publish.pending}
-        />
-        <div className="discussion-compose-actions">
-          {(position !== null || onSeek !== undefined) && (
-            <div className={position === null ? undefined : 'discussion-moment'}>
-              {position !== null && (
-                <span>{t('learn.discussion.form.attached', { time: moment(position) })}</span>
-              )}
-              <Button
-                variant="secondary"
-                className="ui-button--quiet"
-                isPending={publish.pending}
-                onPress={() => setPosition(position === null ? props.positionMs : null)}
-              >
-                {position === null
-                  ? t('learn.discussion.form.currentMoment', { time: moment(props.positionMs) })
-                  : t('learn.discussion.form.removeMoment')}
-              </Button>
-            </div>
-          )}
-          <Button
-            className="discussion-publish"
-            isPending={publish.pending || focusTarget?.fromComposer === true}
-            isDisabled={body.trim() === '' && focusTarget?.fromComposer !== true}
-            type="submit"
-          >
-            {t('learn.discussion.publish')}
-          </Button>
-        </div>
-        <WriteError error={publish.error} />
-      </form>
+      {!props.readOnly && (
+        <form
+          className="discussion-compose"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (body.trim() === '') return;
+            void publish.run(
+              () => props.onPublish({ body, positionMs: position }),
+              (comment) => {
+                setBody('');
+                setPosition(null);
+                setFocusTarget({ id: comment.id, fromComposer: true });
+              },
+            );
+          }}
+        >
+          <TextArea
+            label={t('learn.discussion.form.body')}
+            value={body}
+            onChange={setBody}
+            placeholder={t('learn.discussion.form.prompt')}
+            isReadOnly={publish.pending}
+          />
+          <div className="discussion-compose-actions">
+            {(position !== null || onSeek !== undefined) && (
+              <div className={position === null ? undefined : 'discussion-moment'}>
+                {position !== null && (
+                  <span>{t('learn.discussion.form.attached', { time: moment(position) })}</span>
+                )}
+                <Button
+                  variant="secondary"
+                  className="ui-button--quiet"
+                  isPending={publish.pending}
+                  onPress={() => setPosition(position === null ? props.positionMs : null)}
+                >
+                  {position === null
+                    ? t('learn.discussion.form.currentMoment', { time: moment(props.positionMs) })
+                    : t('learn.discussion.form.removeMoment')}
+                </Button>
+              </div>
+            )}
+            <Button
+              className="discussion-publish"
+              isPending={publish.pending || focusTarget?.fromComposer === true}
+              isDisabled={body.trim() === '' && focusTarget?.fromComposer !== true}
+              type="submit"
+            >
+              {t('learn.discussion.publish')}
+            </Button>
+          </div>
+          <WriteError error={publish.error} />
+        </form>
+      )}
       {isLoading && <output>{t('learn.discussion.loading')}</output>}
       {!isLoading && error !== undefined && (
         <div className="discussion-warning" role="alert" tabIndex={-1} ref={warning}>

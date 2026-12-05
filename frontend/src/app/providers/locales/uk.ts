@@ -339,6 +339,10 @@ export const uk = {
       lessons_other: '{{count}} уроку',
     },
     learn: {
+      contributionsNeedVerifiedEmail:
+        'Підтвердьте електронну пошту, щоб залишити коментар або відгук.',
+      contributionsUnavailable:
+        'Коментарі та відгуки недоступні, бо ви більше не маєте доступу до цього уроку.',
       previewRecovery: {
         changed: 'Програма курсу змінилася',
         unavailable: 'Курс більше недоступний',
@@ -511,6 +515,7 @@ export const uk = {
       },
     },
     teach: {
+      index: { title: 'Ваші курси', empty: 'У вас ще немає курсів.' },
       workspace: {
         loadError: 'Не вдалося завантажити робоче місце',
         commentsTitle: 'Коментарі курсу',

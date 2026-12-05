@@ -1,0 +1,44 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { ensureRouteQuery } from '../app/composition/catalog-queries';
+import { pageTitleHead } from '../app/composition/page-title';
+import { CourseListFailure, CourseListPending } from '../modules/admin';
+import { EmptyState, Link } from '../presentation/ui';
+
+export const Route = createFileRoute('/teach/')({
+  ssr: false,
+  loader: ({ context, abortController }) =>
+    ensureRouteQuery(
+      context.queryClient,
+      context.admin.ownCourses(context.teachActor),
+      abortController.signal,
+      { fresh: true },
+    ),
+  head: ({ match }) => pageTitleHead(match.context.i18n, 'teach'),
+  component: TeachIndex,
+  pendingComponent: CourseListPending,
+  errorComponent: CourseListFailure,
+});
+
+function TeachIndex() {
+  const { t } = useTranslation();
+  const { admin, teachActor } = Route.useRouteContext();
+  const { data: courses } = useSuspenseQuery(admin.ownCourses(teachActor));
+  return (
+    <section>
+      <h1 className="admin-page-heading">{t('teach.index.title')}</h1>
+      {courses.length === 0 ? (
+        <EmptyState title={t('teach.index.empty')} />
+      ) : (
+        <ul className="admin-queue-list">
+          {courses.map((course) => (
+            <li key={course.id}>
+              <Link href={`/teach/courses/${course.id}`}>{course.title}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

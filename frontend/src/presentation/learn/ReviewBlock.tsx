@@ -16,6 +16,7 @@ function runeCount(text: string): number {
 
 export function ReviewBlock({
   own,
+  canWrite = true,
   ownError = false,
   onRetryOwn = () => {},
   acknowledgement,
@@ -35,6 +36,7 @@ export function ReviewBlock({
   onDelete,
 }: {
   own: OwnReview | undefined;
+  canWrite?: boolean;
   ownError?: boolean | undefined;
   acknowledgement?: 'saved' | 'deleted' | undefined;
   writePending?: boolean;
@@ -106,7 +108,7 @@ export function ReviewBlock({
     />
   );
   const review = own?.review;
-  const editing = review != null && editingReviewId === review.id;
+  const editing = canWrite && review != null && editingReviewId === review.id;
   const eligibility = own?.eligibility;
   const warning =
     acknowledgement === 'saved'
@@ -175,110 +177,118 @@ export function ReviewBlock({
   };
   return (
     <>
-      <section ref={panel} aria-labelledby="your-review-heading" className="review-section">
-        <h2 ref={heading} id="your-review-heading" tabIndex={-1}>
-          {t('ratings.yourHeading')}
-        </h2>
-        {ownError && (acknowledgement !== undefined || own === undefined) ? (
-          <div role="alert">
-            <p>{t(warning)}</p>
-            <Button variant="secondary" onPress={onRetryOwn}>
-              {t('ratings.retry')}
-            </Button>
-          </div>
-        ) : null}
-        {acknowledgement === undefined && review != null && !editing ? (
-          <article>
-            <p>
-              <span aria-hidden="true">
-                {'★'.repeat(review.stars) + '☆'.repeat(5 - review.stars)}
-              </span>
-              <span className="sr-only">{t('ratings.stars', { count: review.stars })}</span>
-            </p>
-            <p className="review-body">{review.body}</p>
-            <p className="review-progress">{t('ratings.progress', { percent: review.percent })}</p>
-            <footer className="review-meta">
-              <time dateTime={review.createdAt}>{formatDate(review.createdAt, locale)}</time>
-              {review.editedAt ? (
-                <span> {t('ratings.edited', { date: formatDate(review.editedAt, locale) })}</span>
-              ) : null}
-              {/* Editing needs a current right (G4); without it the reason is shown instead of a dead button. */}
-              {refusal === undefined ? (
-                <Button
-                  variant="secondary"
-                  className="review-quiet-action"
-                  isDisabled={writePending}
-                  onPress={openEdit}
+      {(canWrite || review != null) && (
+        <section ref={panel} aria-labelledby="your-review-heading" className="review-section">
+          <h2 ref={heading} id="your-review-heading" tabIndex={-1}>
+            {t('ratings.yourHeading')}
+          </h2>
+          {ownError && (acknowledgement !== undefined || own === undefined) ? (
+            <div role="alert">
+              <p>{t(warning)}</p>
+              <Button variant="secondary" onPress={onRetryOwn}>
+                {t('ratings.retry')}
+              </Button>
+            </div>
+          ) : null}
+          {acknowledgement === undefined && review != null && !editing ? (
+            <article>
+              <p>
+                <span aria-hidden="true">
+                  {'★'.repeat(review.stars) + '☆'.repeat(5 - review.stars)}
+                </span>
+                <span className="sr-only">{t('ratings.stars', { count: review.stars })}</span>
+              </p>
+              <p className="review-body">{review.body}</p>
+              <p className="review-progress">
+                {t('ratings.progress', { percent: review.percent })}
+              </p>
+              <footer className="review-meta">
+                <time dateTime={review.createdAt}>{formatDate(review.createdAt, locale)}</time>
+                {review.editedAt ? (
+                  <span> {t('ratings.edited', { date: formatDate(review.editedAt, locale) })}</span>
+                ) : null}
+                {/* Editing needs a current right (G4); without it the reason is shown instead of a dead button. */}
+                {canWrite &&
+                  (refusal === undefined ? (
+                    <Button
+                      variant="secondary"
+                      className="review-quiet-action"
+                      isDisabled={writePending}
+                      onPress={openEdit}
+                    >
+                      {t('ratings.edit')}
+                    </Button>
+                  ) : (
+                    <p>{refusal}</p>
+                  ))}
+                <Dialog
+                  trigger={
+                    <Button
+                      variant="secondary"
+                      className="review-quiet-action"
+                      isDisabled={writePending}
+                    >
+                      {t('ratings.delete')}
+                    </Button>
+                  }
+                  triggerLabel={t('ratings.delete')}
+                  title={t('ratings.deleteTitle')}
+                  closeLabel={t('common.close')}
                 >
-                  {t('ratings.edit')}
-                </Button>
-              ) : (
-                <p>{refusal}</p>
-              )}
-              <Dialog
-                trigger={
-                  <Button
-                    variant="secondary"
-                    className="review-quiet-action"
-                    isDisabled={writePending}
-                  >
+                  <p>{t('ratings.deletePrompt')}</p>
+                  {deleteError ? <p role="alert">{deleteError}</p> : null}
+                  <Button variant="danger" isPending={writePending} onPress={() => void remove()}>
                     {t('ratings.delete')}
                   </Button>
-                }
-                triggerLabel={t('ratings.delete')}
-                title={t('ratings.deleteTitle')}
-                closeLabel={t('common.close')}
-              >
-                <p>{t('ratings.deletePrompt')}</p>
-                {deleteError ? <p role="alert">{deleteError}</p> : null}
-                <Button variant="danger" isPending={writePending} onPress={() => void remove()}>
-                  {t('ratings.delete')}
-                </Button>
-              </Dialog>
-            </footer>
-            {error ? <p role="alert">{error}</p> : null}
-          </article>
-        ) : null}
-        {acknowledgement === undefined && review === null && refusal !== undefined ? (
-          <p>{refusal}</p>
-        ) : null}
-        {acknowledgement === undefined && eligibility === 'ok' && (review === null || editing) ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <RadioGroup
-              label={t('ratings.starsLabel')}
-              value={stars}
-              onChange={(value) => {
-                if (!writePending) setStars(value);
+                </Dialog>
+              </footer>
+              {error ? <p role="alert">{error}</p> : null}
+            </article>
+          ) : null}
+          {acknowledgement === undefined && review === null && refusal !== undefined ? (
+            <p>{refusal}</p>
+          ) : null}
+          {canWrite &&
+          acknowledgement === undefined &&
+          eligibility === 'ok' &&
+          (review === null || editing) ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
               }}
-              options={choices}
-            />
-            <TextArea
-              label={t('ratings.body')}
-              value={body}
-              onChange={setBody}
-              isReadOnly={writePending}
-              description={t('ratings.minimum')}
-            />
-            {/* The visible counter is not a live region (it would speak on every keystroke); only crossing
+            >
+              <RadioGroup
+                label={t('ratings.starsLabel')}
+                value={stars}
+                onChange={(value) => {
+                  if (!writePending) setStars(value);
+                }}
+                options={choices}
+              />
+              <TextArea
+                label={t('ratings.body')}
+                value={body}
+                onChange={setBody}
+                isReadOnly={writePending}
+                description={t('ratings.minimum')}
+              />
+              {/* The visible counter is not a live region (it would speak on every keystroke); only crossing
                 the limit is announced. */}
-            <span>
-              {length} / {maximumRunes}
-            </span>
-            <output aria-live="polite" className="sr-only">
-              {length > maximumRunes ? t('ratings.tooLong') : ''}
-            </output>
-            {error ? <p role="alert">{error}</p> : null}
-            <Button type="submit" isDisabled={!valid} isPending={writePending}>
-              {t('ratings.save')}
-            </Button>
-          </form>
-        ) : null}
-      </section>
+              <span>
+                {length} / {maximumRunes}
+              </span>
+              <output aria-live="polite" className="sr-only">
+                {length > maximumRunes ? t('ratings.tooLong') : ''}
+              </output>
+              {error ? <p role="alert">{error}</p> : null}
+              <Button type="submit" isDisabled={!valid} isPending={writePending}>
+                {t('ratings.save')}
+              </Button>
+            </form>
+          ) : null}
+        </section>
+      )}
       {reviewList}
     </>
   );

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
 import type { ParticipantReportStateFilter } from '../modules/enrollment';
 import { ParticipantReportQueue } from '../modules/admin';
+import { canAdministerAccounts } from '../modules/identity';
 import { pageTitleHead } from '../app/composition/page-title';
 
 // 'open' is the default view, so it is never written to the URL; only an explicit
@@ -15,6 +16,9 @@ function parseReportSearch(search: Record<string, unknown>): ReportSearch {
 
 export const Route = createFileRoute('/admin/participant-reports')({
   ssr: false,
+  beforeLoad: ({ context }) => {
+    if (!canAdministerAccounts(context.adminActor)) throw notFound();
+  },
   validateSearch: parseReportSearch,
   loaderDeps: ({ search }) =>
     ({ state: search.state ?? 'open' }) as { state: ParticipantReportStateFilter },

@@ -565,6 +565,7 @@ test('R24 keeps the generated route tree equal to the complete expected path lis
       { id: '/settings/account', path: 'settings/account', fullPath: '/settings/account' },
       { id: '/orders/$orderId', path: 'orders/$orderId', fullPath: '/orders/$orderId' },
       { id: '/teach', path: 'teach', fullPath: '/teach' },
+      { id: '/teach/', path: '/', fullPath: '/teach/' },
       {
         id: '/teach/courses/$courseId',
         path: 'courses/$courseId',
@@ -750,6 +751,93 @@ test.each(['instructor', 'admin'] satisfies Role[])(
     expect(screen.queryByText('Сторінку не знайдено')).toBeNull();
   },
 );
+
+test.each(['instructor', 'admin'] satisfies Role[])(
+  'QA5 shows admin-only links according to the %s role',
+  async (role) => {
+    const viewer = user(role);
+    answerWith(viewer);
+    const router = createTestRouter('/admin', viewer);
+    await router.load();
+    renderRouter(router);
+
+    const navigation = within(screen.getByRole('navigation', { name: 'Адмінка' }));
+    for (const name of ['Учні', 'Скарги учасників', 'Повернення']) {
+      expect(navigation.queryAllByRole('link', { name })).toHaveLength(role === 'admin' ? 1 : 0);
+    }
+  },
+);
+
+test.each(['/admin/learners', '/admin/participant-reports', '/admin/refunds'])(
+  'QA5 refuses an instructor before the protected query for %s',
+  async (href) => {
+    const instructor = user('instructor');
+    answerWith(instructor);
+    const router = createTestRouter(href, instructor);
+    await router.load();
+    renderRouter(router);
+
+    expect(screen.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeTruthy();
+    const { enrollment, queryClient, teach } = router.options.context;
+    for (const { queryKey } of [
+      teach.learners('admin', {}),
+      enrollment.participantReports('open'),
+      enrollment.refundQueue('pending'),
+    ]) {
+      expect(queryClient.getQueryState(queryKey)).toBeUndefined();
+    }
+  },
+);
+
+test.each(['instructor', 'admin'] satisfies Role[])(
+  'QA3 links owned courses across pages for an %s',
+  async (role) => {
+    const viewer = user(role);
+    answerWith(viewer);
+    const course = (index: number): AdminCourse => ({
+      id: asBrandedId(`10000000-0000-4000-8000-${String(index).padStart(12, '0')}`, 'course'),
+      slug: `other-course-${index}`,
+      title: `Other course ${index}`,
+      status: 'draft',
+      instructorId: user(role === 'admin' ? 'instructor' : 'admin').id,
+      updatedAt: '2026-09-05T10:15:30.000000Z',
+      lessonCount: 0,
+      studentCount: 0,
+      price: null,
+    });
+    const foreignCourses = Array.from({ length: 50 }, (_, index) => course(index));
+    const owned: AdminCourse = {
+      ...course(50),
+      slug: 'owned-course',
+      title: 'Owned course',
+      instructorId: viewer.id,
+    };
+    const router = createTestRouter('/teach', viewer, 'en', [...foreignCourses, owned]);
+    await router.load();
+    renderRouter(router);
+
+    expect(screen.getByRole('heading', { name: 'Your courses' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: owned.title }).getAttribute('href')).toBe(
+      `/teach/courses/${owned.id}`,
+    );
+    expect(screen.queryByRole('link', { name: /^Other course/ })).toBeNull();
+    expect(observedAdminQueries.map((query) => query.offset)).toEqual([0, 50]);
+  },
+);
+
+test('QA3 gives an instructor with no courses a localized empty state', async () => {
+  const instructor = user('instructor');
+  answerWith(instructor);
+  const router = createTestRouter('/teach', instructor);
+  await router.load();
+  renderRouter(router);
+
+  expect(screen.getByRole('heading', { name: 'У вас ще немає курсів.' })).toBeTruthy();
+  const navigation = within(screen.getByRole('navigation', { name: 'Кабінет викладача' }));
+  expect(navigation.getByRole('link', { name: 'Учні' }).getAttribute('href')).toBe(
+    '/teach/learners',
+  );
+});
 
 test('P16 renders an owner-scoped course row through the guarded memory route', async () => {
   const instructor = user('instructor');
@@ -2194,6 +2282,7 @@ async function captionRouteFixture({
   viewerRole = 'student',
   courseAccess,
   locale = 'en',
+  play,
 }: {
   videoState?: LearningCourse['modules'][number]['lessons'][number]['videoState'];
   locked?: boolean;
@@ -2214,6 +2303,7 @@ async function captionRouteFixture({
   viewerRole?: Role;
   courseAccess?: Pick<CourseAccessOverrides, 'membership' | 'readDetail'>;
   locale?: Locale;
+  play?: PlaybackRepository['play'];
 } = {}) {
   const lessonId = '30000000-0000-4000-8000-000000000001';
   const student = { ...user(viewerRole), emailVerified };
@@ -2312,16 +2402,18 @@ async function captionRouteFixture({
     {},
     {
       getCourse: async () => ({ ok: true, value: course }),
-      play: async () => ({
-        ok: true,
-        value: {
-          playbackId: '0123456789abcdef0123456789abcdef',
-          mediaPath: '/media/p/test/master.m3u8',
-          clientSeq: 0,
-          heartbeatSeconds: 30,
-          ownershipTtlSeconds: 180,
-        },
-      }),
+      play:
+        play ??
+        (async () => ({
+          ok: true,
+          value: {
+            playbackId: '0123456789abcdef0123456789abcdef',
+            mediaPath: '/media/p/test/master.m3u8',
+            clientSeq: 0,
+            heartbeatSeconds: 30,
+            ownershipTtlSeconds: 180,
+          },
+        })),
     },
     repository,
     discussion,
@@ -2345,6 +2437,68 @@ async function captionRouteFixture({
   await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
+
+test('QA10 a free lesson can stay unlocked after playback denial but loses both write forms', async () => {
+  let revoked = false;
+  const { router } = await captionRouteFixture({
+    play: async () => {
+      revoked = true;
+      return { ok: false, error: { code: 'playback_forbidden' } };
+    },
+    courseAccess: {
+      membership: async () => ({ ok: true, value: { state: revoked ? 'revoked' : 'active' } }),
+    },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+    },
+  });
+  const { queryClient } = router.options.context;
+  const courseKey = learningCourseQueryKey('caption-course');
+  const initialReads = queryClient.getQueryState(courseKey)?.dataUpdateCount ?? 0;
+
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  const review = within(screen.getByRole('region', { name: 'Your review' }));
+  expect(await discussion.findByRole('textbox')).toBeTruthy();
+  expect(await review.findByRole('textbox')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+  await screen.findByText(
+    'Comments and reviews are unavailable because you no longer have access to this lesson.',
+  );
+  await waitFor(() =>
+    expect(queryClient.getQueryState(courseKey)?.dataUpdateCount).toBeGreaterThan(initialReads),
+  );
+  expect(screen.getByRole('heading', { level: 1, name: 'Caption lesson' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Your review' })).toBeNull();
+  expect(
+    (await screen.findByRole('link', { name: 'Read reviews on the course page' })).getAttribute(
+      'href',
+    ),
+  ).toBe('/courses/caption-course#reviews-heading');
+});
+
+test('QA10 playback email refusal makes the contribution forms unavailable', async () => {
+  await captionRouteFixture({
+    play: async () => ({ ok: false, error: { code: 'email_not_verified' } }),
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: ldReview } }),
+    },
+  });
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  const review = within(screen.getByRole('region', { name: 'Your review' }));
+  expect(await discussion.findByRole('textbox')).toBeTruthy();
+  await userEvent.click(await review.findByRole('button', { name: 'Edit' }));
+  expect(await review.findByRole('textbox')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+  await screen.findByText('Verify your email to comment or write a review.');
+  expect(discussion.getByText('No comments yet.')).toBeTruthy();
+  expect(discussion.queryByRole('textbox')).toBeNull();
+  expect(review.queryByRole('textbox')).toBeNull();
+  expect(review.queryByRole('button', { name: 'Edit' })).toBeNull();
+  expect(review.getByRole('button', { name: 'Delete' })).toBeTruthy();
+});
 
 test.each([
   ['student', null, false],

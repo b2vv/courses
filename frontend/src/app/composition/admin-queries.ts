@@ -1,6 +1,7 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import type { createAuthoring } from '../../modules/admin';
+import type { AuthenticatedUser } from '../../modules/identity';
 import type {
   AdminCourse,
   AdminCourseDraft,
@@ -89,6 +90,27 @@ export function createAdminQueries(authoring: ReturnType<typeof createAuthoring>
       queryOptions({
         queryKey: adminCourseListQueryKey(query),
         queryFn: async ({ signal }) => unwrap(await authoring.list(query, signal)),
+        staleTime: adminListStaleMs,
+      }),
+    ownCourses: (viewer: AuthenticatedUser) =>
+      queryOptions({
+        queryKey: [...adminCourseListKey, 'own', viewer.id, viewer.role] as const,
+        queryFn: async ({ signal }) => {
+          // The existing endpoint scopes instructors in SQL and returns all owners for admins.
+          // Walk its supported pages so courses on later pages are included before showing empty.
+          const limit = 50;
+          const courses = new Map<CourseId, AdminCourse>();
+          for (let offset = 0; offset <= 10_000; offset += limit) {
+            const page = unwrap(
+              await authoring.list({ limit, offset, search: '', sort: 'recent' }, signal),
+            );
+            for (const course of page.items) {
+              if (course.instructorId === viewer.id) courses.set(course.id, course);
+            }
+            if (offset + limit >= page.pagination.total) break;
+          }
+          return [...courses.values()];
+        },
         staleTime: adminListStaleMs,
       }),
     detail: (id: CourseId) =>
