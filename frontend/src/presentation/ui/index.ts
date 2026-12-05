@@ -12,6 +12,7 @@ export {
   RadioGroup,
 } from './controls';
 export type { ChoiceOption, SegmentedOption } from './controls';
+export { ConfirmActionDialog } from './ConfirmActionDialog';
 export { Dialog, Menu, MenuCard, Tabs, Tooltip, Toast } from './overlays';
 export type { MenuOption, TabItem } from './overlays';
 export { Table, DataTable, ProgressBar, LoadMeter, Delta, Pagination } from './data';

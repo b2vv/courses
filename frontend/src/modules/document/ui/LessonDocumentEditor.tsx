@@ -15,7 +15,14 @@ import {
   ImageUploadError,
   type createAdminDocumentQueries,
 } from '../application/admin-document-queries';
-import { Button, FileUpload, SegmentedControl, TextField, Toast } from '../../../presentation/ui';
+import {
+  Button,
+  ConfirmActionDialog,
+  FileUpload,
+  SegmentedControl,
+  TextField,
+  Toast,
+} from '../../../presentation/ui';
 import { EmptyState, ErrorState } from '../../../presentation/ui/states';
 import { LessonDocumentView } from './LessonDocumentView';
 import { LessonDocumentEditorLoading } from './LessonDocumentEditorLoading';
@@ -488,14 +495,24 @@ export function LessonDocumentEditor({ lessonId, documents, meta }: LessonDocume
                     >
                       <ActionIcon path={actionIcons.down} />
                     </Button>
-                    <Button
-                      variant="secondary"
-                      className="lesson-editor-action-button is-destructive"
-                      aria-label={t('administration.document.removeSection')}
-                      onPress={() => removeSection(index)}
-                    >
-                      <ActionIcon path={actionIcons.trash} />
-                    </Button>
+                    <ConfirmActionDialog
+                      trigger={
+                        <Button
+                          variant="secondary"
+                          className="lesson-editor-action-button is-destructive"
+                          aria-label={t('administration.document.removeSection')}
+                        >
+                          <ActionIcon path={actionIcons.trash} />
+                        </Button>
+                      }
+                      title={t('confirmAction.removeSection')}
+                      consequence={t('confirmAction.removeSectionConsequence', {
+                        number: index + 1,
+                        type: t(`administration.document.section.${section.type}`),
+                      })}
+                      confirmLabel={t('administration.document.removeSection')}
+                      onConfirm={async () => removeSection(index)}
+                    />
                   </div>
                 </div>
                 <SectionBody

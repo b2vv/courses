@@ -56,6 +56,32 @@ export const en = {
       navGroupPeople: 'People',
       navAnalytics: 'Analytics',
     },
+    confirmAction: {
+      pending: 'Applying…',
+      failure: 'Could not complete the action. Try again.',
+      deleteUser: 'Delete account?',
+      deleteUserConsequence: '{{name}} ({{email}}) will lose access to this account.',
+      delete: 'Delete',
+      removeComment: 'Remove comment?',
+      removeCommentConsequence:
+        'The comment “{{excerpt}}” by {{name}} on “{{lesson}}” will be hidden from learners.',
+      removeReview: 'Remove review?',
+      removeReviewConsequence:
+        'The {{stars}}-star review by {{name}} will be hidden from the course.',
+      blockParticipant: 'Block participant?',
+      blockParticipantConsequence:
+        '{{name}} ({{id}}) will be unable to participate in course discussions until unblocked.',
+      refund: 'Mark order as refunded?',
+      refundConsequence: 'Order {{id}} will be marked as refunded and leave the pending queue.',
+      recordRefund: 'Mark as refunded',
+      decline: 'Decline refund?',
+      declineConsequence: 'Order {{id}} will leave the pending queue without a refund.',
+      removeSection: 'Delete section?',
+      removeSectionConsequence:
+        'Section {{number}} ({{type}}) and its contents will be removed from this draft.',
+      removeMaterial: 'Delete material?',
+      removeMaterialConsequence: '“{{label}}” will be removed from the course materials.',
+    },
     home: {
       label: 'Practical learning for developers',
       verifyEmailNotice: 'We sent an email. Confirm your email address to secure your account.',

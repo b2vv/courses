@@ -1,6 +1,7 @@
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem } from '../domain/teach';
-import { Button } from '../../../presentation/ui';
+import { Button, ConfirmActionDialog } from '../../../presentation/ui';
 
 // A reported review in the instructor queue. Only an admin can remove it (G9); the course owner can only
 // dismiss the reports.
@@ -12,6 +13,8 @@ export function ReviewModerationRow({
   onDismiss,
   onRemove,
   onToggleAuthorBlock,
+  fallbackFocus,
+  formatError,
 }: {
   readonly item: ModerationQueueItem & {
     readonly kind: 'review';
@@ -21,7 +24,9 @@ export function ReviewModerationRow({
   readonly admin: boolean;
   readonly authorPending: boolean;
   readonly onDismiss: () => void;
-  readonly onRemove: () => void;
+  readonly onRemove: () => Promise<unknown>;
+  readonly fallbackFocus?: RefObject<HTMLElement | null>;
+  readonly formatError?: (error: unknown) => string;
   readonly onToggleAuthorBlock: () => void;
 }) {
   const { t } = useTranslation();
@@ -42,9 +47,23 @@ export function ReviewModerationRow({
             {t('teach.dismissReviewReport')}
           </Button>
           {admin ? (
-            <Button variant="danger" isPending={busy} onPress={onRemove}>
-              {t('teach.removeReview')}
-            </Button>
+            <ConfirmActionDialog
+              trigger={
+                <Button variant="danger" {...(busy ? { 'aria-disabled': true } : {})}>
+                  {t('teach.removeReview')}
+                </Button>
+              }
+              triggerDisabled={busy}
+              title={t('confirmAction.removeReview')}
+              consequence={t('confirmAction.removeReviewConsequence', {
+                name: item.review.authorDisplayName ?? t('ratings.formerAuthor'),
+                stars: item.review.stars,
+              })}
+              confirmLabel={t('teach.removeReview')}
+              onConfirm={onRemove}
+              {...(fallbackFocus ? { fallbackFocus } : {})}
+              {...(formatError ? { formatError } : {})}
+            />
           ) : null}
           {/* isPending (per row), not isDisabled: the native disabled would drop focus to <body>
               while the membership transition runs (B-L7b.1). */}

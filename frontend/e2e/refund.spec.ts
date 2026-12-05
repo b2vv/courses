@@ -204,6 +204,10 @@ test('Rf-e2e refund queue surfaces a grant conflict; revoke, refund and the Refu
 
     // A3: recording the refund settles the order and removes it from the pending queue.
     await row.getByRole('button', { name: 'Повернути кошти' }).click();
+    await refunds
+      .getByRole('dialog', { name: 'Позначити замовлення як повернене?', exact: true })
+      .getByRole('button', { name: 'Позначити як повернене', exact: true })
+      .click();
     await expect(refunds.locator('li', { hasText: courseId })).toHaveCount(0);
 
     // A4: under the Refunded filter the settled order reappears, with its outcome pill and no

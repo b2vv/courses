@@ -85,6 +85,10 @@ test.describe('with a stored admin session', () => {
     const deleteRow = userRow(page, users.delete.email);
     // delete-me is consumed for this seed; the reviewer reseeds before the next e2e run.
     await deleteRow.getByRole('button', { name: `Видалити ${users.delete.name}` }).click();
+    await page
+      .getByRole('dialog', { name: 'Видалити обліковий запис?', exact: true })
+      .getByRole('button', { name: 'Видалити', exact: true })
+      .click();
     await expect(page.getByRole('status')).toHaveText('Обліковий запис видалено.');
     await expect(deleteRow).toHaveCount(0);
 

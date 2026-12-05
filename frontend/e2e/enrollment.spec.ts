@@ -490,6 +490,10 @@ test('En05 En08 blocked member retains content, loses communication, and roster 
     await expect(roster.getByText('0% пройдено')).toBeVisible();
     expect(await wcagViolations(teach)).toEqual([]);
     await roster.getByRole('button', { name: 'Заблокувати' }).click();
+    await teach
+      .getByRole('dialog', { name: 'Заблокувати учасника?', exact: true })
+      .getByRole('button', { name: 'Заблокувати', exact: true })
+      .click();
     await expect(roster.getByText('Заблокований')).toBeVisible();
     const studentPage = await student.newPage();
     await studentPage.goto(`/learn/${course.slug}/${course.lessonID}`);

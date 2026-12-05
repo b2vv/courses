@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, notFound, type ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { EnrollmentQueryError } from '../app/composition/enrollment-queries';
 import { asBrandedId, validEntityId } from '../contracts/course';
 import type { ModerationQueueItem, TeachComment, TeachErrorCode } from '../modules/teach';
 import { formatTimestamp } from '../presentation/format-timestamp';
-import { ReviewModerationRow } from '../modules/teach';
+import { CommentLabel, CommentModerationRow, ReviewModerationRow } from '../modules/teach';
 import { CourseRoster, TeachLessonList, workspaceErrorKey } from '../modules/teach';
 import { Button } from '../presentation/ui';
 import { ErrorState, Skeleton } from '../presentation/ui/states';
@@ -75,18 +75,6 @@ function authorErrorKey(code: string): string {
       return 'generic';
   }
 }
-function CommentLabel({ comment }: { readonly comment: TeachComment }) {
-  const { t } = useTranslation();
-  return (
-    <p>
-      {t('teach.workspace.commentLabel', {
-        author: comment.author.displayName ?? t('learn.discussion.formerParticipant'),
-        body: comment.body ?? t('learn.discussion.removed'),
-      })}
-    </p>
-  );
-}
-
 function TeachCourseRoute() {
   const { t, i18n } = useTranslation();
   const { teach } = Route.useRouteContext();
@@ -94,6 +82,7 @@ function TeachCourseRoute() {
   const { identity } = Route.useRouteContext();
   const { courseId: id } = Route.useLoaderData();
   const queryClient = useQueryClient();
+  const moderationHeading = useRef<HTMLHeadingElement>(null);
   const tree = useQuery(teach.detail(asBrandedId(id, 'course')));
   const comments = useInfiniteQuery(teach.courseComments(id));
   const queue = useInfiniteQuery(teach.moderationQueue(id));
@@ -137,6 +126,8 @@ function TeachCourseRoute() {
     () => roster.data?.pages.flatMap((page) => page.entries) ?? [],
     [roster.data],
   );
+  const formatModerationError = (error: unknown) =>
+    t(workspaceErrorKey(teachErrorCode(error), 'action'));
   const run = async (action: () => Promise<unknown>) => {
     setActionError(undefined);
     try {
@@ -213,7 +204,9 @@ function TeachCourseRoute() {
         ) : null}
       </section>
       <section aria-labelledby="teach-moderation-heading" className="teach-section">
-        <h2 id="teach-moderation-heading">{t('teach.workspace.moderationTitle')}</h2>
+        <h2 id="teach-moderation-heading" ref={moderationHeading} tabIndex={-1}>
+          {t('teach.workspace.moderationTitle')}
+        </h2>
         {queue.isLoading ? <output>{t('teach.workspace.moderationLoading')}</output> : null}
         {queue.error ? (
           <div role="alert">
@@ -232,7 +225,7 @@ function TeachCourseRoute() {
           <ul aria-label={t('teach.workspace.moderationTitle')}>
             {queueItems.map((item) =>
               isCommentQueueItem(item) ? (
-                <ModerationRow
+                <CommentModerationRow
                   key={item.comment.id}
                   item={item}
                   busy={dismiss.isPending || remove.isPending}
@@ -240,19 +233,23 @@ function TeachCourseRoute() {
                     (blockAuthor.isPending || unblockAuthor.isPending) &&
                     authorActing === item.comment.id
                   }
-                  onDismiss={(reason) =>
+                  onDismiss={() =>
                     void run(() =>
-                      dismiss.mutateAsync({ commentId: item.comment.id, input: { reason } }),
-                    )
-                  }
-                  onRemove={() =>
-                    void run(() =>
-                      remove.mutateAsync({
-                        lessonId: item.comment.lessonId,
+                      dismiss.mutateAsync({
                         commentId: item.comment.id,
+                        input: { reason: moderationReason },
                       }),
                     )
                   }
+                  onRemove={() => {
+                    setActionError(undefined);
+                    return remove.mutateAsync({
+                      lessonId: item.comment.lessonId,
+                      commentId: item.comment.id,
+                    });
+                  }}
+                  fallbackFocus={moderationHeading}
+                  formatError={formatModerationError}
                   onToggleAuthorBlock={() =>
                     void runAuthor('comment', item.comment.id, item.authorBlocked)
                   }
@@ -278,14 +275,15 @@ function TeachCourseRoute() {
                       }),
                     )
                   }
-                  onRemove={() =>
-                    void run(() =>
-                      removeReview.mutateAsync({
-                        reviewId: item.review.id,
-                        input: { reason: moderationReason },
-                      }),
-                    )
-                  }
+                  onRemove={() => {
+                    setActionError(undefined);
+                    return removeReview.mutateAsync({
+                      reviewId: item.review.id,
+                      input: { reason: moderationReason },
+                    });
+                  }}
+                  fallbackFocus={moderationHeading}
+                  formatError={formatModerationError}
                 />
               ) : null,
             )}
@@ -311,9 +309,10 @@ function TeachCourseRoute() {
         actionError={rosterActionError}
         onRetry={() => void roster.refetch()}
         onLoadMore={() => void roster.fetchNextPage()}
-        onBlock={(userId) =>
-          void runRosterAction(() => block.mutateAsync({ courseId: id, userId }))
-        }
+        onBlock={(userId) => {
+          setRosterActionError(undefined);
+          return block.mutateAsync({ courseId: id, userId });
+        }}
         onUnblock={(userId) =>
           void runRosterAction(() => unblock.mutateAsync({ courseId: id, userId }))
         }
@@ -322,55 +321,5 @@ function TeachCourseRoute() {
         }
       />
     </div>
-  );
-}
-
-function ModerationRow({
-  item,
-  busy,
-  authorPending,
-  onDismiss,
-  onRemove,
-  onToggleAuthorBlock,
-}: {
-  readonly item: ModerationQueueItem & { readonly kind: 'comment'; readonly comment: TeachComment };
-  readonly busy: boolean;
-  readonly authorPending: boolean;
-  readonly onDismiss: (reason: string) => void;
-  readonly onRemove: () => void;
-  readonly onToggleAuthorBlock: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <li>
-      <article>
-        <CommentLabel comment={item.comment} />
-        <p>{t('teach.reviewReports', { count: item.openReports })}</p>
-        <div className="discussion-actions">
-          {/* isPending (not isDisabled) for the in-flight state: a native disabled drops focus to
-              <body> while the request runs (B-L7b.1), as on the author-block button below. */}
-          <Button variant="secondary" isPending={busy} onPress={() => onDismiss(moderationReason)}>
-            {t('teach.workspace.dismissCommentReports')}
-          </Button>
-          <Button
-            variant="danger"
-            isPending={busy}
-            isDisabled={item.comment.removed}
-            onPress={onRemove}
-          >
-            {t('teach.workspace.removeComment')}
-          </Button>
-          {/* isPending (per row), not isDisabled: a native disabled drops focus to <body> while the
-              membership transition runs (B-L7b.1). */}
-          <Button
-            variant={item.authorBlocked ? 'secondary' : 'danger'}
-            isPending={authorPending}
-            onPress={onToggleAuthorBlock}
-          >
-            {t(item.authorBlocked ? 'teach.unblockAuthor' : 'teach.blockAuthor')}
-          </Button>
-        </div>
-      </article>
-    </li>
   );
 }

@@ -44,8 +44,6 @@ function RefundsRoute() {
       state={state}
       isLoading={refunds.isLoading}
       error={refunds.error}
-      refundPending={refund.isPending}
-      declinePending={decline.isPending}
       revokePending={revoke.isPending}
       onFilterChange={(next) =>
         void navigate({ search: next === 'pending' ? {} : { state: next } })

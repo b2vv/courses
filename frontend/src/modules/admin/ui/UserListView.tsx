@@ -17,6 +17,7 @@ import type {
 import type { AuthenticatedUser } from '../../identity';
 import {
   Button,
+  ConfirmActionDialog,
   DataTable,
   EmptyState,
   ErrorState,
@@ -130,8 +131,16 @@ export function UserListView({
     label: t(role === 'all' ? 'adminUsers.allRoles' : `adminUsers.${role}`),
   }));
 
-  async function runAction(user: AdminUser, action: () => Promise<void>, success: string) {
-    if (inFlight.current) return;
+  async function runAction(
+    user: AdminUser,
+    action: () => Promise<void>,
+    success: string,
+    reportErrorInDialog = false,
+  ) {
+    if (inFlight.current) {
+      if (reportErrorInDialog) throw new Error('An account action is already in flight');
+      return;
+    }
     inFlight.current = true;
     setPendingUser(user.id);
     setMessage(undefined);
@@ -141,6 +150,10 @@ export function UserListView({
       setMessage(success);
     } catch (error) {
       const code = error instanceof AdminUserQueryError ? error.code : undefined;
+      if (reportErrorInDialog) {
+        if (code === 'authentication_required') onAuthenticationRequired();
+        throw error;
+      }
       setMessageKind('alert');
       setMessage(administrationErrorMessage(code, t));
       if (code === 'authentication_required') onAuthenticationRequired();
@@ -249,7 +262,7 @@ export function UserListView({
               runAction(user, () => onSetStatus(user.id, status), t('adminUsers.actionComplete'))
             }
             onDelete={() =>
-              runAction(user, () => onDelete(user.id), t('adminUsers.deletedComplete'))
+              runAction(user, () => onDelete(user.id), t('adminUsers.deletedComplete'), true)
             }
             onReset={(password) => onResetPassword(user.id, password)}
             onAuthenticationRequired={onAuthenticationRequired}
@@ -349,17 +362,34 @@ function UserActions({
           <UserActionIcon name={user.status === 'active' ? 'block' : 'restore'} />
         </Button>
       </Tooltip>
-      <Tooltip content={t('adminUsers.deleteShort')}>
-        <Button
-          type="button"
-          variant="danger"
-          {...(isBusy ? { 'aria-disabled': true } : {})}
-          aria-label={t('adminUsers.delete', { name: user.displayName })}
-          onPress={() => void onDelete()}
-        >
-          <UserActionIcon name="delete" />
-        </Button>
-      </Tooltip>
+      <ConfirmActionDialog
+        trigger={
+          <Tooltip content={t('adminUsers.deleteShort')}>
+            <Button
+              type="button"
+              variant="danger"
+              {...(isBusy ? { 'aria-disabled': true } : {})}
+              aria-label={t('adminUsers.delete', { name: user.displayName })}
+            >
+              <UserActionIcon name="delete" />
+            </Button>
+          </Tooltip>
+        }
+        triggerDisabled={isBusy}
+        title={t('confirmAction.deleteUser')}
+        consequence={t('confirmAction.deleteUserConsequence', {
+          name: user.displayName,
+          email: user.email,
+        })}
+        confirmLabel={t('confirmAction.delete')}
+        onConfirm={onDelete}
+        formatError={(error) =>
+          administrationErrorMessage(
+            error instanceof AdminUserQueryError ? error.code : undefined,
+            t,
+          )
+        }
+      />
       <ResetPasswordDialog
         trigger={
           <Tooltip content={t('adminUsers.resetPasswordShort')}>

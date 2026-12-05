@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TranscriptDocument, TranscriptErrorCode } from '../../transcript';
-import { Button, TextField } from '../../../presentation/ui';
+import { Button, ConfirmActionDialog, TextField } from '../../../presentation/ui';
 
 export type DocumentLibraryActions = {
   add(document: TranscriptDocument): Promise<TranscriptErrorCode | null>;
@@ -16,6 +16,7 @@ type DocumentLibraryProps = {
 export function DocumentLibrary({ documents, actions }: DocumentLibraryProps) {
   const { t } = useTranslation();
   const formId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [label, setLabel] = useState('');
@@ -23,7 +24,7 @@ export function DocumentLibrary({ documents, actions }: DocumentLibraryProps) {
   const [failure, setFailure] = useState<TranscriptErrorCode | null>(null);
   const [pending, setPending] = useState(false);
 
-  const message = (code: TranscriptErrorCode) =>
+  const message = (code: string) =>
     t(`administration.documentLibrary.errors.${code}`, {
       // A code outside the named set is contract drift; showing it verbatim would dress a drift
       // up as a state the author is expected to understand.
@@ -33,7 +34,9 @@ export function DocumentLibrary({ documents, actions }: DocumentLibraryProps) {
   return (
     <section className="document-library ui-card" aria-labelledby="document-library-heading">
       <div className="card-heading admin-immediate-heading">
-        <h2 id="document-library-heading">{t('administration.documentLibrary.heading')}</h2>
+        <h2 id="document-library-heading" ref={heading} tabIndex={-1}>
+          {t('administration.documentLibrary.heading')}
+        </h2>
         <p className="admin-save-hint">{t('administration.savedImmediately')}</p>
       </div>
 
@@ -45,18 +48,25 @@ export function DocumentLibrary({ documents, actions }: DocumentLibraryProps) {
             <a href={document.url} target="_blank" rel="noreferrer noopener">
               {document.label}
             </a>
-            <Button
-              type="button"
-              variant="secondary"
-              isDisabled={pending}
-              onPress={async () => {
-                setPending(true);
-                setFailure(await actions.remove(document.id));
-                setPending(false);
+            <ConfirmActionDialog
+              trigger={
+                <Button variant="secondary" isDisabled={pending}>
+                  {t('administration.documentLibrary.remove', { label: document.label })}
+                </Button>
+              }
+              title={t('confirmAction.removeMaterial')}
+              consequence={t('confirmAction.removeMaterialConsequence', { label: document.label })}
+              confirmLabel={t('confirmAction.delete')}
+              onConfirm={async () => {
+                setFailure(null);
+                const error = await actions.remove(document.id);
+                if (error !== null) throw new Error(error);
               }}
-            >
-              {t('administration.documentLibrary.remove', { label: document.label })}
-            </Button>
+              formatError={(error) =>
+                message(error instanceof Error ? error.message : 'unavailable')
+              }
+              fallbackFocus={heading}
+            />
           </li>
         ))}
       </ul>

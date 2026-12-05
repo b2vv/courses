@@ -1,5 +1,5 @@
 import { describe, expect, it, rs } from '@rstest/core';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ModerationQueueItem } from '../domain/teach';
 import { ReviewModerationRow } from './ReviewModerationRow';
@@ -26,12 +26,12 @@ function renderRow(
   overrides: Partial<Pick<ModerationQueueItem, 'authorBlocked'>> = {},
   handlers: {
     onDismiss?: () => void;
-    onRemove?: () => void;
+    onRemove?: () => Promise<unknown>;
     onToggleAuthorBlock?: () => void;
   } = {},
 ) {
   const onDismiss = handlers.onDismiss ?? rs.fn();
-  const onRemove = handlers.onRemove ?? rs.fn();
+  const onRemove = handlers.onRemove ?? rs.fn(async () => {});
   const onToggleAuthorBlock = handlers.onToggleAuthorBlock ?? rs.fn();
   render(
     <ul>
@@ -67,7 +67,15 @@ describe('teach queue review row', () => {
 
   it('lets an admin remove the review', async () => {
     const admin = renderRow(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Зняти' }));
+    const trigger = screen.getByRole('button', { name: 'Зняти' });
+    const dialog = () => screen.getByRole('dialog', { name: 'Зняти відгук?' });
+    await userEvent.click(trigger);
+    expect(dialog().textContent).toContain('Студентка');
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+    expect(admin.onRemove).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await userEvent.click(trigger);
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Зняти' }));
     expect(admin.onRemove).toHaveBeenCalledTimes(1);
   });
 

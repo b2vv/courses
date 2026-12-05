@@ -147,7 +147,15 @@ describe('admin user directory', () => {
     );
 
     await browser.keyboard('{Escape}');
-    await browser.click(screen.getByRole('button', { name: 'Видалити Student' }));
+    const remove = screen.getByRole('button', { name: 'Видалити Student' });
+    await browser.click(remove);
+    const dialog = () => screen.getByRole('dialog', { name: 'Видалити обліковий запис?' });
+    expect(dialog().textContent).toContain(listedUser.email);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+    expect(deletes).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+    await browser.click(remove);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Видалити' }));
     expect(deletes).toEqual([listedUser.id]);
   });
 

@@ -56,6 +56,33 @@ export const uk = {
       navGroupPeople: 'Люди',
       navAnalytics: 'Аналітика',
     },
+    confirmAction: {
+      pending: 'Виконуємо дію…',
+      failure: 'Не вдалося виконати дію. Спробуйте ще раз.',
+      deleteUser: 'Видалити обліковий запис?',
+      deleteUserConsequence: '{{name}} ({{email}}) втратить доступ до цього облікового запису.',
+      delete: 'Видалити',
+      removeComment: 'Прибрати коментар?',
+      removeCommentConsequence:
+        'Коментар «{{excerpt}}» від {{name}} до уроку «{{lesson}}» буде приховано від учнів.',
+      removeReview: 'Зняти відгук?',
+      removeReviewConsequence:
+        'Відгук від {{name}} (оцінка {{stars}} із 5) буде приховано зі сторінки курсу.',
+      blockParticipant: 'Заблокувати учасника?',
+      blockParticipantConsequence:
+        '{{name}} ({{id}}) не зможе брати участь в обговореннях курсу до розблокування.',
+      refund: 'Позначити замовлення як повернене?',
+      refundConsequence:
+        'Замовлення {{id}} буде позначено як повернене й вилучено з черги очікування.',
+      recordRefund: 'Позначити як повернене',
+      decline: 'Відхилити повернення коштів?',
+      declineConsequence: 'Замовлення {{id}} зникне з черги очікування без повернення коштів.',
+      removeSection: 'Видалити секцію?',
+      removeSectionConsequence:
+        'Секцію {{number}} ({{type}}) та її вміст буде видалено з цієї чернетки.',
+      removeMaterial: 'Видалити матеріал?',
+      removeMaterialConsequence: '«{{label}}» буде видалено з матеріалів курсу.',
+    },
     home: {
       label: 'Практичне навчання для розробників',
       verifyEmailNotice: 'Ми надіслали лист. Підтвердіть пошту, щоб захистити обліковий запис.',
