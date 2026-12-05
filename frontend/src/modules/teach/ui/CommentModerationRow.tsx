@@ -21,7 +21,9 @@ export function CommentModerationRow({
   authorPending,
   onDismiss,
   onRemove,
-  onToggleAuthorBlock,
+  onBlockAuthor,
+  onUnblockAuthor,
+  formatAuthorError,
   fallbackFocus,
   formatError,
 }: {
@@ -32,7 +34,9 @@ export function CommentModerationRow({
   readonly onRemove: () => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
-  readonly onToggleAuthorBlock: () => void;
+  readonly onBlockAuthor: () => Promise<unknown>;
+  readonly onUnblockAuthor: () => void;
+  readonly formatAuthorError?: (error: unknown) => string;
 }) {
   const { t } = useTranslation();
   const body = Array.from(item.comment.body ?? t('learn.discussion.removed'));
@@ -70,15 +74,29 @@ export function CommentModerationRow({
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
-          {/* isPending (per row), not isDisabled: a native disabled drops focus to <body> while the
-              membership transition runs (B-L7b.1). */}
-          <Button
-            variant={item.authorBlocked ? 'secondary' : 'danger'}
-            isPending={authorPending}
-            onPress={onToggleAuthorBlock}
-          >
-            {t(item.authorBlocked ? 'teach.unblockAuthor' : 'teach.blockAuthor')}
-          </Button>
+          <ConfirmActionDialog
+            trigger={
+              item.authorBlocked ? null : (
+                <Button variant="danger" {...(authorPending ? { 'aria-disabled': true } : {})}>
+                  {t('teach.blockAuthor')}
+                </Button>
+              )
+            }
+            triggerDisabled={authorPending}
+            title={t('confirmAction.blockAuthor', {
+              name: item.comment.author.displayName ?? t('learn.discussion.formerParticipant'),
+            })}
+            consequence={t('confirmAction.blockAuthorConsequence')}
+            confirmLabel={t('teach.blockAuthor')}
+            onConfirm={onBlockAuthor}
+            {...(fallbackFocus ? { fallbackFocus } : {})}
+            {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
+          />
+          {item.authorBlocked && (
+            <Button variant="secondary" isPending={authorPending} onPress={onUnblockAuthor}>
+              {t('teach.unblockAuthor')}
+            </Button>
+          )}
         </div>
       </article>
     </li>

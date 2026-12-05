@@ -27,12 +27,12 @@ function renderRow(
   handlers: {
     onDismiss?: () => void;
     onRemove?: () => Promise<unknown>;
-    onToggleAuthorBlock?: () => void;
+    onBlockAuthor?: () => Promise<unknown>;
   } = {},
 ) {
   const onDismiss = handlers.onDismiss ?? rs.fn();
   const onRemove = handlers.onRemove ?? rs.fn(async () => {});
-  const onToggleAuthorBlock = handlers.onToggleAuthorBlock ?? rs.fn();
+  const onBlockAuthor = handlers.onBlockAuthor ?? rs.fn(async () => {});
   render(
     <ul>
       <ReviewModerationRow
@@ -42,11 +42,12 @@ function renderRow(
         authorPending={false}
         onDismiss={onDismiss}
         onRemove={onRemove}
-        onToggleAuthorBlock={onToggleAuthorBlock}
+        onBlockAuthor={onBlockAuthor}
+        onUnblockAuthor={rs.fn()}
       />
     </ul>,
   );
-  return { onDismiss, onRemove, onToggleAuthorBlock };
+  return { onDismiss, onRemove, onBlockAuthor };
 }
 
 describe('teach queue review row', () => {
@@ -83,7 +84,37 @@ describe('teach queue review row', () => {
     const owner = renderRow(false, { authorBlocked: false });
     expect(screen.queryByRole('button', { name: 'Розблокувати автора' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Заблокувати автора' }));
-    expect(owner.onToggleAuthorBlock).toHaveBeenCalledTimes(1);
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: /Студентка/ })).getByRole('button', {
+        name: 'Заблокувати автора',
+      }),
+    );
+    expect(owner.onBlockAuthor).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels review author block with Escape and keeps a failed confirmation in the dialog', async () => {
+    const onBlockAuthor = rs.fn(async () => {
+      throw new Error('block failed');
+    });
+    renderRow(false, {}, { onBlockAuthor });
+    const browser = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Заблокувати автора' });
+    const dialog = () =>
+      screen.getByRole('dialog', { name: 'Заблокувати автора «Студентка» в обговореннях курсу?' });
+
+    await browser.click(trigger);
+    expect(dialog()).toBeTruthy();
+    await browser.keyboard('{Escape}');
+    expect(onBlockAuthor).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await browser.click(trigger);
+    const confirm = within(dialog()).getByRole('button', { name: 'Заблокувати автора' });
+    await browser.click(confirm);
+    expect(onBlockAuthor).toHaveBeenCalledTimes(1);
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
+      'Не вдалося виконати дію.',
+    );
+    expect(document.activeElement).toBe(confirm);
   });
 
   it('offers unblock when the author is already blocked', () => {

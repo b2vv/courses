@@ -185,3 +185,19 @@ Claude, the implementation author, supplied the brief for independent review fin
 The new refund-decline and course-material deletion browser scenarios use separate course fixtures and the existing cleanup hooks. They check the Declined refund outcome and material removal after reload. The admin users scenario scopes the exact success status to the admin users section and asserts focus, matching `UserListView` when the trigger disappears.
 
 From `frontend/`, the final exits for `npm run format`, `npm run typecheck`, `npm run lint` and `npm run test` with loopback were all 0. Rstest passed 1,823 of 1,823 tests across 124 files with zero skips. Docker and browser scenarios were not run. `git diff --check` passed. The `git diff -- '*.test.ts*' '*.spec.ts'` removed-declaration list for `test(`, `it(` and `test.each(` was empty. Branch `qa-fixes` remains at `7d22f0fa`. [Working log and test decisions](../../docs/design-pass/_wip-qa-s4-fix1.md)
+
+### S4c — owner decision (2026-12-05)
+
+The S4 review listed one-press damaging controls outside the eight QA2 actions: moderator «Block author» (comment and review queues), admin account block, course Archive, and draft table-column removal in the lesson document editor. The author reported them as out of scope because they are reversible or draft-only; the owner answered «для них діалог». S4c puts the damaging branch of each behind `ConfirmActionDialog`; unblock and restore stay direct.
+
+#### S4c pre-code checkpoint (2026-12-05)
+
+READY for the owner's «для них діалог» decision in the Courses checkout on `qa-fixes` at `4e8da889`. The tracked task record already contains the owner edit, and prior untracked work logs belong to earlier slices. The five controls reuse the S4 dialog and their existing mutation or draft update. Errors are handled in the confirmation for block and archive. Focus falls back to the moderation heading, account result, course lifecycle heading, or add-column control when the trigger disappears. The affected browser scenarios are P08, P20, P21, Lo12 and Lo13. The existing component and route seams support this small change without a separate planning review. Verification follows the author's brief and excludes Docker, e2e execution and Git writes.
+
+### S4c implementation evidence
+
+Implemented the owner's «для них діалог» decision on `qa-fixes` at `4e8da889`. Both moderation queues confirm author block, the admin directory confirms account block, the published course editor confirms Archive, and the lesson document editor confirms draft column removal. The inverse actions remain direct. The dialogs name the affected object in English and Ukrainian, use the shared Cancel and pending focus behavior, and surface rejected writes in the dialog. When a trigger disappears, focus falls back to the moderation heading, account result, course status heading, or add-text-column button. Confirmation headings wrap long names and course titles.
+
+Five new unit cases cover the controls. The account tests cover pending Confirm focus and keep the axe check on the exposed directory during a direct Restore. The column test verifies that confirmation removes one column and that the existing save action persists the edit. Updated browser scenarios P08, P20, P21, Lo12 and Lo13, including both block clicks in Lo13. [Working log and per-test decisions](../../docs/design-pass/_wip-qa-s4c.md).
+
+From `frontend/`, the final exit codes for `npm run format`, `npm run typecheck`, `npm run lint`, and loopback `npm run test` were 0, 0, 0, and 0. Rstest passed all 1,828 tests across 124 files with zero failures or skips. `git diff --check` passed. The removed-declaration list from `git diff -- '*.test.ts*' '*.spec.ts'` was empty for `test(`, `it(`, and `test.each(`. Docker and browser e2e were not run.

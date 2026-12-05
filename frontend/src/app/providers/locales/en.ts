@@ -68,6 +68,17 @@ export const en = {
       removeReview: 'Remove review?',
       removeReviewConsequence:
         'The {{stars}}-star review by {{name}} will be hidden from the course.',
+      blockAuthor: 'Block {{name}} from course discussions?',
+      blockAuthorConsequence:
+        'This author cannot post comments or reviews for this course until unblocked.',
+      blockUser: 'Block the account for {{name}}?',
+      blockUserConsequence:
+        'The account ({{email}}) will be signed out and cannot sign in until restored.',
+      archiveCourse: 'Archive “{{title}}”?',
+      archiveCourseConsequence:
+        'The course will disappear from the public catalog. Enrolled learners keep access.',
+      removeColumn: 'Remove column {{number}} from section {{section}}?',
+      removeColumnConsequence: 'This column and its contents will be removed from the draft.',
       blockParticipant: 'Block participant?',
       blockParticipantConsequence:
         '{{name}} ({{id}}) will be unable to participate in course discussions until unblocked.',

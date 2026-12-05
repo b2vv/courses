@@ -517,6 +517,10 @@ test.describe('with a stored admin session', () => {
 
     await page.goto(editorPath);
     await page.getByRole('button', { name: 'Архівувати', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: `Архівувати «${draft.title}»?`, exact: true })
+      .getByRole('button', { name: 'Архівувати', exact: true })
+      .click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Статус курсу оновлено.' }),
     ).toBeVisible();
@@ -601,6 +605,10 @@ test.describe('with a stored instructor session', () => {
 
       await page.goto(ownEditorPath);
       await page.getByRole('button', { name: 'Архівувати', exact: true }).click();
+      await page
+        .getByRole('dialog', { name: `Архівувати «${changedTitle}»?`, exact: true })
+        .getByRole('button', { name: 'Архівувати', exact: true })
+        .click();
       await expect(page.getByText('В архіві', { exact: true })).toBeVisible();
 
       const refusal = page.waitForResponse((response) => {

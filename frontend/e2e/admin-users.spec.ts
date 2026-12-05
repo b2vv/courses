@@ -68,6 +68,13 @@ test.describe('with a stored admin session', () => {
     const blockRow = userRow(page, users.block.email);
     await expect(blockRow).toContainText('Активний');
     await blockRow.getByRole('button', { name: `Заблокувати ${users.block.name}` }).click();
+    await page
+      .getByRole('dialog', {
+        name: `Заблокувати обліковий запис «${users.block.name}»?`,
+        exact: true,
+      })
+      .getByRole('button', { name: 'Заблокувати', exact: true })
+      .click();
     await expect(blockRow).toContainText('Заблокований');
     await blockRow.getByRole('button', { name: `Відновити ${users.block.name}` }).click();
     await expect(blockRow).toContainText('Активний');

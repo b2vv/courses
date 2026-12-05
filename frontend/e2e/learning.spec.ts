@@ -292,6 +292,10 @@ test.describe('author block from the moderation queue', () => {
       await page.goto(`/teach/courses/${course.id}`);
       const row = queueRow(page, body);
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
+      await page
+        .getByRole('dialog', { name: /^Заблокувати автора «/ })
+        .getByRole('button', { name: 'Заблокувати автора', exact: true })
+        .click();
       // The transition refetches the queue and the control flips to Unblock.
       await expect(row.getByRole('button', { name: 'Розблокувати автора' })).toBeVisible();
 
@@ -330,6 +334,10 @@ test.describe('author block from the moderation queue', () => {
       await page.goto(`/teach/courses/${course.id}`);
       const row = queueRow(page, body);
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
+      await page
+        .getByRole('dialog', { name: /^Заблокувати автора «/ })
+        .getByRole('button', { name: 'Заблокувати автора', exact: true })
+        .click();
       await expect(row.getByRole('button', { name: 'Розблокувати автора' })).toBeVisible();
 
       // The toggle must round-trip: the flipped control is itself clickable. A pending flag that
@@ -338,6 +346,10 @@ test.describe('author block from the moderation queue', () => {
       await expect(row.getByRole('button', { name: 'Заблокувати автора' })).toBeVisible();
       // Re-block so the state under test is "blocked" for the visibility check below.
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
+      await page
+        .getByRole('dialog', { name: /^Заблокувати автора «/ })
+        .getByRole('button', { name: 'Заблокувати автора', exact: true })
+        .click();
       await expect(row.getByRole('button', { name: 'Розблокувати автора' })).toBeVisible();
 
       // Lo13: blocking the author does NOT remove the review — it stays in the public list.

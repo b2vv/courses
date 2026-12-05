@@ -111,6 +111,11 @@ describe('admin user directory', () => {
     expect(within(table).getByText('Активний')).toBeTruthy();
 
     await browser.click(screen.getByRole('button', { name: 'Заблокувати Student' }));
+    await browser.click(
+      within(
+        screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' }),
+      ).getByRole('button', { name: 'Заблокувати' }),
+    );
     await waitFor(() => expect(statuses).toEqual([`${listedUser.id}:blocked`]));
 
     rerender(
@@ -159,23 +164,59 @@ describe('admin user directory', () => {
     expect(deletes).toEqual([listedUser.id]);
   });
 
+  it('confirms account block and returns focus to the block button on cancel', async () => {
+    const statuses: string[] = [];
+    let release!: () => void;
+    renderList({
+      page: { items: [listedUser, secondUser], pagination: { limit: 20, offset: 0, total: 2 } },
+      onSetStatus: (id, status) => {
+        statuses.push(`${id}:${status}`);
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const browser = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Заблокувати Student' });
+    const dialog = () =>
+      screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' });
+    await browser.click(trigger);
+    expect(dialog().textContent).toContain(listedUser.email);
+    expect(statuses).toEqual([]);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+    expect(statuses).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    const deleteTeacher = screen.getByRole('button', { name: 'Видалити Teacher' });
+    await browser.click(trigger);
+    const confirm = within(dialog()).getByRole('button', { name: 'Заблокувати' });
+    await browser.click(confirm);
+    expect(statuses).toEqual([`${listedUser.id}:blocked`]);
+    expect(document.activeElement).toBe(confirm);
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(deleteTeacher.getAttribute('aria-disabled')).toBe('true');
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('P07b locks every row action while one action is in flight and stays axe-clean', async () => {
     const browser = userEvent.setup();
     let release!: () => void;
     const { container } = renderList({
-      page: { items: [listedUser, secondUser], pagination: { limit: 20, offset: 0, total: 2 } },
+      page: {
+        items: [listedUser, { ...secondUser, status: 'blocked' }],
+        pagination: { limit: 20, offset: 0, total: 2 },
+      },
       onSetStatus: () =>
         new Promise<void>((resolve) => {
           release = resolve;
         }),
     });
 
-    await browser.click(screen.getByRole('button', { name: 'Заблокувати Student' }));
-
-    // While the one action is in flight, every row's action buttons read
-    // aria-disabled: the ref serialization is visible rather than a silent
-    // no-op on the untouched row. aria-disabled (not native disabled) keeps
-    // the pressed button focusable, and the dimmed state is axe-clean.
+    // Restore keeps the directory exposed to axe while its shared action lock is active.
+    const restore = screen.getByRole('button', { name: 'Відновити Teacher' });
+    await browser.click(restore);
+    expect(document.activeElement).toBe(restore);
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Заблокувати Student' }).getAttribute('aria-disabled'),

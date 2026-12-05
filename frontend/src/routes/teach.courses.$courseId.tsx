@@ -105,11 +105,16 @@ function TeachCourseRoute() {
   // settles — so authorActing needs no reset, exactly as CourseRoster's actedUserId. Dropping that
   // multiplier left the flipped button stuck pending and unclickable (Courses 2 review, LR5).
   const [authorActing, setAuthorActing] = useState<string>();
-  const runAuthor = async (kind: 'comment' | 'review', itemId: string, blocked: boolean) => {
+  const confirmBlockAuthor = (kind: 'comment' | 'review', itemId: string) => {
+    setAuthorError(undefined);
+    setAuthorActing(itemId);
+    return blockAuthor.mutateAsync({ kind, id: itemId });
+  };
+  const runUnblockAuthor = async (kind: 'comment' | 'review', itemId: string) => {
     setAuthorError(undefined);
     setAuthorActing(itemId);
     try {
-      await (blocked ? unblockAuthor : blockAuthor).mutateAsync({ kind, id: itemId });
+      await unblockAuthor.mutateAsync({ kind, id: itemId });
     } catch (error) {
       setAuthorError(error instanceof TeachQueryError ? error.code : 'dependency_unavailable');
     }
@@ -126,6 +131,10 @@ function TeachCourseRoute() {
     () => roster.data?.pages.flatMap((page) => page.entries) ?? [],
     [roster.data],
   );
+  const formatAuthorError = (error: unknown) =>
+    t(
+      `teach.authorBlock.errors.${authorErrorKey(teachErrorCode(error) ?? 'dependency_unavailable')}`,
+    );
   const formatModerationError = (error: unknown) =>
     t(workspaceErrorKey(teachErrorCode(error), 'action'));
   const run = async (action: () => Promise<unknown>) => {
@@ -250,9 +259,9 @@ function TeachCourseRoute() {
                   }}
                   fallbackFocus={moderationHeading}
                   formatError={formatModerationError}
-                  onToggleAuthorBlock={() =>
-                    void runAuthor('comment', item.comment.id, item.authorBlocked)
-                  }
+                  onBlockAuthor={() => confirmBlockAuthor('comment', item.comment.id)}
+                  onUnblockAuthor={() => void runUnblockAuthor('comment', item.comment.id)}
+                  formatAuthorError={formatAuthorError}
                 />
               ) : isReviewQueueItem(item) ? (
                 <ReviewModerationRow
@@ -264,9 +273,9 @@ function TeachCourseRoute() {
                     (blockAuthor.isPending || unblockAuthor.isPending) &&
                     authorActing === item.review.id
                   }
-                  onToggleAuthorBlock={() =>
-                    void runAuthor('review', item.review.id, item.authorBlocked)
-                  }
+                  onBlockAuthor={() => confirmBlockAuthor('review', item.review.id)}
+                  onUnblockAuthor={() => void runUnblockAuthor('review', item.review.id)}
+                  formatAuthorError={formatAuthorError}
                   onDismiss={() =>
                     void run(() =>
                       dismissReview.mutateAsync({

@@ -244,6 +244,51 @@ describe('course editor', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('confirms Archive, restores focus on cancel, and leaves Restore direct', async () => {
+    const browser = userEvent.setup();
+    const statuses: CourseTree['status'][] = [];
+    function Editor() {
+      const [course, setCourse] = useState<CourseTree>({ ...tree, status: 'published' });
+      return (
+        <CourseEditorView
+          course={course}
+          actor={admin}
+          ownerOptions={null}
+          onSave={async (current) => current}
+          onTransition={async (current, status) => {
+            statuses.push(status);
+            const updated = { ...current, status };
+            setCourse(updated);
+            return updated;
+          }}
+          onDelete={async () => {}}
+          onAuthenticationRequired={() => {}}
+        />
+      );
+    }
+    render(
+      <I18nProvider instance={createI18n('en')}>
+        <Editor />
+      </I18nProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Archive' });
+    const dialog = () => screen.getByRole('dialog', { name: 'Archive “Go basics”?' });
+    await browser.click(trigger);
+    expect(dialog().textContent).toContain('Enrolled learners keep access.');
+    expect(statuses).toEqual([]);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(statuses).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await browser.click(trigger);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Archive' }));
+    expect(statuses).toEqual(['archived']);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Course status' })),
+    );
+    await browser.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(statuses).toEqual(['archived', 'published']);
+  });
+
   it('routes a loaded draft to only its lesson transcript editor', async () => {
     const browser = userEvent.setup();
     const firstLessonId = asBrandedId('20000000-0000-4000-8000-000000000101', 'lesson');

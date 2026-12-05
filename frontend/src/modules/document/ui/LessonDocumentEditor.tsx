@@ -517,6 +517,7 @@ export function LessonDocumentEditor({ lessonId, documents, meta }: LessonDocume
                 </div>
                 <SectionBody
                   section={section}
+                  sectionNumber={index + 1}
                   onChange={(next) => updateSection(index, next)}
                   onUpload={uploadInto}
                   uploadingKey={uploadingKey}
@@ -564,6 +565,7 @@ export function LessonDocumentEditor({ lessonId, documents, meta }: LessonDocume
 }
 
 type SectionBodyProps = {
+  readonly sectionNumber: number;
   readonly section: LessonSection;
   readonly onChange: (section: LessonSection) => void;
   readonly onUpload: (
@@ -580,7 +582,14 @@ type SectionBodyProps = {
   ) => void;
 };
 
-function SectionBody({ section, onChange, onUpload, uploadingKey, applyImage }: SectionBodyProps) {
+function SectionBody({
+  section,
+  sectionNumber,
+  onChange,
+  onUpload,
+  uploadingKey,
+  applyImage,
+}: SectionBodyProps) {
   const { t } = useTranslation();
   switch (section.type) {
     case 'video':
@@ -621,6 +630,7 @@ function SectionBody({ section, onChange, onUpload, uploadingKey, applyImage }: 
       return (
         <RowBody
           section={section}
+          sectionNumber={sectionNumber}
           onChange={onChange}
           onUpload={onUpload}
           uploadingKey={uploadingKey}
@@ -632,18 +642,21 @@ function SectionBody({ section, onChange, onUpload, uploadingKey, applyImage }: 
 
 function RowBody({
   section,
+  sectionNumber,
   onChange,
   onUpload,
   uploadingKey,
   applyImage,
 }: {
   readonly section: Extract<LessonSection, { type: 'row' }>;
+  readonly sectionNumber: number;
   readonly onChange: (section: LessonSection) => void;
   readonly onUpload: SectionBodyProps['onUpload'];
   readonly uploadingKey: string | null;
   readonly applyImage: SectionBodyProps['applyImage'];
 }) {
   const { t } = useTranslation();
+  const addTextColumn = useRef<HTMLButtonElement>(null);
   const setColumns = (columns: readonly LessonColumn[]) => onChange({ ...section, columns });
   const updateColumn = (index: number, column: LessonColumn) =>
     setColumns(section.columns.map((existing, i) => (i === index ? column : existing)));
@@ -665,13 +678,21 @@ function RowBody({
                 {t(`administration.document.section.${column.type}`)}
               </span>
               {section.columns.length > 1 && (
-                <Button
-                  variant="danger"
-                  aria-label={t('administration.document.removeColumn')}
-                  onPress={() => removeColumn(index)}
-                >
-                  ✕
-                </Button>
+                <ConfirmActionDialog
+                  trigger={
+                    <Button variant="danger" aria-label={t('administration.document.removeColumn')}>
+                      ✕
+                    </Button>
+                  }
+                  title={t('confirmAction.removeColumn', {
+                    number: index + 1,
+                    section: sectionNumber,
+                  })}
+                  consequence={t('confirmAction.removeColumnConsequence')}
+                  confirmLabel={t('administration.document.removeColumn')}
+                  onConfirm={async () => removeColumn(index)}
+                  fallbackFocus={addTextColumn}
+                />
               )}
             </div>
             {column.type === 'text' ? (
@@ -704,7 +725,7 @@ function RowBody({
         >
           <legend>{t('administration.document.addColumn')}</legend>
           <div className="lesson-editor-palette">
-            <Button variant="secondary" onPress={() => addColumn('text')}>
+            <Button ref={addTextColumn} variant="secondary" onPress={() => addColumn('text')}>
               {t('administration.document.section.text')}
             </Button>
             <Button variant="secondary" onPress={() => addColumn('image')}>

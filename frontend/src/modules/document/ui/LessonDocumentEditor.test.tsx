@@ -149,6 +149,36 @@ for (const { type, name, controlName } of [
   });
 }
 
+test('confirms draft column removal and preserves both columns on cancel', async () => {
+  const keptColumn = { type: 'text', id: 'kept', content: { blocks: [] } } as const;
+  const row = { type: 'row', id: 'row', columns: [keptColumn, imageSection] } as const;
+  const calls = setup([videoSection, row]);
+  const browser = userEvent.setup();
+  const buttons = await screen.findAllByRole('button', { name: 'Видалити колонку' });
+  const trigger = buttons.at(1);
+  if (!trigger) throw new Error('Missing second column removal button');
+  const dialog = () => screen.getByRole('dialog', { name: 'Видалити колонку 2 із секції 2?' });
+  await browser.click(trigger);
+  await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+  expect(screen.getAllByRole('button', { name: 'Видалити колонку' })).toHaveLength(2);
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+  await browser.click(trigger);
+  await browser.click(within(dialog()).getByRole('button', { name: 'Видалити колонку' }));
+  const addGroup = screen.getByRole('group', { name: 'Додати колонку' });
+  const addText = within(addGroup).getByRole('button', { name: 'Текст' });
+  await waitFor(() => expect(document.activeElement).toBe(addText));
+  expect(screen.queryByRole('button', { name: 'Видалити колонку' })).toBeNull();
+  expect(calls.saved).toEqual([]);
+  await browser.click(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+  await waitFor(() =>
+    expect(calls.saved[0]?.document.sections).toEqual([
+      videoSection,
+      { ...row, columns: [keptColumn] },
+    ]),
+  );
+});
+
 test('deleting the middle section focuses the previous section action', async () => {
   setup([videoSection, imageSection, { ...imageSection, id: 'last' }]);
   await screen.findByText('Тут грає відео уроку (додається окремо).');

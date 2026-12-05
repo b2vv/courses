@@ -68,6 +68,17 @@ export const uk = {
       removeReview: 'Зняти відгук?',
       removeReviewConsequence:
         'Відгук від {{name}} (оцінка {{stars}} із 5) буде приховано зі сторінки курсу.',
+      blockAuthor: 'Заблокувати автора «{{name}}» в обговореннях курсу?',
+      blockAuthorConsequence:
+        'До розблокування автор не зможе залишати коментарі чи відгуки до цього курсу.',
+      blockUser: 'Заблокувати обліковий запис «{{name}}»?',
+      blockUserConsequence:
+        'Поточні сеанси для {{email}} буде завершено. Вхід стане доступним після відновлення облікового запису.',
+      archiveCourse: 'Архівувати «{{title}}»?',
+      archiveCourseConsequence:
+        'Курс зникне з публічного каталогу. Зараховані учні збережуть доступ.',
+      removeColumn: 'Видалити колонку {{number}} із секції {{section}}?',
+      removeColumnConsequence: 'Цю колонку та її вміст буде видалено з чернетки.',
       blockParticipant: 'Заблокувати учасника?',
       blockParticipantConsequence:
         '{{name}} ({{id}}) не зможе брати участь в обговореннях курсу до розблокування.',
