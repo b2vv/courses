@@ -40,3 +40,22 @@ Per the author’s follow-up brief, buy and enrol refusals now link to the signe
 ### S1 review (2026-12-05)
 
 Codex round 1: CHANGES (1 major, 2 minor; `docs/design-pass/_wip-review-qa-s1.md`). Round 2 on `d7a73dda`: PASS, with the My Learning owner case accepted as the dated limitation above (`docs/design-pass/_wip-review-qa-s1-r2.md`). Browser check and `make check` deferred to after S4 by the owner.
+
+## S2 — pre-code checkpoint (2026-12-05)
+
+- **Root / HEAD:** `qa-fixes` @ `729e798c`; tracked tree clean.
+- **Scope:**
+  - QA6: in the course page program (`CourseView.tsx:131–160`), a non-preview lesson gets a small lock mark with an accessible name («закрито» / "locked"), but only when the viewer has no content access. The availability card's action kind is then one of guest/sign-in, enroll, buy or coming-soon, never member, owner or admin. Preview lessons keep their link and «Ознайомчий» label.
+  - QA9: the `checking` and `unavailable` availability branches (`CourseView.tsx:208–226`) drop `{price}`. The title and retry stay.
+- **Non-goals:** no backend change; no change to the member/owner/admin program rendering.
+- **Grilling:** the lock is shown only to someone without access. To a member every lesson is open, so a lock would be false. This is the author's inference from the access contract, within the direction the owner accepted (Р-035).
+- **Impact:** `CourseView.tsx`, `main.css` (`.course-program` 1866–1884), CourseView unit tests. A search of `frontend/e2e` for the price, checking and access-failed text found no hits. The e2e program assertions in `catalog.spec.ts`/`purchase.spec.ts` (preview links) must still pass.
+- **Readiness:** READY.
+
+### S2 implementation evidence
+
+- Source: the author's S2 implementation brief for QA6 and QA9.
+- QA6: `CourseView` marks non-preview program lessons for the sign-in, enroll, buy and coming-soon actions. The SVG is hidden from assistive technology and paired with localized hidden text. The trailing em-sized mark uses the muted text token and keeps the lesson text start aligned with preview rows. The action already available to the view supplies the access decision.
+- QA9: the checking and unavailable boxes omit the price and retain the heading, status or retry. `CatalogView.test.tsx` checks the mixed preview/locked guest program, the lesson lock by action, and price removal in both access states.
+- Frontend command exits: `npm run format` 0, `npm run typecheck` 0, `npm run lint` 0, `npm test` 0 with loopback permission (1,796 passed across 121 files). The initial sandboxed test attempt exited 1 at the local `::1:3000` bind.
+- An isolated Chromium fixture using the program markup and project styles held the viewport at 320 px in both themes at 100% and 200% text. Text starts matched at 61 px and 105 px respectively. The lock scaled from 16 px to 32 px. Docker and e2e were outside the requested checks.

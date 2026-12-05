@@ -125,6 +125,7 @@ export const uk = {
       program: 'Програма курсу',
       preview: 'Безкоштовно',
       previewLesson: '{{title}} — безкоштовний урок',
+      lessonLocked: 'Закрито',
       learningTitle: 'Готові почати?',
       learningHint: 'Відкриємо перший незавершений урок за програмою курсу.',
       startLearning: 'Почати навчання',

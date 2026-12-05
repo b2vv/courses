@@ -122,6 +122,7 @@ export const en = {
       program: 'Course program',
       preview: 'Free',
       previewLesson: '{{title}} — free lesson',
+      lessonLocked: 'Locked',
       learningTitle: 'Ready to begin?',
       learningHint: 'We will open the first unfinished lesson in the course program.',
       startLearning: 'Start learning',
