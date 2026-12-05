@@ -558,6 +558,29 @@ def build():
 
     spinner = '<span class="player-spinner" role="status"><span class="sr-only">Завантаження</span></span>'
 
+    def denied_body():
+        """Р-056 (owner 2026-12-05): access stopped — the comment field and the review form are shown unavailable."""
+        reason = '<p class="muted small form-reason" id="{rid}">Курс недоступний — коментувати й писати відгуки не можна.</p>'
+        b = with_player(chrome_on=False, overlay=player_error('Перегляд зупинено. Курс більше недоступний.'))
+        # only the composer is unavailable; the thread, its actions and pagination stay as in the normal lesson
+        disc = discussion()
+        off = discussion(links=False)
+        comp = lambda h: re.search(r'<form class="composer".*?</form>', h, flags=re.S)
+        disc = disc[:comp(disc).start()] + comp(off).group(0) + disc[comp(disc).end():]
+        disc = re.sub(r'\n        <p class="field-hint">Приклад: <a href="lesson--d-typed.html">.*?</p>', lambda _m: '', disc, count=1, flags=re.S)
+        disc = disc.replace('<textarea class="textarea" id="comment"', '<textarea class="textarea" id="comment" disabled aria-describedby="disc-reason"')
+        disc = re.sub(r'\n        <p class="field-hint">Публікацію коментаря.*?</p>', lambda _m: '', disc, count=1, flags=re.S)
+        disc = disc.replace('<form class="composer"', reason.format(rid='disc-reason') + '\n        <form class="composer"', 1)
+        disc = disc.replace('</form>', '</form>\n        ' + proposal('Р-056', 'поле коментаря тут лишається активним, а публікація відхиляється лише після надсилання; решта обговорення показана як звичайно.'), 1)
+        rv = review_form().replace(' action="lesson--r-has.html"', '')
+        rv = rv.replace('<input type="radio"', '<input type="radio" disabled').replace('<textarea class="textarea" id="review-body"', '<textarea class="textarea" id="review-body" disabled')
+        rv = rv.replace('aria-describedby="review-hint"', 'aria-describedby="review-hint rv-reason"')
+        rv = rv.replace('<button class="btn btn-primary" type="submit">Зберегти</button>', '<button class="btn btn-primary" type="submit" disabled>Зберегти</button>')
+        rv = rv.replace('<form class="section review-form"', reason.format(rid='rv-reason') + '\n        <form class="section review-form"', 1)
+        rv = rv.replace('</form>', '</form>\n        ' + proposal('Р-056', 'форма відгуку тут лишається активною, а збереження відхиляється лише після надсилання.'), 1)
+        b = set_disc(b, disc)
+        return replace_sec(b, 'own-review-h', rv)
+
     def upnext(cancelled=False):
         cnt = '' if cancelled else '\n              <span class="upnext-count">Автоматично за 4 с</span>'
         second = ('<a class="btn btn-secondary on-media" href="lesson--playing.html">Переглянути знову</a>' if cancelled else
@@ -678,7 +701,7 @@ def build():
         ('upnext-cancelled', 'Кінець · автоперехід скасовано', with_player(pos='11:30', val=690, overlay=upnext(True))),
         ('ended', 'Кінець · без наступного', with_player(pos='11:30', val=690, overlay='<a class="player-replay" href="lesson--playing.html">' + REPLAY + 'Переглянути знову</a>')),
         ('taken-over', 'Збій: інший пристрій', with_player(chrome_on=False, overlay=player_error('Відео відтворюється на іншому пристрої.'))),
-        ('denied', 'Збій: доступ зупинено', with_player(chrome_on=False, overlay=player_error('Перегляд зупинено. Курс більше недоступний.'))),
+        ('denied', 'Збій: доступ зупинено', denied_body()),
         ('unavailable', 'Збій: відео недоступне', note_after_bar(with_player(chrome_on=False, overlay=player_error('Відео зараз недоступне.', 'Спробувати знову')), proposal('Р-050', 'під «Відео зараз недоступне.» стоїть та сама кнопка «Почати перегляд знову», що й для інших збоїв перегляду (SCREENS 2.3).'))),
         ('processing', 'Відео готується', video_msg()),
         ('video-failed', 'Відео не підготовлено', video_msg(True)),
@@ -816,7 +839,7 @@ def build():
 
     # --- my learning: each card leads to its own course (the continue lesson)
     def ml_card(title, href, state='active', progress=None, soon=False):
-        blocked = ('<span class="chip chip-warning">Доступ обмежено</span><p class="muted small" role="status">Доступ до контенту відкрито, участь в обговореннях обмежено</p>' if state == 'blocked' else '')
+        blocked = ('<span class="chip chip-warning">Доступ обмежено</span><p class="muted small" role="status">Матеріали курсу доступні. Коментувати й писати відгуки не можна.</p><p class="muted small proto-note">Прототип: пропозиція аудиту Р-037 — у продукті тут «Доступ до контенту відкрито, участь в обговореннях обмежено».</p>' if state == 'blocked' else '')
         if soon:
             return f'<li class="card ml-card"><h2><a href="{href}">{title}</a></h2>{blocked}<span class="chip chip-neutral">Скоро буде</span></li>'
         body = (f'<div class="ml-foot"><div class="progress-row"><span class="small">Прогрес курсу</span><span class="small muted num">{progress}% пройдено</span></div>'

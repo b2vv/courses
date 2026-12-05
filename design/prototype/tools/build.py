@@ -324,9 +324,15 @@ def alert(text, kind='error'):
 
 def auth_card(eyebrow, h1, lede, inner):
     lede_html = f'<p class="muted">{lede}</p>' if lede else ''
+    eyebrow_html = f'<p class="eyebrow">{eyebrow}</p>'
+    if eyebrow == 'Кабінет студента':
+        # audit Р-091 (owner accepted 2026-12-05): one sign-in for every role — no role eyebrow
+        eyebrow_html = ''
+        inner += ('<p class="proto-note muted small">Прототип: пропозиція аудиту Р-091 — у продукті над входом стоїть «Кабінет студента» '
+                  '(SCREENS, вхід); вхід один для всіх ролей, тож напису ролі немає.</p>')
     return f'''<div class="auth-wrap">
   <section class="card auth-card">
-    <p class="eyebrow">{eyebrow}</p>
+    {eyebrow_html}
     <h1>{h1}</h1>
     {lede_html}
     {inner}

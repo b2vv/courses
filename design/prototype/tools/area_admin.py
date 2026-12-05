@@ -210,7 +210,7 @@ def build():
 </form>'''
     create = dialog('Створити курс', create_form('course-editor--created.html', '', new['t'], new['slug']))
     create_err = dialog('Створити курс', create_form('courses--create-slug-taken.html', f'''
-  <div class="callout callout-error" role="alert">{ICON['alert']}<div><p><b>Виправте помилки у формі</b></p><ul class="err-list"><li><a href="#slug">Slug</a></li><li><a href="#summary">Короткий опис</a></li></ul></div></div>''',
+  <div class="callout callout-error" role="alert" tabindex="-1" autofocus>{ICON['alert']}<div><p><b>Виправте помилки у формі</b></p><ul class="err-list"><li><a href="#slug">Slug</a></li><li><a href="#summary">Короткий опис</a></li></ul></div></div>''',
                                                      new['t'], 'Go Testing', 'Використовуйте малі латинські літери, цифри й одинарні дефіси.', 'Введіть значення.'))
     create_taken = dialog('Створити курс', create_form('course-editor--created.html', f'''
   <div class="callout callout-error" role="alert">{ICON['alert']}<div><p>Курс із таким slug уже існує. Список курсів оновлено.</p><p><a href="{ef(BASE['go'])}">Відкрити наявний курс</a></p></div></div>''',

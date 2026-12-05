@@ -110,18 +110,19 @@
 
       <section class="section measure" aria-labelledby="discussion-h">
         <div class="section-head"><h2 id="discussion-h">Обговорення</h2><span class="muted small">4 коментарі</span></div>
-        <form class="composer" action="lesson--d-posted.html">
+        <p class="muted small form-reason" id="disc-reason">Курс недоступний — коментувати й писати відгуки не можна.</p>
+        <form class="composer">
           <span class="avatar" aria-hidden="true">ОК</span>
           <div class="composer-field">
             <label class="sr-only" for="comment">Коментар</label>
-            <textarea class="textarea" id="comment" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
+            <textarea class="textarea" id="comment" disabled aria-describedby="disc-reason" placeholder="Запитайте або поділіться думкою про цей урок"></textarea>
             <div class="composer-tools">
-              <div class="composer-moment"><a class="btn btn-quiet" href="lesson--d-moment.html">Додати момент 4:12</a></div>
+              <div class="composer-moment"><button class="btn btn-quiet" type="button" disabled>Додати момент 4:12</button></div>
               <button class="btn btn-primary" type="submit" disabled>Опублікувати</button>
             </div>
           </div>
         </form>
-        <p class="field-hint">Приклад: <a href="lesson--d-typed.html">введено коментар</a> — кнопка «Опублікувати» стає активною.</p>
+        <p class="proto-note muted small">Прототип: пропозиція аудиту Р-056 — у продукті поле коментаря тут лишається активним, а публікація відхиляється лише після надсилання; решта обговорення показана як звичайно.</p>
         <ul class="thread">
           <li class="comment">
             <span class="avatar" aria-hidden="true">АМ</span>
@@ -162,25 +163,23 @@
 
       <section class="section measure" aria-labelledby="own-review-h">
         <h2 id="own-review-h">Ваш відгук</h2>
-        <form class="section review-form" action="lesson--r-has.html" style="gap: var(--space-4)">
+        <p class="muted small form-reason" id="rv-reason">Курс недоступний — коментувати й писати відгуки не можна.</p>
+        <form class="section review-form" style="gap: var(--space-4)">
           <fieldset class="rating">
             <legend>Оцінка</legend>
             <div class="rating-row">
-              <input type="radio" name="stars" id="s1" value="1"><label for="s1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">1 з 5</span></label>
-              <input type="radio" name="stars" id="s2" value="2"><label for="s2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">2 з 5</span></label>
-              <input type="radio" name="stars" id="s3" value="3"><label for="s3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">3 з 5</span></label>
-              <input type="radio" name="stars" id="s4" value="4" checked><label for="s4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">4 з 5</span></label>
-              <input type="radio" name="stars" id="s5" value="5"><label for="s5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">5 з 5</span></label>
+              <input type="radio" disabled name="stars" id="s1" value="1"><label for="s1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">1 з 5</span></label><input type="radio" disabled name="stars" id="s2" value="2"><label for="s2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">2 з 5</span></label><input type="radio" disabled name="stars" id="s3" value="3"><label for="s3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">3 з 5</span></label><input type="radio" disabled name="stars" id="s4" value="4" checked><label for="s4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">4 з 5</span></label><input type="radio" disabled name="stars" id="s5" value="5"><label for="s5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.37.93-4.61 4.49 1.09 6.35L12 17.35l-5.7 3 1.09-6.35-4.61-4.49 6.37-.93z"/></svg><span class="sr-only">5 з 5</span></label>
               <span class="rating-value" aria-hidden="true">4 з 5</span>
             </div>
           </fieldset>
           <div class="field">
             <label for="review-body">Текст відгуку</label>
-            <textarea class="textarea" id="review-body" aria-describedby="review-hint" maxlength="2000">Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.</textarea>
-            <div style="display:flex;gap:var(--space-3)"><span class="field-hint" id="review-hint">Мінімум 20 символів</span><span class="counter">79 / 2000</span></div>
+            <textarea class="textarea" id="review-body" disabled aria-describedby="review-hint rv-reason" maxlength="2000">Короткі уроки, але кожен закінчується задачею, яку справді хочеться запустити.</textarea>
+            <div style="display:flex;gap:var(--space-3)"><span class="field-hint" id="review-hint">Мінімум 20 символів</span><span class="counter">78 / 2000</span></div>
           </div>
-          <div><button class="btn btn-primary" type="submit">Зберегти</button></div>
+          <div><button class="btn btn-primary" type="submit" disabled>Зберегти</button></div>
         </form>
+        <p class="proto-note muted small">Прототип: пропозиція аудиту Р-056 — у продукті форма відгуку тут лишається активною, а збереження відхиляється лише після надсилання.</p>
       </section>
 
       <section class="section measure" aria-labelledby="reviews-h">

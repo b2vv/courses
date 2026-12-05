@@ -301,6 +301,9 @@ def build():
     member_empty = other_course(*sd, decide='<h2 id="decide-title">Ви учасник</h2>' + soon_block + report_btn)
 
     member_box = '<h2 id="decide-title">Ви учасник</h2>' + learn_link + report_btn
+    # audit Р-037 (owner accepted 2026-12-05): the card names what the block takes away; «Почати навчання» stays active
+    blocked_note = ('<p class="callout callout-warning small" role="status">' + ICON['info'] + 'Матеріали курсу доступні. Коментувати й писати відгуки не можна.</p>'
+                    '<p class="proto-note muted small">Прототип: пропозиція аудиту Р-037 — у продукті тут «Доступ до контенту відкрито, участь в обговореннях обмежено» (SCREENS, A5).</p>')
     # free enrolment is shown on the free React course (catalog: «Безкоштовно», 11 lessons); paid buying stays on Go
     react_t = {'viewer': 'student', 'title': 'React: доступні інтерфейси — CourseForge', 'description': react[1]}
     react_foot = re.compile(r'<div class="review-foot"><span class="chip chip-neutral">пройдено (\d+) %</span></div>')
@@ -325,42 +328,54 @@ def build():
                                        '<p class="muted small">Відкриємо перший незавершений урок за програмою курсу.</p>')
     buy_box = lambda ctl, extra='': '<h2 id="decide-title">Готові почати?</h2>' + price + ctl + extra + facts
     buy_link = '<a class="btn btn-primary btn-block" href="order--pending.html">Купити курс</a>'
+    no_price_note = '<p class="proto-note muted small">Прототип: пропозиція аудиту Р-038 — у продукті ціну видно й тоді, коли доступ ще не перевірено (SCREENS, A1/A2); тут її приховано, доки стан не відомий.</p>'
+    after_press = lambda btn: (f'<p class="proto-note muted small">Прототип: стан після натискання «{btn}». Пропозиція аудиту Р-036 — у продукті так само: кнопка лишається активною, '
+                               'а червоне повідомлення — відповідь сервера <code>email_not_verified</code>.</p>')
     stu = {'viewer': 'student'}
+    lock_html = ('<span class="lesson-lock">' + ICON['lock'] + '<span class="sr-only">закритий урок</span></span>')
+
+    def guest_locks(page):
+        """Audit Р-035 (owner accepted 2026-12-05): a guest sees which lessons are locked."""
+        out, n = re.subn(r'<span class="title">([^<]+)</span>', lambda m: f'<span class="title">{m.group(1)}{lock_html}</span>', page)
+        assert n
+        note = ('<p class="proto-note muted small">Прототип: пропозиція аудиту Р-035 — у продукті закриті уроки в програмі для гостя '
+                'виглядають як звичайний текст (SCREENS, A7); тут їх позначено замком.</p>')
+        return re.sub(r'(<ol class="rule-list programme">.*?</ol>\s*)(</section>)', lambda m: m.group(1) + note + m.group(2), out, count=1, flags=re.S)
     screen('client/course', 'Сторінка курсу', [
-        ('', 'A7 · Гість', course.replace('href="../learn/lesson.html" aria-label="Горутини і планувальник Go — безкоштовний урок"', 'href="login.html" aria-label="Горутини і планувальник Go — безкоштовний урок"'), {'description': 'Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.'}),
-        ('guest-free', 'A7 · Гість, безкоштовний курс (React)', react_page, {'title': 'React: доступні інтерфейси — CourseForge', 'description': react[1]}),
-        ('postgres', 'A7 · Гість: Postgres', other_course(*other['postgres']), {'title': 'Postgres: індекси й плани запитів — CourseForge', 'description': other['postgres'][1]}),
-        ('go-backend', 'A7 · Гість: Go, фундамент', other_course(*other['go-backend']), {'title': 'Go: фундамент надійного бекенду — CourseForge', 'description': other['go-backend'][1]}),
-        ('typescript', 'A7 · Гість: TypeScript', other_course(*other['typescript']), {'title': 'TypeScript для бекенд-розробників — CourseForge', 'description': other['typescript'][1]}),
-        ('kotlin', 'A7 · Гість: Kotlin', other_course(*other['kotlin']), {'title': 'Kotlin: корутини для бекенду — CourseForge', 'description': other['kotlin'][1]}),
-        ('checking', 'A1 · Перевіряємо доступ', box('<h2 id="decide-title">Готові почати?</h2>' + price + '<p class="action-slot muted small" role="status"><span class="spinner" aria-hidden="true"></span>Перевіряємо доступ…</p>' + facts), stu),
-        ('unavailable', 'A2 · Доступ не перевірено', box('<h2 id="decide-title">Готові почати?</h2>' + price + alert('Не вдалося перевірити доступ до курсу.') + '<a class="btn btn-secondary btn-block" href="course--checking.html">Спробувати ще раз</a>'), stu),
+        ('', 'A7 · Гість', guest_locks(course.replace('href="../learn/lesson.html" aria-label="Горутини і планувальник Go — безкоштовний урок"', 'href="login.html" aria-label="Горутини і планувальник Go — безкоштовний урок"')), {'description': 'Горутини, канали й контекст на реальних задачах бекенду — від гонок даних до graceful shutdown.'}),
+        ('guest-free', 'A7 · Гість, безкоштовний курс (React)', guest_locks(react_page), {'title': 'React: доступні інтерфейси — CourseForge', 'description': react[1]}),
+        ('postgres', 'A7 · Гість: Postgres', guest_locks(other_course(*other['postgres'])), {'title': 'Postgres: індекси й плани запитів — CourseForge', 'description': other['postgres'][1]}),
+        ('go-backend', 'A7 · Гість: Go, фундамент', guest_locks(other_course(*other['go-backend'])), {'title': 'Go: фундамент надійного бекенду — CourseForge', 'description': other['go-backend'][1]}),
+        ('typescript', 'A7 · Гість: TypeScript', guest_locks(other_course(*other['typescript'])), {'title': 'TypeScript для бекенд-розробників — CourseForge', 'description': other['typescript'][1]}),
+        ('kotlin', 'A7 · Гість: Kotlin', guest_locks(other_course(*other['kotlin'])), {'title': 'Kotlin: корутини для бекенду — CourseForge', 'description': other['kotlin'][1]}),
+        ('checking', 'A1 · Перевіряємо доступ', box('<h2 id="decide-title">Готові почати?</h2>' + '<span class="skeleton price-slot" aria-hidden="true"></span>' + '<p class="action-slot muted small" role="status"><span class="spinner" aria-hidden="true"></span>Перевіряємо доступ…</p>' + facts + no_price_note), stu),
+        ('unavailable', 'A2 · Доступ не перевірено', box('<h2 id="decide-title">Готові почати?</h2>' + alert('Не вдалося перевірити доступ до курсу.') + '<a class="btn btn-secondary btn-block" href="course--checking.html">Спробувати ще раз</a>' + no_price_note), stu),
         ('owner', 'A3 · Автор курсу', box('<h2 id="decide-title">Це ваш курс</h2><a class="btn btn-primary btn-block" href="../teach/workspace.html">Редагувати курс</a>'), {'viewer': 'instructor'}),
         ('owner-empty', 'A3 · Автор, уроків ще немає', owner_empty, {'viewer': 'instructor', 'title': 'Системний дизайн на практиці — CourseForge'}),
         ('admin', 'A4 · Адміністратор', box('<h2 id="decide-title">Готові почати?</h2>' + admin_learn_link), {'viewer': 'admin'}),
         ('admin-empty', 'A4 · Адміністратор, уроків ще немає', admin_empty, {'viewer': 'admin', 'title': 'Системний дизайн на практиці — CourseForge'}),
         ('member', 'A5 · Учасник', signed(box(member_box)), stu),
         ('member-empty', 'A5 · Учасник, уроків ще немає', member_empty, {'viewer': 'student', 'title': 'Системний дизайн на практиці — CourseForge'}),
-        ('member-blocked', 'A5 · Учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2><p class="callout callout-warning small" role="status">' + ICON['info'] + 'Доступ до контенту відкрито, участь в обговореннях обмежено</p>' + learn_link + report_btn), target='course--review-report-blocked.html'), stu),
+        ('member-blocked', 'A5 · Учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2>' + blocked_note + learn_link + report_btn), target='course--review-report-blocked.html'), stu),
         ('report', 'A5 · Скарга на викладача', signed(box(member_box)), {'viewer': 'student', 'after_main': report_dialog}),
         ('report-sent', 'A5 · Скаргу надіслано', signed(box('<h2 id="decide-title">Ви учасник</h2>' + learn_link + '<p class="muted small status-line" role="status">' + ICON['check'] + 'Скаргу надіслано</p>')), stu),
         ('review-reporting', 'Відгук: надсилаємо скаргу', signed(box(member_box), f'<button class="btn btn-quiet end" type="button" disabled>{spin}Надсилаємо скаргу…</button>'), stu),
         ('review-reported', 'Відгук: скаргу надіслано', signed(box(member_box), f'<p class="muted small end status-line" role="status">{ICON["check"]}Скаргу надіслано</p>'), stu),
         ('review-report-error', 'Відгук: скаргу не надіслано', signed(box(member_box), report_link('course--review-reported.html') + alert('Не вдалося надіслати скаргу')), stu),
-        ('review-report-blocked', 'Відгук: учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2><p class="callout callout-warning small" role="status">' + ICON['info'] + 'Доступ до контенту відкрито, участь в обговореннях обмежено</p>' + learn_link + report_btn),
+        ('review-report-blocked', 'Відгук: учасника обмежено', signed(box('<h2 id="decide-title">Ви учасник</h2>' + blocked_note + learn_link + report_btn),
                                                                        report_link('course--review-report-blocked.html') + alert('Вас заблоковано в цьому курсі — відгуки та скарги на відгуки недоступні.'), target='course--review-report-blocked.html'), stu),
         ('soon', 'A6 · Скоро буде', soon_course, {'title': 'Системний дизайн на практиці — CourseForge'}),
         ('enrol', 'A8 · React (безкоштовний): записатися', react_nm(enrol_box(enrol_ok)), react_t),
         ('enrol-pending', 'A8 · React: записуємо', react_nm(enrol_box(f'<button class="btn btn-primary btn-block" type="button" disabled>{spin}Записатися</button>')), react_t),
         ('enrol-error', 'A8 · React: записатися не вдалося', react_nm(enrol_box(enrol_ok, alert('На цей курс зараз не можна записатися.'))), react_t),
-        ('enrol-unverified', 'A8 · React: пошту не підтверджено', banner() + react_nm(enrol_box(enrol_ok, alert('Підтвердіть пошту, щоб записатися на курс.'))), react_t),
+        ('enrol-unverified', 'A8 · React: пошту не підтверджено (після натискання «Записатися»)', banner() + react_nm(enrol_box(enrol_ok.replace('course--react-member.html', 'course--enrol-unverified.html#refusal'), alert('Підтвердіть пошту, щоб записатися на курс.').replace('role="alert"', 'role="alert" id="refusal" tabindex="-1"', 1) + after_press('Записатися'))), react_t),
         ('react-member', 'A5 · React: записано, ви учасник', react_member, react_t),
         ('review-report-refused', 'React: скарга на відгук не для учасника', react_nm(enrol_box(enrol_ok),
                                                                                        report_link('course--review-report-refused.html') + alert('Щоб залишити відгук або поскаржитися на відгук, запишіться на курс.')), react_t),
         ('buy', 'A9 · Купити', nonmember(box(buy_box(buy_link))), stu),
         ('buy-pending', 'A9 · Створюємо замовлення', nonmember(box(buy_box(f'<button class="btn btn-primary btn-block" type="button" disabled>{spin}Купити курс</button>'))), stu),
         ('buy-error', 'A9 · Купити не вдалося', nonmember(box(buy_box(buy_link, alert('Не вдалося зв’язатися з сервером. Спробуйте ще раз.')))), stu),
-        ('buy-unverified', 'A9 · Пошту не підтверджено', banner() + nonmember(box(buy_box(buy_link, alert('Підтвердіть пошту, щоб купити курс.')))), stu),
+        ('buy-unverified', 'A9 · Пошту не підтверджено (після натискання «Купити курс»)', banner() + nonmember(box(buy_box(buy_link.replace('order--pending.html', 'course--buy-unverified.html#refusal'), alert('Підтвердіть пошту, щоб купити курс.').replace('role="alert"', 'role="alert" id="refusal" tabindex="-1"', 1) + after_press('Купити курс')))), stu),
         ('buy-review-report-refused', 'A9 · Go: скарга на відгук не для учасника', nonmember(box(buy_box(buy_link)),
                                                                                              report_link('course--buy-review-report-refused.html') + alert('Щоб залишити відгук або поскаржитися на відгук, запишіться на курс.')), stu),
         ('loading', 'Сторінка завантажується', skeleton('Завантажуємо курс', 5, h1='Сторінка курсу')),

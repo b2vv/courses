@@ -89,3 +89,24 @@ Non-goals: per-screen font-size literals (34 values) other than the global `h1/h
   - Not checked: Safari/Firefox, a real screen reader, keyboard walk of the new states, measured contrast beyond Р-034, dark theme on non-base client/learn pages. Status: waiting for the owner's look.
 - **2026-12-05, owner — accepted:** «Приймаю» (answer to «Приймаєш прототип чи є ще правки?», asked in the Courses session courses-14 and relayed verbatim), at `b7c2e504`. DP4 is **done**.
   - Left open (not part of the acceptance): the 11 «Під сумнівом» items of `design/prototype/AUDIT-2026-12-04.md` (Р-034…Р-038, Р-056, Р-057, Р-088…Р-091) stay unchanged by the owner's «Усе, крім сумніву»; not checked: Safari, Firefox, a real screen reader, keyboard on the new states, dark theme beyond each screen's main page. Whether to open tasks for those 11 items or for moving the prototype into the app code is the owner's decision; no task was opened. The in-app R0 branch `dp4-r0-tokens-shell` stays shelved, unmerged (re-scope 2026-12-03).
+- **2026-12-05, owner — doubt items:** «Suggest all» (relayed by courses-14), with a decision for each of the 11 «Під сумнівом» items of `design/prototype/AUDIT-2026-12-04.md`. Done in the generators, separate docs commit:
+  - Proposals, each labelled on the page «Прототип: пропозиція аудиту Р-0xx …»:
+    - Р-035: lock icons on locked lessons, guest course page.
+    - Р-036: buy and enrol stay enabled when the email is not verified; the red refusal is the after-press state; the CTA targets `#refusal` on its own page.
+    - Р-037: a blocked member keeps «Почати навчання» and reads «Матеріали курсу доступні. Коментувати й писати відгуки не можна.»
+    - Р-038: no price on checking and unavailable.
+    - Р-056: on lesson--denied only the comment composer and the review form are disabled, each with a reason line and its own label.
+    - Р-091: «Кабінет студента» removed; one sign-in page for all roles.
+  - Other items:
+    - Р-034: measured, already ≥ 4.5:1, so unchanged.
+    - Р-057: doc-lesson gap 40→8 px.
+    - Р-088: Slug styled like the other items.
+    - Р-089: palette grid aligned at 390.
+    - Р-090: left as is.
+  - Product tasks for these items are opened by courses-14, not here.
+  - Checked:
+    - 722 pages; local refs 53 464, 0 broken.
+    - Area-check, 7 renders per page (1440/1024/768 light, 390 dark, 320, 390@200 %, 1440@200 %): client 1148, learn 1204, admin 2072, teach 630 renders, 0 problems before the last two fixes; changed pages re-rendered after them, 0 problems.
+    - Click check at 390 and 1440: the refusal is in view and focused.
+  - Codex review: round 1 (`_wip-review-codex-doubt.md`, local): Р-036 and Р-056 major. Round 2: Р-056 resolved; Р-036 failed at 390 (scroll reset). Round 3 (`_wip-review-codex-doubt-r3.md`): **VERDICT: PASS**. Р-088's oversized focus ring is left as a minor.
+  - Not checked: Safari, Firefox, a real screen reader, a full re-render of every page after the last two fixes (only the 3 changed pages).

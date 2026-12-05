@@ -4116,6 +4116,14 @@ dd,
 .site-main > .callout + .proto-note {
   margin-block-start: var(--space-4);
 }
+/* Р-089 (owner «Suggest all», 2026-12-05): the tile set stays (Відео only while the lesson has none, SCREENS.md);
+   at narrow widths the «Додати секцію» tiles form one even column, so an odd count never leaves a lone or
+   double-width tile (measured before at 390: 4 × 175 px + «Завдання» 358 px) */
+@media (max-width: 40rem) {
+  .palette > .palette-tile {
+    flex: 1 1 100%;
+  }
+}
 /* О-2 (admin filter bars): every child of the bar starts at the top; a control without its own label drops by one
    label line, so its top edge meets the search input and the select */
 .filter-bar {
@@ -4399,6 +4407,23 @@ article.review-own {
 .lesson-bar + .proto-note {
   margin-block: var(--space-3) var(--space-2);
 }
+/* Р-056 (owner 2026-12-05): forms that cannot be used look unavailable */
+.composer-field:has(.textarea:disabled),
+.review-form .textarea:disabled {
+  background: var(--color-surface);
+}
+.textarea:disabled {
+  cursor: not-allowed;
+  color: var(--color-muted);
+}
+.rating input:disabled + label {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Р-057 (owner 2026-12-05): a lesson without video keeps its lesson bar close to the heading */
+.lesson-col > .lesson-head + .lesson-bar {
+  margin-block-start: calc(var(--space-2) - var(--space-10));
+}
 /* end audit learn */
 /* Р-003: the stable sign-out failure block and its prototype note keep the page rhythm */
 .signout-failed + .proto-note {
@@ -4569,3 +4594,24 @@ article.review-own {
   margin-block-start: var(--space-1);
   white-space: normal;
 }
+/* Р-035 (doubt, owner accepted): a locked lesson in the guest programme shows a lock in the chip column */
+.lesson-lock {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--color-muted);
+}
+.lesson-lock .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+/* Р-038: the checking state holds the price's place without showing a price */
+.price-slot {
+  inline-size: 8rem;
+  block-size: var(--text-3xl);
+}
+.lesson-list .title:has(> .lesson-lock) {
+  flex-wrap: nowrap;
+}
+
+/* audit doubt Р-036: the after-press refusal is the anchor target of its own CTA */
+#refusal { scroll-margin-block: var(--space-4); }
