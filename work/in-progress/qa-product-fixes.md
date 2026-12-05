@@ -59,3 +59,17 @@ Codex round 1: CHANGES (1 major, 2 minor; `docs/design-pass/_wip-review-qa-s1.md
 - QA9: the checking and unavailable boxes omit the price and retain the heading, status or retry. `CatalogView.test.tsx` checks the mixed preview/locked guest program, the lesson lock by action, and price removal in both access states.
 - Frontend command exits: `npm run format` 0, `npm run typecheck` 0, `npm run lint` 0, `npm test` 0 with loopback permission (1,796 passed across 121 files). The initial sandboxed test attempt exited 1 at the local `::1:3000` bind.
 - An isolated Chromium fixture using the program markup and project styles held the viewport at 320 px in both themes at 100% and 200% text. Text starts matched at 61 px and 105 px respectively. The lock scaled from 16 px to 32 px. Docker and e2e were outside the requested checks.
+
+## S3 — pre-code checkpoint (2026-12-05)
+
+- **Scope:**
+  - **QA3.** The nav item «Модерація» (`routes/__root.tsx:254`, `to: '/teach'`, exact) opens `/teach`, which has no index route and shows an empty `<Outlet/>` (`routes/teach.tsx:20–24`). Fix: add a `teach.index` route. It lists the viewer's own courses and links each to its `/teach/courses/<id>` workspace, where course moderation lives (`docs/instructor/report.md`). It reuses the existing owner-scoped course query; there is no new endpoint. The empty state says the viewer has no courses yet. Accept the existing data source only after checking it returns owner-scoped courses for an instructor.
+  - **QA5.** In the admin nav (`__root.tsx` ~270–300), `/admin/learners`, `/admin/participant-reports` and `/admin/refunds` are not gated by `canAdministerAccounts`, and their routes (`admin.learners.tsx` etc.) have no frontend guard. Fix: show those nav items only when `canAdministerAccounts(viewer)` is true. In each route's `beforeLoad`, send a non-admin to a named «немає доступу» state (or `notFound`, as `/teach` already does). The backend check stays authoritative. Check against the plan which screens are admin-only. An instructor's own learners stay reachable at `/teach/learners`.
+  - **QA10.** When a lesson's playback returns `denied` (`LessonPlayer.tsx` ~313/366/483, directive `refresh: true`), first check what the product does after the refresh. If the page re-renders as locked, the forms are already gone: record that as evidence and change nothing. If the discussion composer and the review form stay enabled, show them as unavailable with one line of reason.
+- **Non-goals:** no backend change.
+- **Impact:** `__root.tsx` nav, the `admin.*` routes, a new `teach.index.tsx` and its route tree (generated `routeTree.gen.ts`), `LessonPlayer.tsx`/`CourseLearningView.tsx`, `DiscussionPanel.tsx`, the review form. The e2e specs `route-guards.spec.ts` and `instructor*.spec.ts`/`moderation*.spec.ts` navigate these routes as an instructor, and a moved or hidden nav item breaks selectors at narrow viewports (`_gotchas` 2026-11-22). They are checked by viewport, not by name.
+- **Readiness:** READY once the S2 review is in (one writer at a time on the tree).
+
+### S2 review (2026-12-05)
+
+Codex on `89fe018c`: PASS, no findings (`docs/design-pass/_wip-review-qa-s2.md`).
