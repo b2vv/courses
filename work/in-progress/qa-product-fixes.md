@@ -314,3 +314,7 @@ Independent review by a separate Codex runtime (`codex exec`, fresh context), fi
 - r5 (`965e3a5e`) **PASS**, zero findings; typecheck and 1,842 unit tests pass from the committed archive.
 
 Review logs (untracked): `docs/design-pass/_wip-review-qa-s4d.md`, `-r2.md` … `-r5.md`. Not checked: Docker, Playwright e2e, browser design-pass checks — next, with the ordered `make check` the owner asked for after S4.
+
+### Ordered `make check` after S4 (2026-12-06)
+
+Owner: «make check після s4» (S4 now includes S4b, S4c, S4d by later owner decisions). Kiri, `COMPOSE_FILE=docker-compose.yml:<kiri local-runtime override>`. Attempt 1 on `09cdb288`: **GATE_EXIT=0**, frontend unit 1,842 passed / 0 failed / 0 skipped, e2e **209 passed** (28.3 min), whole gate 35 min (10:43–11:18 UTC). The new and updated confirmation e2e scenarios (refund decline, material deletion, admin users, moderation block/unblock, LD-11/12, ASR) ran green in it. Log kept outside the repo (author scratchpad). Not yet done: browser design-pass checks of the dialog surfaces, PR.
