@@ -123,6 +123,7 @@ export function TranscriptEditor({
     );
   }, [mountedHistoryKeys]);
   const [failure, setFailure] = useState<TranscriptSaveErrorCode | null>(null);
+  const [failedDiscard, setFailedDiscard] = useState<TranscriptSnapshot>();
 
   const [base, setBase] = useState(() => ({
     language: baseLanguage,
@@ -175,7 +176,8 @@ export function TranscriptEditor({
     baseline: captureBaseline,
   });
 
-  const recoveryLocked = !recovery.isLoaded || recovery.offer.kind !== 'none';
+  const recoveryLocked =
+    !recovery.isLoaded || (recovery.offer.kind !== 'none' && !recovery.keepingSnapshot);
   const readOnly = recoveryLocked || status === 'saving';
   const { captureNow, noteChange } = recovery;
   // Only author actions arm capture. Server/base updates must never flush a clean editor
@@ -228,7 +230,8 @@ export function TranscriptEditor({
     focusAfterRecovery.current = null;
     if (document.activeElement !== initiatingControl && document.activeElement !== document.body)
       return;
-    recoveryFocus()?.focus();
+    const target = recovery.keepingSnapshot ? editorFocus() : recoveryFocus();
+    target?.focus();
   });
   // Mirrored in a ref, and written from an effect rather than during render, so that the listener
   // below can stay registered once instead of being torn down and rebuilt on every keystroke.
@@ -262,6 +265,11 @@ export function TranscriptEditor({
         };
   const offeredSnapshot =
     recovery.offer.kind === 'none' ? detached?.snapshot : recovery.offer.snapshot;
+  const canKeepSnapshot =
+    recovery.offer.kind !== 'none' &&
+    recovery.offer.snapshot === failedDiscard &&
+    !recovery.keepingSnapshot;
+  const restoreDisabled = status === 'saving' || (recovery.keepingSnapshot && dirty);
   const releaseAcceptedDetached = () => {
     const previous = acceptedDetached.current;
     acceptedDetached.current = [];
@@ -373,16 +381,18 @@ export function TranscriptEditor({
           </h5>
           <p>
             {t(
-              recovery.offer.kind === 'offer-stale'
-                ? 'administration.transcriptEditor.recovery.staleDescription'
-                : 'administration.transcriptEditor.recovery.description',
+              recovery.keepingSnapshot
+                ? 'administration.transcriptEditor.recovery.keptDescription'
+                : recovery.offer.kind === 'offer-stale'
+                  ? 'administration.transcriptEditor.recovery.staleDescription'
+                  : 'administration.transcriptEditor.recovery.description',
             )}
           </p>
           <Button
             type="button"
-            aria-disabled={status === 'saving'}
+            aria-disabled={restoreDisabled}
             onPress={(event) => {
-              if (status === 'saving' || offeredSnapshot === undefined) return;
+              if (restoreDisabled || offeredSnapshot === undefined) return;
               focusAfterRecovery.current = event.target;
               setStatus('idle');
               changeLines(offeredSnapshot.lines);
@@ -422,15 +432,38 @@ export function TranscriptEditor({
             title={t('confirmAction.discardTranscriptSnapshot')}
             consequence={t('confirmAction.discardTranscriptSnapshotConsequence')}
             confirmLabel={t('administration.transcriptEditor.recovery.discard')}
-            formatError={() => t('confirmAction.discardTranscriptSnapshotFailure')}
+            formatError={() =>
+              t(
+                detached === undefined && !recovery.keepingSnapshot
+                  ? 'confirmAction.discardOwnTranscriptSnapshotFailure'
+                  : 'confirmAction.discardTranscriptSnapshotFailure',
+              )
+            }
             onConfirm={async () => {
               if (detached === undefined) {
-                await recovery.dismiss();
+                try {
+                  await recovery.dismiss();
+                } catch (error) {
+                  setFailedDiscard(offeredSnapshot);
+                  throw error;
+                }
                 releaseAcceptedDetached();
               } else await handleDetached(false);
             }}
             fallbackFocus={recoveryFocus}
           />
+          {canKeepSnapshot && (
+            <Button
+              type="button"
+              variant="secondary"
+              onPress={(event) => {
+                focusAfterRecovery.current = event.target;
+                recovery.keep();
+              }}
+            >
+              {t('administration.transcriptEditor.recovery.keepAndEdit')}
+            </Button>
+          )}
         </div>
       )}
 
@@ -479,7 +512,11 @@ export function TranscriptEditor({
 
       {recoveryLocked && (
         <p id={`transcript-recovery-lock-${identity}`}>
-          {t('administration.transcriptEditor.recovery.resolveFirst')}
+          {t(
+            canKeepSnapshot
+              ? 'administration.transcriptEditor.recovery.resolveOrKeep'
+              : 'administration.transcriptEditor.recovery.resolveFirst',
+          )}
         </p>
       )}
 

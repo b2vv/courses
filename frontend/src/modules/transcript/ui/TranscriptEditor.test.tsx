@@ -1132,7 +1132,7 @@ test('own recovery Discard awaits storage and can be retried with the keyboard',
 
   await act(async () => retirement.reject(new Error('blocked')));
   expect((await dialog.findByRole('alert')).textContent).toBe(
-    'Could not discard the transcript recovery snapshot. Try again.',
+    'Could not discard the transcript recovery snapshot. Try again, or close this dialog to keep the snapshot and continue editing.',
   );
   expect(trigger.isConnected).toBe(true);
   expect(await store.read(snapshot.key)).toEqual(snapshot);
@@ -1149,6 +1149,105 @@ test('own recovery Discard awaits storage and can be retried with the keyboard',
   ]);
   expect(await store.read(snapshot.key)).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Line 1 text')));
+});
+
+test.each([
+  {
+    locale: 'en' as const,
+    discard: 'Discard',
+    cancel: 'Cancel',
+    keep: 'Keep snapshot and continue editing',
+    restore: 'Restore changes',
+    text: 'Line 1 text',
+    save: 'Save the transcript',
+    saved: 'Transcript saved.',
+  },
+  {
+    locale: 'uk' as const,
+    discard: 'Не відновлювати',
+    cancel: 'Скасувати',
+    keep: 'Залишити копію та продовжити редагування',
+    restore: 'Відновити зміни',
+    text: 'Текст репліки 1',
+    save: 'Зберегти транскрипт',
+    saved: 'Транскрипт збережено.',
+  },
+])('own recovery can be kept after repeated keyboard discard failure ($locale)', async (copy) => {
+  const store = createMemoryTranscriptHistory();
+  const snapshot = {
+    key: 'author:own-discard-keep',
+    revision: crypto.randomUUID(),
+    capturedAt: 1,
+    expectedUpdatedAt: 'older-token',
+    lines: [storedLine],
+  };
+  await store.write(snapshot);
+  const write = rstest.spyOn(store, 'write');
+  const clear = rstest.spyOn(store, 'clearIfVersion').mockRejectedValue(new Error('blocked'));
+  const save = rstest.fn<TranscriptEditorActionsSave>(async () => null);
+  const view = render(
+    <I18nProvider instance={createI18n(copy.locale)}>
+      <TranscriptEditor
+        lessonId={lessonId}
+        language={copy.locale}
+        expectedUpdatedAt="saved-token"
+        segments={segments}
+        documents={[]}
+        actions={{ save }}
+        history={{ key: snapshot.key, store }}
+      />
+    </I18nProvider>,
+  );
+  const user = userEvent.setup();
+  const discard = await screen.findByRole('button', { name: copy.discard });
+  const text = screen.getByRole('textbox', { name: copy.text });
+  expect(text).toHaveProperty('readOnly', true);
+  const dialog = await openConfirmationWithKeyboard(user, discard, copy.cancel);
+  const confirm = dialog.getByRole('button', { name: copy.discard });
+  await pressConfirmWithKeyboard(user, confirm);
+  await dialog.findByRole('alert');
+  expect(document.activeElement).toBe(confirm);
+  await user.keyboard('{Enter}');
+  await dialog.findByRole('alert');
+  expect(clear.mock.calls).toEqual([
+    [snapshot.key, snapshot.revision],
+    [snapshot.key, snapshot.revision],
+  ]);
+
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(discard));
+  const keep = screen.getByRole('button', { name: copy.keep });
+  await user.tab();
+  expect(document.activeElement).toBe(keep);
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(document.activeElement).toBe(text));
+  expect(text).toHaveProperty('readOnly', false);
+  expect(text).toHaveProperty('value', firstSegment.text);
+  const restore = screen.getByRole('button', { name: copy.restore });
+  expect(restore.getAttribute('aria-disabled')).toBe('false');
+  expect(await store.read(snapshot.key)).toEqual(snapshot);
+
+  await user.type(text, '!', { skipClick: true });
+  expect(restore.getAttribute('aria-disabled')).toBe('true');
+  const saveButton = screen.getByRole('button', { name: copy.save });
+  for (let tabs = 0; tabs < 8 && document.activeElement !== saveButton; tabs++) {
+    await user.tab();
+  }
+  expect(document.activeElement).toBe(saveButton);
+  await user.keyboard('{Enter}');
+  await screen.findByText(copy.saved);
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    copy.locale,
+    'saved-token',
+    [expect.objectContaining({ text: `${firstSegment.text}!` })],
+    copy.locale,
+  );
+  expect(screen.getByRole('button', { name: copy.restore })).toBe(restore);
+  expect(restore.getAttribute('aria-disabled')).toBe('false');
+  view.unmount();
+  expect(write).not.toHaveBeenCalled();
+  expect(clear).toHaveBeenCalledTimes(2);
+  expect(await store.read(snapshot.key)).toEqual(snapshot);
 });
 
 for (const source of ['own', 'detached'] as const) {

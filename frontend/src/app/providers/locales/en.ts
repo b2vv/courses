@@ -65,6 +65,8 @@ export const en = {
       discardTranscriptSnapshot: 'Discard the transcript recovery snapshot?',
       discardTranscriptSnapshotFailure:
         'Could not discard the transcript recovery snapshot. Try again.',
+      discardOwnTranscriptSnapshotFailure:
+        'Could not discard the transcript recovery snapshot. Try again, or close this dialog to keep the snapshot and continue editing.',
       discardTranscriptSnapshotConsequence:
         'The offered unsaved transcript changes will be discarded. The saved transcript will stay as it is.',
       loadTranscriptDraft: 'Replace the current transcript lines with the generated draft?',
@@ -790,6 +792,10 @@ export const en = {
         documents: 'Line {{line}} materials',
         recovery: {
           resolveFirst: 'Restore or discard the unsaved changes first',
+          resolveOrKeep: 'Restore or discard the snapshot, or keep it and continue editing.',
+          keepAndEdit: 'Keep snapshot and continue editing',
+          keptDescription:
+            'The snapshot is still on this device. Save your new edits to the transcript before restoring it. Automatic recovery copies are paused while this snapshot is kept.',
           detachedLanguage: 'Unsaved lines from another tab (language: {{language}})',
           detachedUnknown: 'Unsaved lines from another tab (language unknown)',
           legacyLanguage: 'Unsaved lines from before tabs (language: {{language}})',
