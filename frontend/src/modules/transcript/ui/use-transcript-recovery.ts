@@ -26,7 +26,7 @@ export type TranscriptRecovery = {
   readonly captureNow: (lines: readonly TranscriptDraftLine[]) => void;
   /** Close the prompt for this mount, after the snapshot has been applied. */
   readonly accept: () => void;
-  /** Allow editing while reserving the local recovery slot for the offered snapshot. */
+  /** Allow editing and keep the offer until the next successful capture. */
   readonly keep: () => void;
   /** Retire the offered revision, or refresh the offer when storage has a newer copy. */
   readonly dismiss: () => Promise<void>;
@@ -80,10 +80,10 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
   // The ref is filled from an effect rather than during render. Effects run before any event the
   // author can trigger, so every capture still sees the current props - and a ref written during
   // render is a value React is free to discard.
-  const latest = useRef({ historyKey, store, baseline, keepingSnapshot });
+  const latest = useRef({ historyKey, store, baseline, offer, keepingSnapshot });
   useEffect(() => {
-    latest.current = { historyKey, store, baseline, keepingSnapshot };
-  }, [historyKey, store, baseline, keepingSnapshot]);
+    latest.current = { historyKey, store, baseline, offer, keepingSnapshot };
+  }, [historyKey, store, baseline, offer, keepingSnapshot]);
 
   useEffect(() => {
     // Read only after mount. IndexedDB does not exist during SSR, and the read is asynchronous,
@@ -144,15 +144,21 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
     [],
   );
 
+  const accept = useCallback(() => {
+    setKeepingSnapshot(false);
+    setOffer({ kind: 'none' });
+  }, []);
+
   const capture = useCallback(
     (lines: readonly TranscriptDraftLine[]) => {
       const current = latest.current;
-      if (!capturing.current || current.keepingSnapshot) return;
+      if (!capturing.current) return;
       const owner = ownership.current;
       if (owner.historyKey !== current.historyKey || owner.store !== current.store) return;
       const directive = captureDirective(lines, current.baseline);
       if (directive.kind === 'clear') {
-        if (hasRead.current) void retire(owner, owner.seen, true);
+        if (hasRead.current && (!current.keepingSnapshot || owner.seen === owner.written))
+          void retire(owner, owner.seen, true);
         return;
       }
       try {
@@ -179,7 +185,15 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
         });
         owner.seen = owner.written = { revision, ready };
         void ready
-          .then(() => forgetDismissal(current.historyKey))
+          .then(() => {
+            forgetDismissal(current.historyKey);
+            if (
+              current.keepingSnapshot &&
+              ownership.current === owner &&
+              latest.current.offer === current.offer
+            )
+              accept();
+          })
           .catch(() => {
             // Best-effort capture: a refused/full store must never interrupt typing.
           });
@@ -187,7 +201,7 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
         // A store may also refuse synchronously; capture remains best-effort.
       }
     },
-    [retire],
+    [accept, retire],
   );
 
   useEffect(
@@ -215,7 +229,7 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
     (lines: readonly TranscriptDraftLine[]) => {
       if (idleTimer.current !== null) clearTimeout(idleTimer.current);
       idleTimer.current = null;
-      if (!capturing.current || latest.current.keepingSnapshot) return;
+      if (!capturing.current) return;
       pendingLines.current = lines;
       idleTimer.current = setTimeout(() => {
         idleTimer.current = null;
@@ -225,16 +239,7 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
     [capture],
   );
 
-  const accept = useCallback(() => {
-    setKeepingSnapshot(false);
-    setOffer({ kind: 'none' });
-  }, []);
-
   const keep = useCallback(() => {
-    if (idleTimer.current !== null) {
-      clearTimeout(idleTimer.current);
-      idleTimer.current = null;
-    }
     setKeepingSnapshot(true);
   }, []);
 
@@ -253,17 +258,17 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
   }, [offer]);
 
   const finalize = useCallback(() => {
-    if (!hasRead.current || latest.current.keepingSnapshot) return;
+    if (!hasRead.current) return;
     const current = latest.current;
     if (idleTimer.current !== null) {
       clearTimeout(idleTimer.current);
       idleTimer.current = null;
     }
     forgetDismissal(current.historyKey);
-    setOffer({ kind: 'none' });
+    accept();
     const owner = ownership.current;
     void retire(owner, owner.written, false);
-  }, [retire]);
+  }, [accept, retire]);
 
   const setCapturing = useCallback(
     (enabled: boolean) => {

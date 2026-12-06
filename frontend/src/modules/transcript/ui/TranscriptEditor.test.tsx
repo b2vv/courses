@@ -744,7 +744,8 @@ test('MS3b fix 1 / M3-R6 Restore A then B saves only B and offers A again', asyn
     })),
   });
   fireEvent.click(await screen.findByRole('button', { name: 'Відновити зміни' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Відновити зміни' }));
+  expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'A');
+  await confirmTranscriptAction('Відновити зміни');
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'B');
   fireEvent.click(screen.getByRole('button', { name: 'Зберегти транскрипт' }));
   await screen.findByText('Транскрипт збережено.');
@@ -1183,7 +1184,10 @@ test.each([
   };
   await store.write(snapshot);
   const write = rstest.spyOn(store, 'write');
-  const clear = rstest.spyOn(store, 'clearIfVersion').mockRejectedValue(new Error('blocked'));
+  const clear = rstest
+    .spyOn(store, 'clearIfVersion')
+    .mockRejectedValueOnce(new Error('blocked'))
+    .mockRejectedValueOnce(new Error('blocked'));
   const save = rstest.fn<TranscriptEditorActionsSave>(async () => null);
   const view = render(
     <I18nProvider instance={createI18n(copy.locale)}>
@@ -1229,6 +1233,16 @@ test.each([
 
   await user.type(text, '!', { skipClick: true });
   expect(restore.getAttribute('aria-disabled')).toBe('true');
+  await user.tab();
+  expect(document.activeElement).not.toBe(text);
+  const captured = await store.read(snapshot.key);
+  expect(write).toHaveBeenCalled();
+  expect(captured?.revision).not.toBe(snapshot.revision);
+  expect(captured).toMatchObject({
+    key: snapshot.key,
+    expectedUpdatedAt: 'saved-token',
+    lines: [expect.objectContaining({ text: `${firstSegment.text}!` })],
+  });
   const saveButton = screen.getByRole('button', { name: copy.save });
   for (let tabs = 0; tabs < 8 && document.activeElement !== saveButton; tabs++) {
     await user.tab();
@@ -1242,12 +1256,69 @@ test.each([
     [expect.objectContaining({ text: `${firstSegment.text}!` })],
     copy.locale,
   );
-  expect(screen.getByRole('button', { name: copy.restore })).toBe(restore);
-  expect(restore.getAttribute('aria-disabled')).toBe('false');
+  await waitFor(async () => expect(await store.read(snapshot.key)).toBeNull());
+  expect(screen.queryByRole('button', { name: copy.restore })).toBeNull();
+  expect(clear).toHaveBeenCalledTimes(3);
+  expect(clear).toHaveBeenLastCalledWith(snapshot.key, write.mock.lastCall?.[0].revision);
   view.unmount();
-  expect(write).not.toHaveBeenCalled();
-  expect(clear).toHaveBeenCalledTimes(2);
-  expect(await store.read(snapshot.key)).toEqual(snapshot);
+  expect(await store.read(snapshot.key)).toBeNull();
+});
+
+test('dirty detached Restore asks before replacing edits after a successful own discard retry', async () => {
+  const props = gapEditorProps();
+  const { key, store } = props.history;
+  const own = gapSource(key, 'Own snapshot');
+  const detached = gapSource(`${key}:track:gone`);
+  await store.write(own);
+  await store.write(detached);
+  rstest.spyOn(store, 'clearIfVersion').mockRejectedValueOnce(new Error('delete blocked'));
+  const write = rstest.spyOn(store, 'write').mockRejectedValue(new Error('put blocked'));
+  render(<TranscriptEditor {...props} detachedSnapshots={[detachedOffer(detached)]} />);
+
+  const user = userEvent.setup();
+  const discard = await screen.findByRole('button', { name: 'Не відновлювати' });
+  const firstDialog = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+  await pressConfirmWithKeyboard(
+    user,
+    firstDialog.getByRole('button', { name: 'Не відновлювати' }),
+  );
+  await firstDialog.findByRole('alert');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(discard));
+  await user.tab();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Залишити копію та продовжити редагування' }),
+  );
+  await user.keyboard('{Enter}');
+  const text = screen.getByRole('textbox', { name: 'Текст репліки 1' });
+  await waitFor(() => expect(document.activeElement).toBe(text));
+  await user.type(text, '!', { skipClick: true });
+  const edited = `${firstSegment.text}!`;
+  expect(text).toHaveProperty('value', edited);
+
+  const retry = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+  await pressConfirmWithKeyboard(user, retry.getByRole('button', { name: 'Не відновлювати' }));
+  await screen.findByText('Незбережені рядки з іншої вкладки (мова: uk)');
+  expect(await store.read(key)).toBeNull();
+  const restore = screen.getByRole('button', { name: 'Відновити зміни' });
+  const replacement = await openConfirmationWithKeyboard(user, restore, 'Скасувати');
+  expect(
+    replacement.getByRole('heading', {
+      name: 'Замінити незбережені зміни транскрипту копією для відновлення?',
+    }),
+  ).toBeTruthy();
+  expect(text).toHaveProperty('value', edited);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(restore));
+  expect(text).toHaveProperty('value', edited);
+
+  const reopened = await openConfirmationWithKeyboard(user, restore, 'Скасувати');
+  await pressConfirmWithKeyboard(user, reopened.getByRole('button', { name: 'Відновити зміни' }));
+  const restored = screen.getByRole('textbox', { name: 'Текст репліки 1' });
+  expect(restored).toHaveProperty('value', 'Detached');
+  await waitFor(() => expect(document.activeElement).toBe(restored));
+  expect(write).toHaveBeenCalled();
+  expect(await store.read(detached.key)).toEqual(detached);
 });
 
 for (const source of ['own', 'detached'] as const) {

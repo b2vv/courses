@@ -308,6 +308,28 @@ export function TranscriptEditor({
     ]);
   };
 
+  function restoreSnapshot(snapshot: TranscriptSnapshot) {
+    setStatus('idle');
+    changeLines(snapshot.lines);
+    if (snapshot.language !== undefined && !fixedLanguage) setCurrentLanguage(snapshot.language);
+    setDraftUpdatedAt(snapshot.draftUpdatedAt);
+    setBase((current) => ({
+      ...current,
+      // Empty string is not a real language tag: legacy tokens have no known owner.
+      language: snapshot.baseLanguage ?? '',
+      token: snapshot.expectedUpdatedAt,
+    }));
+    if (detached === undefined) {
+      releaseAcceptedDetached();
+      acceptedDetached.current = snapshot.acceptedSource ?? [];
+      setHandledDetached((current) => [
+        ...current,
+        ...acceptedDetached.current.map((source) => source.key),
+      ]);
+      recovery.accept();
+    } else void handleDetached(true);
+  }
+
   function loadDraft() {
     if (readOnly || draftOffer === undefined) return;
     releaseAcceptedDetached();
@@ -388,38 +410,35 @@ export function TranscriptEditor({
                   : 'administration.transcriptEditor.recovery.description',
             )}
           </p>
-          <Button
-            type="button"
-            aria-disabled={restoreDisabled}
-            onPress={(event) => {
-              if (restoreDisabled || offeredSnapshot === undefined) return;
-              focusAfterRecovery.current = event.target;
-              setStatus('idle');
-              changeLines(offeredSnapshot.lines);
-              if (offeredSnapshot.language !== undefined) {
-                if (!fixedLanguage) setCurrentLanguage(offeredSnapshot.language);
+          {detached !== undefined && dirty ? (
+            <ConfirmActionDialog
+              key={JSON.stringify(['restore', offeredSnapshot.key, offeredSnapshot.revision])}
+              trigger={
+                <Button type="button" aria-disabled={restoreDisabled}>
+                  {t('administration.transcriptEditor.recovery.restore')}
+                </Button>
               }
-              const snapshot = offeredSnapshot;
-              setDraftUpdatedAt(snapshot.draftUpdatedAt);
-              setBase((current) => ({
-                ...current,
-                // Empty string is not a real language tag: legacy tokens have no known owner.
-                language: snapshot.baseLanguage ?? '',
-                token: snapshot.expectedUpdatedAt,
-              }));
-              if (detached === undefined) {
-                releaseAcceptedDetached();
-                acceptedDetached.current = snapshot.acceptedSource ?? [];
-                setHandledDetached((current) => [
-                  ...current,
-                  ...acceptedDetached.current.map((source) => source.key),
-                ]);
-                recovery.accept();
-              } else void handleDetached(true);
-            }}
-          >
-            {t('administration.transcriptEditor.recovery.restore')}
-          </Button>
+              triggerDisabled={restoreDisabled}
+              confirmDisabled={restoreDisabled}
+              title={t('confirmAction.restoreTranscriptSnapshot')}
+              consequence={t('confirmAction.restoreTranscriptSnapshotConsequence')}
+              confirmLabel={t('administration.transcriptEditor.recovery.restore')}
+              onConfirm={async () => restoreSnapshot(offeredSnapshot)}
+              fallbackFocus={recoveryFocus}
+            />
+          ) : (
+            <Button
+              type="button"
+              aria-disabled={restoreDisabled}
+              onPress={(event) => {
+                if (restoreDisabled) return;
+                focusAfterRecovery.current = event.target;
+                restoreSnapshot(offeredSnapshot);
+              }}
+            >
+              {t('administration.transcriptEditor.recovery.restore')}
+            </Button>
+          )}
           <ConfirmActionDialog
             key={JSON.stringify([offeredSnapshot.key, offeredSnapshot.revision])}
             trigger={
