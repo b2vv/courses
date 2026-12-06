@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ConfirmActionDialog } from '../../../presentation/ui';
@@ -18,11 +18,21 @@ export function AuthorModerationAction({
   readonly name: string;
   readonly rowName: string;
   readonly onBlock: () => Promise<unknown>;
-  readonly onUnblock: () => void;
+  readonly onUnblock: () => void | Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
 }) {
   const { t } = useTranslation();
+  const [error, setError] = useState<string>();
+
+  async function unblock() {
+    setError(undefined);
+    try {
+      await onUnblock();
+    } catch (failure) {
+      setError(formatError?.(failure) ?? t('confirmAction.failure'));
+    }
+  }
   const { replacementButton: blockButton, attachPreviousButton: attachUnblock } =
     useReplacementButtonFocus();
 
@@ -55,11 +65,12 @@ export function AuthorModerationAction({
           variant="secondary"
           aria-label={`${t('teach.unblockAuthor')} · ${rowName}`}
           isPending={pending}
-          onPress={onUnblock}
+          onPress={() => void unblock()}
         >
           {t('teach.unblockAuthor')}
         </Button>
       )}
+      {error && <p role="alert">{error}</p>}
     </>
   );
 }

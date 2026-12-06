@@ -591,6 +591,20 @@ export const en = {
         adminCourses: 'Go to the course list',
       },
       workspace: {
+        tabs: {
+          label: 'Course sections',
+          reports: 'Reports',
+          comments: 'Comments',
+          program: 'Program',
+        },
+        writeSuccess: {
+          block: 'Participant blocked.',
+          unblock: 'Participant unblocked.',
+          authorBlock: 'Author blocked.',
+          authorUnblock: 'Author unblocked.',
+          dismiss: 'Reports dismissed.',
+          remove: 'Content removed.',
+        },
         loadError: 'Could not load the instructor workspace',
         commentsTitle: 'Course comments',
         commentsLoading: 'Loading comments…',

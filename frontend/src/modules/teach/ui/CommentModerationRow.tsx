@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem, TeachComment } from '../domain/teach';
 import { Button, ConfirmActionDialog, Link } from '../../../presentation/ui';
 import { AuthorModerationAction } from './AuthorModerationAction';
 import { formatWorkspaceDate } from './format-workspace-date';
+import { runLocalWrite, type WorkspaceWrite } from './workspace-write';
 
 export function CommentLabel({ comment }: { readonly comment: TeachComment }) {
   const { t } = useTranslation();
@@ -29,26 +31,29 @@ export function CommentModerationRow({
   formatAuthorError,
   fallbackFocus,
   formatError,
+  runWrite = runLocalWrite,
 }: {
   readonly item: ModerationQueueItem & { readonly kind: 'comment'; readonly comment: TeachComment };
   readonly courseSlug?: string;
   readonly busy: boolean;
   readonly authorPending: boolean;
-  readonly onDismiss: () => Promise<unknown>;
-  readonly onRemove: () => Promise<unknown>;
+  readonly onDismiss: (beforeRefresh: () => void) => Promise<unknown>;
+  readonly onRemove: (beforeRefresh: () => void) => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
   readonly onBlockAuthor: () => Promise<unknown>;
-  readonly onUnblockAuthor: () => void;
+  readonly onUnblockAuthor: () => void | Promise<unknown>;
+  readonly runWrite?: WorkspaceWrite;
   readonly formatAuthorError?: (error: unknown) => string;
 }) {
   const { t, i18n } = useTranslation();
+  const row = useRef<HTMLLIElement>(null);
   const name = item.comment.author.displayName ?? t('learn.discussion.formerParticipant');
   const body = Array.from(item.comment.body ?? t('learn.discussion.removed'));
   const excerpt = body.length > 120 ? `${body.slice(0, 120).join('')}…` : body.join('');
   const rowName = `${name} · ${item.comment.lessonTitle} · ${excerpt}`;
   return (
-    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1}>
+    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1} ref={row}>
       <article className="ui-list-view-layout">
         <div className="ui-list-view-main">
           <p>
@@ -102,7 +107,7 @@ export function CommentModerationRow({
             })}
             consequence={t('confirmAction.dismissModerationReportConsequence')}
             confirmLabel={t('teach.workspace.dismissCommentReports')}
-            onConfirm={onDismiss}
+            onConfirm={() => runWrite(row.current, 'dismiss', onDismiss)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
@@ -125,7 +130,7 @@ export function CommentModerationRow({
               excerpt,
             })}
             confirmLabel={t('teach.workspace.removeComment')}
-            onConfirm={onRemove}
+            onConfirm={() => runWrite(row.current, 'remove', onRemove)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
@@ -134,8 +139,8 @@ export function CommentModerationRow({
             pending={authorPending}
             name={name}
             rowName={rowName}
-            onBlock={onBlockAuthor}
-            onUnblock={onUnblockAuthor}
+            onBlock={() => runWrite(row.current, 'authorBlock', onBlockAuthor)}
+            onUnblock={() => runWrite(row.current, 'authorUnblock', onUnblockAuthor)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />

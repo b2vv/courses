@@ -1,3 +1,4 @@
+import { deferred } from '../../../test/deferred';
 import { describe, expect, it } from '@rstest/core';
 import {
   createMemoryHistory,
@@ -7,7 +8,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
@@ -249,6 +250,51 @@ describe('catalog presentation', () => {
 
     rerender(<CourseView course={architectureCourse} action={{ kind: 'enroll' }} />);
     expect(screen.queryByRole('button', { name: 'Поскаржитися на викладача' })).toBeNull();
+  });
+
+  it('keeps a pending lecturer report open and retries with the surviving reason', async () => {
+    const first = deferred<void>();
+    const retry = deferred<void>();
+    const reasons: string[] = [];
+    const user = userEvent.setup();
+    render(
+      <CourseView
+        course={architectureCourse}
+        action={{ kind: 'member', blocked: false, comingSoon: false }}
+        onReportLecturer={(reason) => {
+          reasons.push(reason);
+          return reasons.length === 1 ? first.promise : retry.promise;
+        }}
+      />,
+    );
+    const title = 'Поскаржитися на викладача';
+    await user.click(screen.getByRole('button', { name: title }));
+    const dialog = screen.getByRole('dialog', { name: title });
+    const reason = within(dialog).getByRole('textbox');
+    const submit = within(dialog).getByRole('button', { name: 'Надіслати скаргу' });
+    await user.type(reason, 'Неприйнятна поведінка');
+    await user.click(submit);
+
+    const cancel = within(dialog).getByRole('button', { name: 'Скасувати' });
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    await user.click(cancel);
+    expect(document.activeElement).toBe(cancel);
+    await user.keyboard('{Escape}');
+    const overlay = dialog.closest<HTMLElement>('.ui-modal-overlay');
+    if (!overlay) throw new Error('Missing report overlay');
+    await user.click(overlay);
+    expect(screen.getByRole('dialog', { name: title })).toBe(dialog);
+    expect(reasons).toEqual(['Неприйнятна поведінка']);
+
+    await act(async () => first.reject(new Error('report_already_open')));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Скарга вже на розгляді.');
+    expect(reason).toHaveProperty('value', 'Неприйнятна поведінка');
+    expect(cancel.getAttribute('aria-disabled')).toBeNull();
+    await user.click(submit);
+    await act(async () => retry.resolve());
+    expect((await screen.findByRole('status')).textContent).toBe('Скаргу надіслано');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(reasons).toEqual(['Неприйнятна поведінка', 'Неприйнятна поведінка']);
   });
 
   it('sends a guest to sign in and back to this course, never to a write (C3 #1)', () => {

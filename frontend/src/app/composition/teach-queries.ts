@@ -64,15 +64,32 @@ export function createTeachQueries(teach: TeachRepository) {
       }),
     dismiss: (client: QueryClient) =>
       mutationOptions({
-        mutationFn: ({ commentId, input }: { commentId: string; input: DismissReportsInput }) =>
-          teach.dismissReport(commentId, input).then(unwrap),
-        onSuccess: () => invalidateWorkspace(client),
+        mutationFn: ({
+          commentId,
+          input,
+        }: {
+          commentId: string;
+          input: DismissReportsInput;
+          beforeRefresh?: () => void;
+        }) => teach.dismissReport(commentId, input).then(unwrap),
+        onSuccess: (_, { beforeRefresh }) => {
+          beforeRefresh?.();
+          return invalidateWorkspace(client);
+        },
       }),
     remove: (client: QueryClient) =>
       mutationOptions({
-        mutationFn: ({ commentId }: { lessonId: string; commentId: string }) =>
-          teach.removeComment(commentId).then(unwrap),
-        onSuccess: () => invalidateWorkspace(client),
+        mutationFn: ({
+          commentId,
+        }: {
+          lessonId: string;
+          commentId: string;
+          beforeRefresh?: () => void;
+        }) => teach.removeComment(commentId).then(unwrap),
+        onSuccess: (_, { beforeRefresh }) => {
+          beforeRefresh?.();
+          return invalidateWorkspace(client);
+        },
       }),
     dismissReview: (client: QueryClient) =>
       mutationOptions({
@@ -82,12 +99,16 @@ export function createTeachQueries(teach: TeachRepository) {
         }: {
           reviewId: string;
           input: DismissReportsInput;
+          beforeRefresh?: () => void;
         }) => {
           const result = await teach.dismissReviewReport(reviewId, input);
           if (result === undefined) throw new TeachQueryError('dependency_unavailable');
           return unwrap(result);
         },
-        onSuccess: () => invalidateWorkspace(client),
+        onSuccess: (_, { beforeRefresh }) => {
+          beforeRefresh?.();
+          return invalidateWorkspace(client);
+        },
       }),
     removeReview: (client: QueryClient) =>
       mutationOptions({
@@ -97,12 +118,16 @@ export function createTeachQueries(teach: TeachRepository) {
         }: {
           reviewId: string;
           input: DismissReportsInput;
+          beforeRefresh?: () => void;
         }) => {
           const result = await teach.removeReview(reviewId, input);
           if (result === undefined) throw new TeachQueryError('dependency_unavailable');
           return unwrap(result);
         },
-        onSuccess: () => invalidateWorkspace(client),
+        onSuccess: (_, { beforeRefresh }) => {
+          beforeRefresh?.();
+          return invalidateWorkspace(client);
+        },
       }),
     blockAuthor: (client: QueryClient) =>
       mutationOptions({

@@ -13,6 +13,7 @@ import type { RefObject } from 'react';
 import { useReplacementButtonFocus } from './AuthorModerationAction';
 import { TeachListPagination } from './TeachListPagination';
 import { formatWorkspaceDate } from './format-workspace-date';
+import { runLocalWrite, type WorkspaceWrite } from './workspace-write';
 
 type CourseRosterProps = {
   readonly entries: readonly RosterEntry[];
@@ -26,11 +27,12 @@ type CourseRosterProps = {
   readonly onRetry: () => void;
   readonly onLoadMore: () => void;
   readonly onBlock: (userId: string) => Promise<unknown>;
-  readonly onUnblock: (userId: string) => void;
+  readonly onUnblock: (userId: string) => void | Promise<unknown>;
+  readonly runWrite?: WorkspaceWrite;
   readonly onReportStudent: (userId: string, reason: string) => Promise<void>;
 };
 
-function enrollmentErrorKey(error: unknown): string {
+export function enrollmentErrorKey(error: unknown): string {
   const code =
     error instanceof Error ? error.message : typeof error === 'string' ? error : undefined;
   switch (code) {
@@ -60,6 +62,7 @@ export function CourseRoster({
   onBlock,
   onUnblock,
   onReportStudent,
+  runWrite = runLocalWrite,
 }: CourseRosterProps) {
   const { t, i18n } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -114,12 +117,14 @@ export function CourseRoster({
               hasDuplicate={rows.some(
                 (other, otherIndex) => otherIndex !== index && other.rowName === rowName,
               )}
+              hasNextPage={hasNextPage}
+              runWrite={runWrite}
               pending={isPending && actedUserId === entry.userId}
               heading={heading}
               onBlock={() => onBlock(entry.userId)}
               onUnblock={() => {
                 setActedUserId(entry.userId);
-                onUnblock(entry.userId);
+                return onUnblock(entry.userId);
               }}
               onReport={(reason) => onReportStudent(entry.userId, reason)}
               onSent={() => setReportSent(true)}
@@ -148,6 +153,8 @@ function RosterRow({
   progressLabel,
   rowName,
   hasDuplicate,
+  hasNextPage,
+  runWrite,
   pending,
   heading,
   onBlock,
@@ -161,21 +168,36 @@ function RosterRow({
   readonly progressLabel: string;
   readonly rowName: string;
   readonly hasDuplicate: boolean;
+  readonly hasNextPage: boolean;
+  readonly runWrite: WorkspaceWrite;
   readonly pending: boolean;
   readonly heading: RefObject<HTMLHeadingElement | null>;
   readonly onBlock: () => Promise<unknown>;
-  readonly onUnblock: () => void;
+  readonly onUnblock: () => void | Promise<unknown>;
   readonly onReport: (reason: string) => Promise<void>;
   readonly onSent: () => void;
 }) {
   const { t } = useTranslation();
   const { replacementButton, attachPreviousButton } = useReplacementButtonFocus();
-  const actionContext = hasDuplicate ? `${rowName} · ${entry.userId}` : rowName;
+  const row = useRef<HTMLLIElement>(null);
+  const [unblockError, setUnblockError] = useState<string>();
+  const showId = hasDuplicate || (entry.state === 'blocked' && hasNextPage);
+  const actionContext = showId ? `${rowName} · ${entry.userId}` : rowName;
   const blockLabel = t('enrollment.roster.block');
   const unblockLabel = t('enrollment.roster.unblock');
   const reportLabel = t('enrollment.report.student');
+
+  async function unblock() {
+    setUnblockError(undefined);
+    try {
+      await runWrite(row.current, 'unblock', onUnblock);
+    } catch (failure) {
+      setUnblockError(enrollmentErrorKey(failure));
+    }
+  }
+
   return (
-    <li className="ui-list-view-row teach-workspace-row teach-roster-row" tabIndex={-1}>
+    <li className="ui-list-view-row teach-workspace-row teach-roster-row" tabIndex={-1} ref={row}>
       <article className="ui-list-view-layout">
         <div className="ui-list-view-main">
           <h3>{name}</h3>
@@ -191,7 +213,7 @@ function RosterRow({
               {t('enrollment.roster.enrolledAt')}{' '}
               <time dateTime={entry.enrolledAt}>{enrollmentDate}</time>
             </span>
-            {hasDuplicate && <span>{entry.userId}</span>}
+            {showId && <span>{entry.userId}</span>}
           </div>
           <ProgressBar label={progressLabel} value={entry.progressPercent} showValue={false} />
         </div>
@@ -199,8 +221,10 @@ function RosterRow({
           <ReportDialog
             triggerLabel={reportLabel}
             triggerAriaLabel={`${reportLabel} · ${actionContext}`}
-            onReport={onReport}
-            onSent={onSent}
+            onReport={(reason) => runWrite(row.current, 'report', () => onReport(reason))}
+            onSent={() => {
+              if (row.current?.isConnected) onSent();
+            }}
           />
           {entry.state === 'active' ? (
             <ConfirmActionDialog
@@ -219,7 +243,7 @@ function RosterRow({
                 id: entry.userId,
               })}
               confirmLabel={blockLabel}
-              onConfirm={onBlock}
+              onConfirm={() => runWrite(row.current, 'block', onBlock)}
               formatError={(failure) => t(`enrollment.errors.${enrollmentErrorKey(failure)}`)}
               fallbackFocus={heading}
             />
@@ -229,11 +253,12 @@ function RosterRow({
               variant="secondary"
               aria-label={`${unblockLabel} · ${actionContext}`}
               isPending={pending}
-              onPress={onUnblock}
+              onPress={() => void unblock()}
             >
               {unblockLabel}
             </Button>
           )}
+          {unblockError && <p role="alert">{t(`enrollment.errors.${unblockError}`)}</p>}
         </div>
       </article>
     </li>

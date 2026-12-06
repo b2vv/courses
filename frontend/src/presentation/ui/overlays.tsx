@@ -16,6 +16,7 @@ type DialogProps = {
   triggerAriaLabel?: string;
   title: string;
   closeLabel: string;
+  dismissDisabled?: boolean;
   children: ReactNode | ((close: () => void) => ReactNode);
 };
 
@@ -26,6 +27,7 @@ export function Dialog({
   triggerAriaLabel,
   title,
   closeLabel,
+  dismissDisabled = false,
   children,
 }: DialogProps) {
   return (
@@ -38,7 +40,11 @@ export function Dialog({
           {triggerLabel}
         </Button>
       )}
-      <Aria.ModalOverlay className="ui-modal-overlay" isDismissable>
+      <Aria.ModalOverlay
+        className="ui-modal-overlay"
+        isDismissable={!dismissDisabled}
+        isKeyboardDismissDisabled={dismissDisabled}
+      >
         <Aria.Modal className="ui-modal">
           <Aria.Dialog className="ui-dialog">
             {({ close }) => (
@@ -46,7 +52,13 @@ export function Dialog({
                 <Aria.Heading slot="title">{title}</Aria.Heading>
                 {typeof children === 'function' ? children(close) : children}
                 <div className="ui-dialog-actions">
-                  <Button variant="secondary" onPress={close}>
+                  <Button
+                    variant="secondary"
+                    {...(dismissDisabled ? { 'aria-disabled': true } : {})}
+                    onPress={() => {
+                      if (!dismissDisabled) close();
+                    }}
+                  >
                     {closeLabel}
                   </Button>
                 </div>
@@ -142,23 +154,29 @@ export function Menu({ label, items, onAction }: MenuProps) {
   );
 }
 
-export type TabItem = { id: string; label: string; content: ReactNode };
+export type TabItem = { id: string; label: string; content: ReactNode; onPress?: () => void };
 
 type TabsProps = Omit<Aria.TabsProps, 'children' | 'className'> & {
   label: string;
   items: readonly TabItem[];
+  beforePanels?: ReactNode;
 };
 
-export function Tabs({ label, items, ...props }: TabsProps) {
+export function Tabs({ label, items, beforePanels, ...props }: TabsProps) {
   return (
     <Aria.Tabs {...props} className="ui-tabs">
       <Aria.TabList aria-label={label} items={items} className="ui-tab-list">
         {(item) => (
-          <Aria.Tab id={item.id} className="ui-tab">
+          <Aria.Tab
+            id={item.id}
+            className="ui-tab"
+            {...(item.onPress ? { onPress: item.onPress } : {})}
+          >
             {item.label}
           </Aria.Tab>
         )}
       </Aria.TabList>
+      {beforePanels}
       {items.map((item) => (
         <Aria.TabPanel id={item.id} key={item.id} className="ui-tab-panel">
           {item.content}

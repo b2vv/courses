@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EnrollmentErrorCode } from '../domain/enrollment';
 import { Button, Dialog, TextArea } from '../../../presentation/ui';
@@ -43,6 +43,10 @@ function reportFailureCode(failure: unknown): EnrollmentErrorCode {
   }
 }
 
+export function reportErrorTranslationKey(failure: unknown) {
+  return `enrollment.report.errors.${reportErrorKey(reportFailureCode(failure))}` as const;
+}
+
 export function ReportDialog({
   triggerLabel,
   triggerAriaLabel,
@@ -61,7 +65,8 @@ export function ReportDialog({
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<EnrollmentErrorCode>();
+  const inFlight = useRef(false);
+  const [error, setError] = useState<{ failure: unknown }>();
   const valid = reason.trim().length >= 1 && reason.trim().length <= maximumReasonLength;
 
   return (
@@ -82,6 +87,7 @@ export function ReportDialog({
           }
         : {})}
       title={triggerLabel}
+      dismissDisabled={pending}
       closeLabel={t('enrollment.report.cancel')}
     >
       {(close) => (
@@ -90,7 +96,8 @@ export function ReportDialog({
           onSubmit={(event) => {
             event.preventDefault();
             setTouched(true);
-            if (!valid) return;
+            if (!valid || inFlight.current) return;
+            inFlight.current = true;
             setPending(true);
             setError(undefined);
             void onReport(reason.trim())
@@ -98,8 +105,11 @@ export function ReportDialog({
                 close();
                 onSent();
               })
-              .catch((failure: unknown) => setError(reportFailureCode(failure)))
-              .finally(() => setPending(false));
+              .catch((failure: unknown) => setError({ failure }))
+              .finally(() => {
+                inFlight.current = false;
+                setPending(false);
+              });
           }}
         >
           <TextArea
@@ -118,7 +128,7 @@ export function ReportDialog({
             {t('enrollment.report.submit')}
           </Button>
           {error === undefined ? null : (
-            <p role="alert">{t(`enrollment.report.errors.${reportErrorKey(error)}`)}</p>
+            <p role="alert">{t(reportErrorTranslationKey(error.failure))}</p>
           )}
         </form>
       )}

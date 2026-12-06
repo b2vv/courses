@@ -1,5 +1,6 @@
+import { deferred } from '../../../test/deferred';
 import { describe, expect, it, rs } from '@rstest/core';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import type { RosterEntry } from '../../enrollment';
@@ -90,6 +91,44 @@ describe('CourseRoster', () => {
     expect(screen.getByText('Заблокований')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /^Розблокувати · Колишній учасник/ }));
     expect(roster.onUnblock).toHaveBeenCalledWith(active.userId);
+  });
+
+  it('identifies a blocked target before and after a matching row arrives on the next page', async () => {
+    const first = { ...active, state: 'blocked' } as const;
+    const next = { ...first, userId: '10000000-0000-4000-8000-000000000002' };
+    const roster = renderRoster({ entries: [first], hasNextPage: true });
+    expect(screen.getByText(first.userId)).toBeTruthy();
+    roster.update({ entries: [first, next], hasNextPage: false });
+    expect(screen.getByText(first.userId)).toBeTruthy();
+    expect(screen.getByText(next.userId)).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp('^Розблокувати.*' + next.userId) }),
+    );
+    expect(roster.onUnblock).toHaveBeenCalledExactlyOnceWith(next.userId);
+  });
+
+  it('keeps the pending participant report open and the reason available after failure', async () => {
+    const pending = deferred<void>();
+    const roster = renderRoster({ onReportStudent: rs.fn(() => pending.promise) });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Поскаржитися · Марія/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Поскаржитися' });
+    const reason = within(dialog).getByRole('textbox');
+    await user.type(reason, 'Причина');
+    await user.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+    const cancel = within(dialog).getByRole('button', { name: 'Скасувати' });
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    await user.click(cancel);
+    expect(document.activeElement).toBe(cancel);
+    await user.keyboard('{Escape}');
+    const overlay = dialog.closest<HTMLElement>('.ui-modal-overlay');
+    if (!overlay) throw new Error('Missing report overlay');
+    await user.click(overlay);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    await act(async () => pending.reject(new Error('report_already_open')));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Скарга вже на розгляді.');
+    expect(reason).toHaveProperty('value', 'Причина');
+    expect(roster.onReportStudent).toHaveBeenCalledTimes(1);
   });
 
   it('focuses the heading after Block and the replacement button after Unblock', async () => {

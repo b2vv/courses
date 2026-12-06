@@ -4345,3 +4345,25 @@ button.transcript-line-body:hover {
   /* Use the space around the metadata line for the extra hit area. */
   margin-block: min(0px, (1lh - 44px) / 2);
 }
+
+.teach-workspace .ui-tab-list {
+  padding-block-end: 0;
+}
+
+.teach-workspace .ui-tab {
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 650;
+}
+
+.teach-workspace .ui-tab[data-selected] {
+  color: var(--color-text);
+  border-block-end-color: var(--color-primary);
+}
+
+/* Keep the empty live region mounted without adding a grid gap. */
+.teach-write-outcomes:not(:has(p)) {
+  position: absolute;
+}

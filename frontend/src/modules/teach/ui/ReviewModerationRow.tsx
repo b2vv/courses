@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem } from '../domain/teach';
 import { Button, ConfirmActionDialog } from '../../../presentation/ui';
 import { AuthorModerationAction } from './AuthorModerationAction';
 import { formatWorkspaceDate } from './format-workspace-date';
+import { runLocalWrite, type WorkspaceWrite } from './workspace-write';
 
 // A reported review in the instructor queue. Only an admin can remove it (G9); the course owner can only
 // dismiss the reports.
@@ -19,6 +21,7 @@ export function ReviewModerationRow({
   formatAuthorError,
   fallbackFocus,
   formatError,
+  runWrite = runLocalWrite,
 }: {
   readonly item: ModerationQueueItem & {
     readonly kind: 'review';
@@ -27,20 +30,22 @@ export function ReviewModerationRow({
   readonly busy: boolean;
   readonly admin: boolean;
   readonly authorPending: boolean;
-  readonly onDismiss: () => Promise<unknown>;
-  readonly onRemove: () => Promise<unknown>;
+  readonly onDismiss: (beforeRefresh: () => void) => Promise<unknown>;
+  readonly onRemove: (beforeRefresh: () => void) => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
   readonly onBlockAuthor: () => Promise<unknown>;
-  readonly onUnblockAuthor: () => void;
+  readonly onUnblockAuthor: () => void | Promise<unknown>;
+  readonly runWrite?: WorkspaceWrite;
   readonly formatAuthorError?: (error: unknown) => string;
 }) {
   const { t, i18n } = useTranslation();
+  const row = useRef<HTMLLIElement>(null);
   const name = item.review.authorDisplayName ?? t('ratings.formerAuthor');
   const excerpt = Array.from(item.review.body).slice(0, 120).join('');
   const rowName = `${name} · ${excerpt}`;
   return (
-    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1}>
+    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1} ref={row}>
       <article className="ui-list-view-layout">
         <div className="ui-list-view-main">
           <p>
@@ -83,7 +88,7 @@ export function ReviewModerationRow({
             })}
             consequence={t('confirmAction.dismissModerationReportConsequence')}
             confirmLabel={t('teach.dismissReviewReport')}
-            onConfirm={onDismiss}
+            onConfirm={() => runWrite(row.current, 'dismiss', onDismiss)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
@@ -105,7 +110,7 @@ export function ReviewModerationRow({
                 stars: item.review.stars,
               })}
               confirmLabel={t('teach.removeReview')}
-              onConfirm={onRemove}
+              onConfirm={() => runWrite(row.current, 'remove', onRemove)}
               {...(fallbackFocus ? { fallbackFocus } : {})}
               {...(formatError ? { formatError } : {})}
             />
@@ -115,8 +120,8 @@ export function ReviewModerationRow({
             pending={authorPending}
             name={name}
             rowName={rowName}
-            onBlock={onBlockAuthor}
-            onUnblock={onUnblockAuthor}
+            onBlock={() => runWrite(row.current, 'authorBlock', onBlockAuthor)}
+            onUnblock={() => runWrite(row.current, 'authorUnblock', onUnblockAuthor)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />

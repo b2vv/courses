@@ -1,6 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, notFound, type ErrorComponentProps } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  notFound,
+  useRouter,
+  type ErrorComponentProps,
+} from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { TeachQueryError, teachModerationQueueQueryKey } from '../app/composition/teach-queries';
 import {
@@ -8,20 +13,33 @@ import {
   enrollmentRosterQueryKey,
 } from '../app/composition/enrollment-queries';
 import { asBrandedId, validEntityId } from '../contracts/course';
-import type { ModerationQueueItem, TeachComment, TeachErrorCode } from '../modules/teach';
+import type {
+  ModerationQueueItem,
+  TeachComment,
+  TeachErrorCode,
+  WorkspaceWrite,
+} from '../modules/teach';
 import { formatTimestamp } from '../presentation/format-timestamp';
 import { CommentLabel, CommentModerationRow, ReviewModerationRow } from '../modules/teach';
 import {
   CourseRoster,
+  enrollmentErrorKey,
   TeachLessonList,
   TeachListPagination,
   workspaceErrorKey,
 } from '../modules/teach';
-import { Button, ListView } from '../presentation/ui';
+import { Button, ListView, Tabs } from '../presentation/ui';
 import { ErrorState, Skeleton } from '../presentation/ui/states';
+import { reportErrorTranslationKey } from '../modules/enrollment';
 import { pageTitleHead } from '../app/composition/page-title';
 
 const moderationReason = 'moderation_reviewed';
+const tabs = ['reports', 'participants', 'comments', 'program'] as const;
+type CourseTab = (typeof tabs)[number];
+
+function courseTab(value: unknown): CourseTab | undefined {
+  return tabs.find((tab) => tab === value);
+}
 
 function courseId(value: string): string {
   if (!validEntityId(value)) throw notFound();
@@ -42,12 +60,15 @@ function isReviewQueueItem(item: ModerationQueueItem): item is ModerationQueueIt
 
 export const Route = createFileRoute('/teach/courses/$courseId')({
   ssr: false,
-  loader: async ({ context, params }) => {
+  validateSearch: (search): { tab?: CourseTab } => {
+    const tab = courseTab(search.tab);
+    return tab ? { tab } : {};
+  },
+  loader: ({ context, params }) => {
     const id = courseId(params.courseId);
-    await Promise.all([
+    void Promise.all([
       context.queryClient.prefetchQuery(context.teach.detail(asBrandedId(id, 'course'))),
       context.queryClient.prefetchInfiniteQuery(context.teach.courseComments(id)),
-      context.queryClient.prefetchInfiniteQuery(context.teach.moderationQueue(id)),
       context.queryClient.prefetchInfiniteQuery(context.enrollment.roster(id)),
     ]);
     return { courseId: id };
@@ -84,11 +105,20 @@ function authorErrorKey(code: string): string {
   }
 }
 function TeachCourseRoute() {
+  const { courseId: id } = Route.useLoaderData();
+  return <TeachCourseEntry key={id} id={id} />;
+}
+
+function TeachCourseEntry({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const { teach } = Route.useRouteContext();
   const { enrollment } = Route.useRouteContext();
   const { identity } = Route.useRouteContext();
-  const { courseId: id } = Route.useLoaderData();
+  // Router matches can retain raw keys omitted by validateSearch.
+  const explicitTab = Route.useSearch({ select: (search) => courseTab(search.tab) });
+  const pathname = Route.useMatch({ select: (match) => match.pathname });
+  const router = useRouter();
+  const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const moderationHeading = useRef<HTMLHeadingElement>(null);
   const moderationList = useRef<HTMLUListElement>(null);
@@ -123,8 +153,6 @@ function TeachCourseRoute() {
   const block = useMutation({ ...enrollment.block(queryClient), onSettled: refreshQueue });
   const unblock = useMutation({ ...enrollment.unblock(queryClient), onSettled: refreshQueue });
   const reportStudent = useMutation(enrollment.reportStudent());
-  const [rosterActionError, setRosterActionError] = useState<string>();
-  const [authorError, setAuthorError] = useState<string>();
   // Per-row pending: authorActing only SCOPES the spinner to the acted row (keyed by the item id —
   // the kind and target id, never the author's id, Lo14). The busy state itself comes from the
   // mutation's isPending (see authorPending below), which falls back to false when the request
@@ -132,18 +160,12 @@ function TeachCourseRoute() {
   // multiplier left the flipped button stuck pending and unclickable (Courses 2 review, LR5).
   const [authorActing, setAuthorActing] = useState<string>();
   const confirmBlockAuthor = (kind: 'comment' | 'review', itemId: string) => {
-    setAuthorError(undefined);
     setAuthorActing(`${kind}:${itemId}`);
     return blockAuthor.mutateAsync({ kind, id: itemId });
   };
-  const runUnblockAuthor = async (kind: 'comment' | 'review', itemId: string) => {
-    setAuthorError(undefined);
+  const runUnblockAuthor = (kind: 'comment' | 'review', itemId: string) => {
     setAuthorActing(`${kind}:${itemId}`);
-    try {
-      await unblockAuthor.mutateAsync({ kind, id: itemId });
-    } catch (error) {
-      setAuthorError(error instanceof TeachQueryError ? error.code : 'dependency_unavailable');
-    }
+    return unblockAuthor.mutateAsync({ kind, id: itemId });
   };
   const commentItems = useMemo(
     () => comments.data?.pages.flatMap((page) => page.comments) ?? [],
@@ -164,184 +186,339 @@ function TeachCourseRoute() {
     );
   const formatModerationError = (error: unknown) =>
     t(workspaceErrorKey(teachErrorCode(error), 'action'));
-  const runRosterAction = async (action: () => Promise<unknown>) => {
-    setRosterActionError(undefined);
+  const workspace = useRef<HTMLDivElement>(null);
+  const focusedDialog = useRef<Element | null>(null);
+  const queueFocus = useRef(new Map<HTMLLIElement, Element>());
+  const [lastTab, setLastTab] = useState(explicitTab);
+  if (explicitTab !== undefined && lastTab !== explicitTab) setLastTab(explicitTab);
+  const selectionStarted = useRef(explicitTab !== undefined);
+  const selectedTab = explicitTab ?? lastTab;
+  const previousTab = useRef(selectedTab);
+  const [outcomes, setOutcomes] = useState<readonly { message: string; failed: boolean }[]>([]);
+
+  useLayoutEffect(() => {
+    if (explicitTab) selectionStarted.current = true;
+    const tabChanged = previousTab.current !== selectedTab;
+    previousTab.current = selectedTab;
+    if (!tabChanged || !focusedDialog.current) return;
+
+    focusedDialog.current = null;
+    // Wait for the removed dialog's React Aria focus scope to release focus.
+    const frame = requestAnimationFrame(() => {
+      workspace.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [explicitTab, selectedTab]);
+
+  useLayoutEffect(() => {
+    // React Query settles before React necessarily commits the refreshed queue.
+    for (const [row, panel] of queueFocus.current) {
+      if (!panel.isConnected || row.isConnected) continue;
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (panel.isConnected && (!active || active.matches('body'))) {
+          moderationHeading.current?.focus();
+        }
+      });
+    }
+    queueFocus.current.clear();
+  }, [queue.data, queue.dataUpdatedAt, queue.errorUpdatedAt, selectedTab]);
+
+  useEffect(() => {
+    if (selectionStarted.current || explicitTab) return;
+    const firstPage = queue.data?.pages[0];
+    if (!firstPage && (!queue.isError || queue.isFetching)) return;
+
+    // A later navigation can already be in history while this course still has a mounted panel.
+    const location = router.history.location;
+    if (location.pathname !== pathname || router.latestLocation.pathname !== pathname) return;
+    const pendingTab = new URLSearchParams(location.search).getAll('tab');
+    if (pendingTab.length === 1 && courseTab(pendingTab[0])) return;
+
+    const tab = firstPage?.items.length === 0 ? 'participants' : 'reports';
+    selectionStarted.current = true;
+    void navigate({
+      to: '.',
+      params: { courseId: id },
+      search: (current) => ({ ...current, tab }),
+      replace: true,
+    });
+  }, [explicitTab, id, navigate, pathname, queue.data, queue.isError, queue.isFetching, router]);
+
+  function chooseTab(key: string | number) {
+    const tab = courseTab(key);
+    if (!tab || router.history.location.pathname !== pathname) return;
+    selectionStarted.current = true;
+    void navigate({
+      to: '.',
+      params: { courseId: id },
+      search: (current) => ({ ...current, tab }),
+      replace: true,
+    });
+  }
+
+  const runWrite: WorkspaceWrite = async (origin, kind, action) => {
+    const entry = workspace.current;
+    const refresh: { panel: Element | null } = { panel: null };
+    function announce(message: string, failed: boolean) {
+      if (entry?.isConnected && router.history.location.pathname === pathname) {
+        setOutcomes((previous) => [...previous, { message, failed }]);
+      }
+    }
     try {
-      await action();
+      const result = await action(() => {
+        // A row removed during its own queue refresh uses the existing heading-focus fallback.
+        if (!origin?.isConnected) return;
+        refresh.panel = origin.closest('[role="tabpanel"]');
+        if (refresh.panel) queueFocus.current.set(origin, refresh.panel);
+      });
+      if (!origin?.isConnected && !refresh.panel?.isConnected) {
+        const message =
+          kind === 'report'
+            ? t('enrollment.report.sent')
+            : t(`teach.workspace.writeSuccess.${kind}`);
+        announce(message, false);
+      }
+      return result;
     } catch (error) {
-      setRosterActionError(
-        error instanceof EnrollmentQueryError ? error.code : 'dependency_unavailable',
-      );
+      if (!origin?.isConnected) {
+        const message =
+          kind === 'report'
+            ? t(reportErrorTranslationKey(error))
+            : kind === 'authorBlock' || kind === 'authorUnblock'
+              ? formatAuthorError(error)
+              : kind === 'block' || kind === 'unblock'
+                ? t(`enrollment.errors.${enrollmentErrorKey(error)}`)
+                : formatModerationError(error);
+        announce(message, true);
+      }
+      throw error;
     }
   };
-  return (
-    <div className="teach-workspace">
-      <h1>{t('pageTitle.teach')}</h1>
-      <section aria-labelledby="teach-lessons-heading" className="teach-section">
-        <h2 id="teach-lessons-heading">{t('administration.program')}</h2>
-        {tree.isPending ? (
-          <Skeleton label={t('administration.document.loading')} lines={3} />
-        ) : tree.isError ? (
-          <ErrorState title={t('teach.lessons.loadError')}>
-            <Button onPress={() => void tree.refetch()}>{t('common.retry')}</Button>
-          </ErrorState>
-        ) : (
-          <TeachLessonList courseId={id} title={tree.data.title} modules={tree.data.modules} />
-        )}
-      </section>
-      <section aria-labelledby="teach-comments-heading" className="teach-section">
-        <h2 id="teach-comments-heading">{t('teach.workspace.commentsTitle')}</h2>
-        {comments.isLoading ? <output>{t('teach.workspace.commentsLoading')}</output> : null}
-        {!comments.isLoading && comments.error ? (
-          <div role="alert">
-            <p>{t(workspaceErrorKey(teachErrorCode(comments.error), 'comments'))}</p>
-            <Button onPress={() => void comments.refetch()}>{t('common.retry')}</Button>
-          </div>
-        ) : null}
-        {!comments.isLoading && comments.error === null && commentItems.length === 0 ? (
-          <p>{t('teach.workspace.commentsEmpty')}</p>
-        ) : null}
-        {commentItems.length > 0 ? (
-          <ul aria-label={t('teach.workspace.commentsTitle')}>
-            {commentItems.map((comment) => (
-              <li key={comment.id}>
-                <article>
-                  <p>{comment.lessonTitle}</p>
-                  <CommentLabel comment={comment} />
-                  {comment.positionMs === null ? null : (
-                    <time dateTime={`PT${comment.positionMs / 1000}S`}>
-                      {formatTimestamp(comment.positionMs)}
-                    </time>
-                  )}
-                  <time dateTime={comment.createdAt}>
-                    {new Date(comment.createdAt).toLocaleString(i18n.resolvedLanguage)}
+
+  const programPanel = (
+    <section aria-labelledby="teach-lessons-heading" className="teach-section">
+      <h2 id="teach-lessons-heading" tabIndex={-1}>
+        {t('administration.program')}
+      </h2>
+      {tree.isPending ? (
+        <Skeleton label={t('administration.document.loading')} lines={3} />
+      ) : tree.isError ? (
+        <ErrorState title={t('teach.lessons.loadError')}>
+          <Button onPress={() => void tree.refetch()}>{t('common.retry')}</Button>
+        </ErrorState>
+      ) : (
+        <TeachLessonList courseId={id} title={tree.data.title} modules={tree.data.modules} />
+      )}
+    </section>
+  );
+  const commentsPanel = (
+    <section aria-labelledby="teach-comments-heading" className="teach-section">
+      <h2 id="teach-comments-heading" tabIndex={-1}>
+        {t('teach.workspace.commentsTitle')}
+      </h2>
+      {comments.isLoading ? <output>{t('teach.workspace.commentsLoading')}</output> : null}
+      {!comments.isLoading && comments.error ? (
+        <div role="alert">
+          <p>{t(workspaceErrorKey(teachErrorCode(comments.error), 'comments'))}</p>
+          <Button onPress={() => void comments.refetch()}>{t('common.retry')}</Button>
+        </div>
+      ) : null}
+      {!comments.isLoading && comments.error === null && commentItems.length === 0 ? (
+        <p>{t('teach.workspace.commentsEmpty')}</p>
+      ) : null}
+      {commentItems.length > 0 ? (
+        <ul aria-label={t('teach.workspace.commentsTitle')}>
+          {commentItems.map((comment) => (
+            <li key={comment.id}>
+              <article>
+                <p>{comment.lessonTitle}</p>
+                <CommentLabel comment={comment} />
+                {comment.positionMs === null ? null : (
+                  <time dateTime={`PT${comment.positionMs / 1000}S`}>
+                    {formatTimestamp(comment.positionMs)}
                   </time>
-                </article>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {comments.hasNextPage ? (
-          <Button
-            variant="secondary"
-            isDisabled={comments.isFetchingNextPage}
-            onPress={() => void comments.fetchNextPage()}
-          >
-            {t('learn.discussion.showMore')}
-          </Button>
-        ) : null}
-      </section>
-      <section aria-labelledby="teach-moderation-heading" className="teach-section">
-        <h2 id="teach-moderation-heading" ref={moderationHeading} tabIndex={-1}>
-          {t('teach.workspace.moderationTitle')}
-        </h2>
-        {queue.isLoading ? <output>{t('teach.workspace.moderationLoading')}</output> : null}
-        {queue.error && !queue.isFetchNextPageError ? (
-          <div role="alert">
-            <p>{queueError}</p>
-            <Button onPress={() => void queue.refetch()}>{t('common.retry')}</Button>
-          </div>
-        ) : null}
-        {!queue.isLoading && queue.error === null && queueItems.length === 0 ? (
-          <p>{t('teach.workspace.moderationEmpty')}</p>
-        ) : null}
-        {authorError ? (
-          <p role="alert">{t(`teach.authorBlock.errors.${authorErrorKey(authorError)}`)}</p>
-        ) : null}
-        {queueItems.length > 0 ? (
-          <ListView labelledBy="teach-moderation-heading" ref={moderationList}>
-            {queueItems.map((item) =>
-              isCommentQueueItem(item) ? (
-                <CommentModerationRow
-                  key={`comment:${item.comment.id}`}
-                  item={item}
-                  {...(tree.data ? { courseSlug: tree.data.slug } : {})}
-                  busy={dismiss.isPending || remove.isPending}
-                  authorPending={
-                    (blockAuthor.isPending || unblockAuthor.isPending) &&
-                    authorActing === `comment:${item.comment.id}`
-                  }
-                  onDismiss={() =>
-                    dismiss.mutateAsync({
-                      commentId: item.comment.id,
-                      input: { reason: moderationReason },
-                    })
-                  }
-                  onRemove={() => {
-                    return remove.mutateAsync({
-                      lessonId: item.comment.lessonId,
-                      commentId: item.comment.id,
-                    });
-                  }}
-                  fallbackFocus={moderationHeading}
-                  formatError={formatModerationError}
-                  onBlockAuthor={() => confirmBlockAuthor('comment', item.comment.id)}
-                  onUnblockAuthor={() => void runUnblockAuthor('comment', item.comment.id)}
-                  formatAuthorError={formatAuthorError}
-                />
-              ) : isReviewQueueItem(item) ? (
-                <ReviewModerationRow
-                  key={`review:${item.review.id}`}
-                  item={item}
-                  busy={dismissReview.isPending || removeReview.isPending}
-                  admin={identity.status === 'signed-in' && identity.user.role === 'admin'}
-                  authorPending={
-                    (blockAuthor.isPending || unblockAuthor.isPending) &&
-                    authorActing === `review:${item.review.id}`
-                  }
-                  onBlockAuthor={() => confirmBlockAuthor('review', item.review.id)}
-                  onUnblockAuthor={() => void runUnblockAuthor('review', item.review.id)}
-                  formatAuthorError={formatAuthorError}
-                  onDismiss={() =>
-                    dismissReview.mutateAsync({
-                      reviewId: item.review.id,
-                      input: { reason: moderationReason },
-                    })
-                  }
-                  onRemove={() => {
-                    return removeReview.mutateAsync({
-                      reviewId: item.review.id,
-                      input: { reason: moderationReason },
-                    });
-                  }}
-                  fallbackFocus={moderationHeading}
-                  formatError={formatModerationError}
-                />
-              ) : null,
-            )}
-          </ListView>
-        ) : null}
-        <TeachListPagination
-          list={moderationList}
-          heading={moderationHeading}
-          label={t('learn.discussion.showMore')}
-          error={queue.isFetchNextPageError ? queueError : undefined}
-          hasNextPage={queue.hasNextPage}
-          isFetchingNextPage={queue.isFetchingNextPage}
-          onLoadMore={() => void queue.fetchNextPage()}
-        />
-      </section>
-      <CourseRoster
-        entries={rosterEntries}
-        isLoading={roster.isLoading}
-        error={roster.error}
-        hasNextPage={roster.hasNextPage}
-        isFetchingNextPage={roster.isFetchingNextPage}
-        isFetchNextPageError={roster.isFetchNextPageError}
-        isPending={block.isPending || unblock.isPending}
-        actionError={rosterActionError}
-        onRetry={() => void roster.refetch()}
-        onLoadMore={() => void roster.fetchNextPage()}
-        onBlock={(userId) => {
-          setRosterActionError(undefined);
-          return block.mutateAsync({ courseId: id, userId });
-        }}
-        onUnblock={(userId) =>
-          void runRosterAction(() => unblock.mutateAsync({ courseId: id, userId }))
+                )}
+                <time dateTime={comment.createdAt}>
+                  {new Date(comment.createdAt).toLocaleString(i18n.resolvedLanguage)}
+                </time>
+              </article>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {comments.hasNextPage ? (
+        <Button
+          variant="secondary"
+          isDisabled={comments.isFetchingNextPage}
+          onPress={() => void comments.fetchNextPage()}
+        >
+          {t('learn.discussion.showMore')}
+        </Button>
+      ) : null}
+    </section>
+  );
+  const reportsPanel = (
+    <section aria-labelledby="teach-moderation-heading" className="teach-section">
+      <h2 id="teach-moderation-heading" ref={moderationHeading} tabIndex={-1}>
+        {t('teach.workspace.moderationTitle')}
+      </h2>
+      {queue.isLoading ? <output>{t('teach.workspace.moderationLoading')}</output> : null}
+      {queue.error && !queue.isFetchNextPageError ? (
+        <div role="alert">
+          <p>{queueError}</p>
+          <Button onPress={() => void queue.refetch()}>{t('common.retry')}</Button>
+        </div>
+      ) : null}
+      {!queue.isLoading && queue.error === null && queueItems.length === 0 ? (
+        <p>{t('teach.workspace.moderationEmpty')}</p>
+      ) : null}
+      {queueItems.length > 0 ? (
+        <ListView labelledBy="teach-moderation-heading" ref={moderationList}>
+          {queueItems.map((item) =>
+            isCommentQueueItem(item) ? (
+              <CommentModerationRow
+                key={`comment:${item.comment.id}`}
+                item={item}
+                {...(tree.data ? { courseSlug: tree.data.slug } : {})}
+                busy={dismiss.isPending || remove.isPending}
+                authorPending={
+                  (blockAuthor.isPending || unblockAuthor.isPending) &&
+                  authorActing === `comment:${item.comment.id}`
+                }
+                onDismiss={(beforeRefresh) =>
+                  dismiss.mutateAsync({
+                    commentId: item.comment.id,
+                    input: { reason: moderationReason },
+                    beforeRefresh,
+                  })
+                }
+                onRemove={(beforeRefresh) => {
+                  return remove.mutateAsync({
+                    lessonId: item.comment.lessonId,
+                    commentId: item.comment.id,
+                    beforeRefresh,
+                  });
+                }}
+                fallbackFocus={moderationHeading}
+                formatError={formatModerationError}
+                onBlockAuthor={() => confirmBlockAuthor('comment', item.comment.id)}
+                onUnblockAuthor={() => runUnblockAuthor('comment', item.comment.id)}
+                runWrite={runWrite}
+                formatAuthorError={formatAuthorError}
+              />
+            ) : isReviewQueueItem(item) ? (
+              <ReviewModerationRow
+                key={`review:${item.review.id}`}
+                item={item}
+                busy={dismissReview.isPending || removeReview.isPending}
+                admin={identity.status === 'signed-in' && identity.user.role === 'admin'}
+                authorPending={
+                  (blockAuthor.isPending || unblockAuthor.isPending) &&
+                  authorActing === `review:${item.review.id}`
+                }
+                onBlockAuthor={() => confirmBlockAuthor('review', item.review.id)}
+                onUnblockAuthor={() => runUnblockAuthor('review', item.review.id)}
+                runWrite={runWrite}
+                formatAuthorError={formatAuthorError}
+                onDismiss={(beforeRefresh) =>
+                  dismissReview.mutateAsync({
+                    reviewId: item.review.id,
+                    input: { reason: moderationReason },
+                    beforeRefresh,
+                  })
+                }
+                onRemove={(beforeRefresh) => {
+                  return removeReview.mutateAsync({
+                    reviewId: item.review.id,
+                    input: { reason: moderationReason },
+                    beforeRefresh,
+                  });
+                }}
+                fallbackFocus={moderationHeading}
+                formatError={formatModerationError}
+              />
+            ) : null,
+          )}
+        </ListView>
+      ) : null}
+      <TeachListPagination
+        list={moderationList}
+        heading={moderationHeading}
+        label={t('learn.discussion.showMore')}
+        error={queue.isFetchNextPageError ? queueError : undefined}
+        hasNextPage={queue.hasNextPage}
+        isFetchingNextPage={queue.isFetchingNextPage}
+        onLoadMore={() => void queue.fetchNextPage()}
+      />
+    </section>
+  );
+  const participantsPanel = (
+    <CourseRoster
+      entries={rosterEntries}
+      isLoading={roster.isLoading}
+      error={roster.error}
+      hasNextPage={roster.hasNextPage}
+      isFetchingNextPage={roster.isFetchingNextPage}
+      isFetchNextPageError={roster.isFetchNextPageError}
+      isPending={block.isPending || unblock.isPending}
+      runWrite={runWrite}
+      onRetry={() => void roster.refetch()}
+      onLoadMore={() => void roster.fetchNextPage()}
+      onBlock={(userId) => block.mutateAsync({ courseId: id, userId })}
+      onUnblock={(userId) => unblock.mutateAsync({ courseId: id, userId })}
+      onReportStudent={(userId, reason) =>
+        reportStudent.mutateAsync({ courseId: id, userId, reason })
+      }
+    />
+  );
+  return (
+    <div
+      className="teach-workspace"
+      ref={workspace}
+      onFocusCapture={(event) => {
+        focusedDialog.current = event.target.closest('[role="dialog"]');
+      }}
+    >
+      <h1>{t('pageTitle.teach')}</h1>
+      <Tabs
+        label={t('teach.workspace.tabs.label')}
+        selectedKey={selectedTab ?? 'reports'}
+        onSelectionChange={chooseTab}
+        beforePanels={
+          <>
+            <div className="teach-write-outcomes">
+              <div aria-live="polite" aria-relevant="additions">
+                {outcomes.map(({ message, failed }, index) =>
+                  failed ? null : <p key={index}>{message}</p>,
+                )}
+              </div>
+              {outcomes.map(({ message, failed }, index) =>
+                failed ? (
+                  <p key={index} role="alert">
+                    {message}
+                  </p>
+                ) : null,
+              )}
+            </div>
+          </>
         }
-        onReportStudent={(userId, reason) =>
-          reportStudent.mutateAsync({ courseId: id, userId, reason })
-        }
+        items={[
+          {
+            id: 'reports',
+            label: t('teach.workspace.tabs.reports'),
+            content:
+              selectedTab === undefined ? (
+                <output>{t('teach.workspace.moderationLoading')}</output>
+              ) : (
+                reportsPanel
+              ),
+            ...(selectedTab === undefined ? { onPress: () => chooseTab('reports') } : {}),
+          },
+          { id: 'participants', label: t('enrollment.roster.title'), content: participantsPanel },
+          { id: 'comments', label: t('teach.workspace.tabs.comments'), content: commentsPanel },
+          { id: 'program', label: t('teach.workspace.tabs.program'), content: programPanel },
+        ]}
       />
     </div>
   );

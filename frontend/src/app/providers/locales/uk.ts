@@ -598,6 +598,20 @@ export const uk = {
         adminCourses: 'Перейти до списку курсів',
       },
       workspace: {
+        tabs: {
+          label: 'Розділи курсу',
+          reports: 'Скарги',
+          comments: 'Коментарі',
+          program: 'Програма',
+        },
+        writeSuccess: {
+          block: 'Учасника заблоковано.',
+          unblock: 'Учасника розблоковано.',
+          authorBlock: 'Автора заблоковано.',
+          authorUnblock: 'Автора розблоковано.',
+          dismiss: 'Скарги відхилено.',
+          remove: 'Матеріал прибрано.',
+        },
         loadError: 'Не вдалося завантажити робоче місце',
         commentsTitle: 'Коментарі курсу',
         commentsLoading: 'Завантажуємо коментарі…',

@@ -13,7 +13,7 @@ export type { TeachRepository } from './ports/TeachRepository';
 export { createApiTeachRepository } from './adapters/teach-repository';
 
 // UI.
-export { CourseRoster } from './ui/CourseRoster';
+export { CourseRoster, enrollmentErrorKey } from './ui/CourseRoster';
 export { LearnerOverview } from './ui/LearnerOverview';
 export { ReviewModerationRow } from './ui/ReviewModerationRow';
 export { TeachLessonList } from './ui/TeachLessonList';
@@ -21,3 +21,4 @@ export { workspaceErrorKey } from './ui/workspace-error-key';
 
 export { CommentLabel, CommentModerationRow } from './ui/CommentModerationRow';
 export { TeachListPagination } from './ui/TeachListPagination';
+export type { WorkspaceWrite } from './ui/workspace-write';
