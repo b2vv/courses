@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem, TeachComment } from '../domain/teach';
 import { Button, ConfirmActionDialog, Link } from '../../../presentation/ui';
 import { AuthorModerationAction } from './AuthorModerationAction';
+import { formatWorkspaceDate } from './format-workspace-date';
 
 export function CommentLabel({ comment }: { readonly comment: TeachComment }) {
   const { t } = useTranslation();
@@ -47,18 +48,27 @@ export function CommentModerationRow({
   const excerpt = body.length > 120 ? `${body.slice(0, 120).join('')}…` : body.join('');
   const rowName = `${name} · ${item.comment.lessonTitle} · ${excerpt}`;
   return (
-    <li className="ui-list-view-row" tabIndex={-1}>
+    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1}>
       <article className="ui-list-view-layout">
         <div className="ui-list-view-main">
           <p>
             <strong>{name}</strong>
+            {item.authorBlocked && (
+              <>
+                {' '}
+                <span className="ui-pill ui-pill--danger">
+                  {t('teach.workspace.authorBlocked')}
+                </span>
+              </>
+            )}
           </p>
           <p className="ui-list-view-body">{item.comment.body ?? t('learn.discussion.removed')}</p>
           <div className="ui-list-view-meta">
+            <span>{t('teach.workspace.itemKind.comment')}</span>
             {courseSlug ? (
               <Link
                 href={`/learn/${courseSlug}/${item.comment.lessonId}`}
-                className="ui-list-view-link"
+                className="ui-list-view-link teach-workspace-lesson-link"
                 aria-label={t('teach.workspace.openLesson', { lesson: item.comment.lessonTitle })}
               >
                 {item.comment.lessonTitle}
@@ -66,10 +76,12 @@ export function CommentModerationRow({
             ) : (
               <span>{item.comment.lessonTitle}</span>
             )}
+            <span className="ui-pill ui-pill--warning">
+              {t('teach.reviewReports', { count: item.openReports })}
+            </span>
             <time dateTime={item.comment.createdAt}>
-              {new Date(item.comment.createdAt).toLocaleString(i18n.resolvedLanguage)}
+              {formatWorkspaceDate(item.comment.createdAt, i18n.resolvedLanguage)}
             </time>
-            <span>{t('teach.reviewReports', { count: item.openReports })}</span>
           </div>
         </div>
         <div className="ui-list-view-actions">

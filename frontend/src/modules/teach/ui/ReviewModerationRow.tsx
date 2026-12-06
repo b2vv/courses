@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem } from '../domain/teach';
 import { Button, ConfirmActionDialog } from '../../../presentation/ui';
 import { AuthorModerationAction } from './AuthorModerationAction';
+import { formatWorkspaceDate } from './format-workspace-date';
 
 // A reported review in the instructor queue. Only an admin can remove it (G9); the course owner can only
 // dismiss the reports.
@@ -39,19 +40,30 @@ export function ReviewModerationRow({
   const excerpt = Array.from(item.review.body).slice(0, 120).join('');
   const rowName = `${name} · ${excerpt}`;
   return (
-    <li className="ui-list-view-row" tabIndex={-1}>
+    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1}>
       <article className="ui-list-view-layout">
         <div className="ui-list-view-main">
           <p>
             <strong>{name}</strong> <span aria-hidden="true">★ {item.review.stars}/5</span>
             <span className="sr-only">{t('ratings.stars', { count: item.review.stars })}</span>
+            {item.authorBlocked && (
+              <>
+                {' '}
+                <span className="ui-pill ui-pill--danger">
+                  {t('teach.workspace.authorBlocked')}
+                </span>
+              </>
+            )}
           </p>
           <p className="ui-list-view-body">{item.review.body}</p>
           <div className="ui-list-view-meta">
+            <span>{t('teach.workspace.itemKind.review')}</span>
+            <span className="ui-pill ui-pill--warning">
+              {t('teach.reviewReports', { count: item.openReports })}
+            </span>
             <time dateTime={item.review.createdAt}>
-              {new Date(item.review.createdAt).toLocaleString(i18n.resolvedLanguage)}
+              {formatWorkspaceDate(item.review.createdAt, i18n.resolvedLanguage)}
             </time>
-            <span>{t('teach.reviewReports', { count: item.openReports })}</span>
           </div>
         </div>
         <div className="ui-list-view-actions">

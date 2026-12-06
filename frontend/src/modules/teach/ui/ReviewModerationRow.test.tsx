@@ -87,6 +87,15 @@ describe('teach queue review row', () => {
     expect(screen.getByText('Лекції зачитані з папірця, практики немає.')).toBeTruthy();
   });
 
+  it('shows the review type, warning count, minute date and blocked-author pill', () => {
+    renderRow(false, { authorBlocked: true });
+    const row = within(screen.getByRole('listitem'));
+    expect(row.getByText('Відгук на курс')).toBeTruthy();
+    expect(row.getByText('Скарг: 2').classList.contains('ui-pill--warning')).toBe(true);
+    expect(row.getByText(/^\d{2}\.\d{2}\.\d{4},? \d{2}:\d{2}$/).tagName).toBe('TIME');
+    expect(row.getByText('Автор заблокований').classList.contains('ui-pill--danger')).toBe(true);
+  });
+
   it('offers removal only to an admin (G9); the owner can only dismiss (Rt21)', async () => {
     const user = userEvent.setup();
     const pending = deferredConfirmation();

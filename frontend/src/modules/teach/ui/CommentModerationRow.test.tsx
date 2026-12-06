@@ -177,7 +177,18 @@ test('shows the full queued comment and links to its lesson', () => {
   renderRow(undefined, undefined, false, undefined, undefined, body);
   const row = within(screen.getByRole('listitem'));
   expect(row.getByText(body)).toBeTruthy();
-  const lesson = row.getByRole('link', { name: 'Відкрити урок «Основи»' });
+  const lesson = row.getByRole('link', { name: 'Основи · Відкрити урок' });
   expect(lesson.textContent).toBe('Основи');
   expect(lesson.getAttribute('href')).toBe('/learn/course/l1');
+});
+
+test('shows comment metadata and adds the blocked-author pill on refresh', () => {
+  const { refresh } = renderRow();
+  const row = within(screen.getByRole('listitem'));
+  expect(row.getByText('Коментар')).toBeTruthy();
+  expect(row.getByText('Скарг: 1').classList.contains('ui-pill--warning')).toBe(true);
+  expect(row.getByText(/^\d{2}\.\d{2}\.\d{4},? \d{2}:\d{2}$/).tagName).toBe('TIME');
+  expect(row.queryByText('Автор заблокований')).toBeNull();
+  refresh(true);
+  expect(row.getByText('Автор заблокований').classList.contains('ui-pill--danger')).toBe(true);
 });

@@ -4297,3 +4297,51 @@ button.transcript-line-body:hover {
 .teach-list-pagination {
   margin-block-start: var(--space-3);
 }
+
+/* Instructor course workspace queue and roster rows. */
+.teach-workspace-row .ui-list-view-actions > .ui-button {
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+@media (max-width: 420px) {
+  .teach-workspace-row,
+  .teach-workspace-row .ui-list-view-actions > .ui-button {
+    /* Keep the standard inset at 100% and free space as the root text grows. */
+    padding-inline: clamp(min(4px, 1vw), calc(36px - 1.5rem), var(--space-3));
+  }
+}
+
+@media (max-width: 340px) {
+  .teach-workspace-row .ui-list-view-actions > .ui-button {
+    hyphens: auto;
+  }
+}
+
+.teach-roster-row h3 {
+  font-weight: 700;
+}
+
+.teach-roster-row .ui-progress {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  color: var(--color-muted);
+  font-size: 0.8125em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.teach-roster-row .ui-progress-track {
+  flex: 0 1 7rem;
+  min-inline-size: 0;
+  block-size: 0.375rem;
+}
+
+.teach-workspace-row .teach-workspace-lesson-link {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  /* Use the space around the metadata line for the extra hit area. */
+  margin-block: min(0px, (1lh - 44px) / 2);
+}

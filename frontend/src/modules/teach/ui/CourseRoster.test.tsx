@@ -64,6 +64,24 @@ describe('CourseRoster', () => {
     expect(roster.onBlock).toHaveBeenCalledTimes(1);
   });
 
+  it('shows one progress value and puts Report before the membership action in each row', () => {
+    renderRoster({
+      entries: [active, { ...active, userId: 'blocked', state: 'blocked', progressPercent: 50 }],
+    });
+    const [activeRow, blockedRow] = screen.getAllByRole('listitem');
+    if (!activeRow || !blockedRow) throw new Error('Expected active and blocked roster rows');
+    expect(within(activeRow).getByRole('heading', { name: 'Марія', level: 3 })).toBeTruthy();
+    expect(within(blockedRow).getAllByText('50% пройдено')).toHaveLength(1);
+    expect(within(activeRow).getAllByRole('button')).toEqual([
+      within(activeRow).getByRole('button', { name: /^Поскаржитися · Марія/ }),
+      within(activeRow).getByRole('button', { name: /^Заблокувати · Марія/ }),
+    ]);
+    expect(within(blockedRow).getAllByRole('button')).toEqual([
+      within(blockedRow).getByRole('button', { name: /^Поскаржитися · Марія/ }),
+      within(blockedRow).getByRole('button', { name: /^Розблокувати · Марія/ }),
+    ]);
+  });
+
   it('anonymizes a missing display name and offers unblock for a blocked participant', async () => {
     const roster = renderRoster({
       entries: [{ ...active, displayName: '', state: 'blocked', progressPercent: 50 }],
@@ -144,6 +162,19 @@ describe('CourseRoster', () => {
         name: new RegExp(`^Поскаржитися · Марія.*${duplicate.userId}$`),
       }),
     ).toBeTruthy();
+  });
+
+  it('distinguishes participants when enrollment dates match to the minute only', () => {
+    const duplicate = { ...active, userId: 'same-minute', enrolledAt: '2026-10-07T10:00:59Z' };
+    const nextMinute = { ...active, userId: 'next-minute', enrolledAt: '2026-10-07T10:01:00Z' };
+    renderRoster({ entries: [active, duplicate, nextMinute] });
+    const dates = screen.getAllByText(/^\d{2}\.\d{2}\.\d{4},? \d{2}:\d{2}$/);
+    expect(dates).toHaveLength(3);
+    expect(dates[0]?.textContent).toBe(dates[1]?.textContent);
+    expect(dates[2]?.textContent).not.toBe(dates[1]?.textContent);
+    expect(screen.getByText(active.userId)).toBeTruthy();
+    expect(screen.getByText(duplicate.userId)).toBeTruthy();
+    expect(screen.queryByText(nextMinute.userId)).toBeNull();
   });
 
   it('names an invalid membership transition instead of a generic failure', () => {

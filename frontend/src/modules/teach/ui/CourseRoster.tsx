@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useReplacementButtonFocus } from './AuthorModerationAction';
 import { TeachListPagination } from './TeachListPagination';
+import { formatWorkspaceDate } from './format-workspace-date';
 
 type CourseRosterProps = {
   readonly entries: readonly RosterEntry[];
@@ -70,13 +71,18 @@ export function CourseRoster({
   // `isPending && actedUserId === entry.userId` falls to false on its own when the request settles.
   const [actedUserId, setActedUserId] = useState<string>();
   const list = useRef<HTMLUListElement>(null);
-  const rowNames = entries.map((entry) =>
-    [
-      entry.displayName || t('ratings.formerAuthor'),
-      new Date(entry.enrolledAt).toLocaleString(i18n.resolvedLanguage),
-      t('enrollment.progress', { percent: entry.progressPercent }),
-    ].join(' · '),
-  );
+  const rows = entries.map((entry) => {
+    const name = entry.displayName || t('ratings.formerAuthor');
+    const enrollmentDate = formatWorkspaceDate(entry.enrolledAt, i18n.resolvedLanguage);
+    const progressLabel = t('enrollment.progress', { percent: entry.progressPercent });
+    return {
+      entry,
+      name,
+      enrollmentDate,
+      progressLabel,
+      rowName: [name, enrollmentDate, progressLabel].join(' · '),
+    };
+  });
   return (
     <section aria-labelledby="teach-roster-heading" className="teach-section">
       <h2 id="teach-roster-heading" ref={heading} tabIndex={-1}>
@@ -97,13 +103,16 @@ export function CourseRoster({
       ) : null}
       {entries.length > 0 ? (
         <ListView labelledBy="teach-roster-heading" ref={list}>
-          {entries.map((entry, index) => (
+          {rows.map(({ entry, name, enrollmentDate, progressLabel, rowName }, index) => (
             <RosterRow
               key={entry.userId}
               entry={entry}
-              rowName={rowNames[index] ?? entry.displayName}
-              hasDuplicate={rowNames.some(
-                (name, otherIndex) => otherIndex !== index && name === rowNames[index],
+              name={name}
+              enrollmentDate={enrollmentDate}
+              progressLabel={progressLabel}
+              rowName={rowName}
+              hasDuplicate={rows.some(
+                (other, otherIndex) => otherIndex !== index && other.rowName === rowName,
               )}
               pending={isPending && actedUserId === entry.userId}
               heading={heading}
@@ -134,6 +143,9 @@ export function CourseRoster({
 
 function RosterRow({
   entry,
+  name,
+  enrollmentDate,
+  progressLabel,
   rowName,
   hasDuplicate,
   pending,
@@ -144,6 +156,9 @@ function RosterRow({
   onSent,
 }: {
   readonly entry: RosterEntry;
+  readonly name: string;
+  readonly enrollmentDate: string;
+  readonly progressLabel: string;
   readonly rowName: string;
   readonly hasDuplicate: boolean;
   readonly pending: boolean;
@@ -153,17 +168,14 @@ function RosterRow({
   readonly onReport: (reason: string) => Promise<void>;
   readonly onSent: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { replacementButton, attachPreviousButton } = useReplacementButtonFocus();
-  const name = entry.displayName || t('ratings.formerAuthor');
-  const enrollmentDate = new Date(entry.enrolledAt).toLocaleString(i18n.resolvedLanguage);
-  const progressLabel = t('enrollment.progress', { percent: entry.progressPercent });
   const actionContext = hasDuplicate ? `${rowName} · ${entry.userId}` : rowName;
   const blockLabel = t('enrollment.roster.block');
   const unblockLabel = t('enrollment.roster.unblock');
   const reportLabel = t('enrollment.report.student');
   return (
-    <li className="ui-list-view-row" tabIndex={-1}>
+    <li className="ui-list-view-row teach-workspace-row teach-roster-row" tabIndex={-1}>
       <article className="ui-list-view-layout">
         <div className="ui-list-view-main">
           <h3>{name}</h3>
@@ -184,6 +196,12 @@ function RosterRow({
           <ProgressBar label={progressLabel} value={entry.progressPercent} showValue={false} />
         </div>
         <div className="ui-list-view-actions">
+          <ReportDialog
+            triggerLabel={reportLabel}
+            triggerAriaLabel={`${reportLabel} · ${actionContext}`}
+            onReport={onReport}
+            onSent={onSent}
+          />
           {entry.state === 'active' ? (
             <ConfirmActionDialog
               trigger={
@@ -216,12 +234,6 @@ function RosterRow({
               {unblockLabel}
             </Button>
           )}
-          <ReportDialog
-            triggerLabel={reportLabel}
-            triggerAriaLabel={`${reportLabel} · ${actionContext}`}
-            onReport={onReport}
-            onSent={onSent}
-          />
         </div>
       </article>
     </li>
