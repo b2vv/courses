@@ -303,3 +303,14 @@ Claude, the implementation author, requested finding 1 of round four on `qa-fixe
 The new keyboard test rejects two discard attempts on the first of two detached snapshots. It closes the dialog, activates Keep with Tab and Enter, checks that the second offer appears, and compares the editor text and both stored snapshots with their expected values. The targeted run against the original editor exited 1 at the missing Keep control. The existing successful-retry tests are intact. [Working log and test decision](../../docs/design-pass/_wip-qa-s4d-fix4.md)
 
 From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and `npm run test` with loopback each exited **0**. Rstest passed **1,842 of 1,842** tests across **125** files with zero failures, skips, or todos. The SHA-256 of `git diff --binary -- frontend` from the repository root is `306e5e28e5edd4077ebf7b05d4a2cc4222e4fff413eb153fe16f96a3916fa62d`. Docker and e2e were outside the run. Removed `test(`, `it(`, or `test.each(` lines in `git diff -- '*.test.ts*' '*.spec.ts'` were none. Untracked source files created were none. The requested working log is untracked. `git diff --check` passed.
+
+### S4d review — PASS (2026-12-06)
+
+Independent review by a separate Codex runtime (`codex exec`, fresh context), five rounds over `68077f20..965e3a5e`:
+- r1 (`0e60acb7`) BLOCK — high: snapshot discard closed silently on storage failure; medium: caller-level pending/double-submit tests missing. Fixed in `2d1ae293`.
+- r2 (`2d1ae293`) BLOCK — medium: read-only editor after repeated failed discard. Fixed in `23fe05d3`.
+- r3 (`23fe05d3`) BLOCK — medium: recovery capture paused after Keep; medium: detached Restore over unsaved edits without confirmation. Fixed in `a1207272` (capture stays armed as before S4d; detached Restore confirms).
+- r4 (`a1207272`) BLOCK — medium: second detached snapshot hidden after failed discard of the first (regression against pre-S4d). Fixed in `965e3a5e`.
+- r5 (`965e3a5e`) **PASS**, zero findings; typecheck and 1,842 unit tests pass from the committed archive.
+
+Review logs (untracked): `docs/design-pass/_wip-review-qa-s4d.md`, `-r2.md` … `-r5.md`. Not checked: Docker, Playwright e2e, browser design-pass checks — next, with the ordered `make check` the owner asked for after S4.
