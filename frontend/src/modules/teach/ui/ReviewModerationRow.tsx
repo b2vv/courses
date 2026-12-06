@@ -88,7 +88,7 @@ export function ReviewModerationRow({
             })}
             consequence={t('confirmAction.dismissModerationReportConsequence')}
             confirmLabel={t('teach.dismissReviewReport')}
-            onConfirm={() => runWrite(row.current, 'dismiss', onDismiss)}
+            onConfirm={() => runWrite(row.current, 'dismiss', name, onDismiss)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
@@ -110,7 +110,7 @@ export function ReviewModerationRow({
                 stars: item.review.stars,
               })}
               confirmLabel={t('teach.removeReview')}
-              onConfirm={() => runWrite(row.current, 'remove', onRemove)}
+              onConfirm={() => runWrite(row.current, 'remove', name, onRemove)}
               {...(fallbackFocus ? { fallbackFocus } : {})}
               {...(formatError ? { formatError } : {})}
             />
@@ -120,8 +120,8 @@ export function ReviewModerationRow({
             pending={authorPending}
             name={name}
             rowName={rowName}
-            onBlock={() => runWrite(row.current, 'authorBlock', onBlockAuthor)}
-            onUnblock={() => runWrite(row.current, 'authorUnblock', onUnblockAuthor)}
+            onBlock={() => runWrite(row.current, 'authorBlock', name, onBlockAuthor)}
+            onUnblock={() => runWrite(row.current, 'authorUnblock', name, onUnblockAuthor)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />

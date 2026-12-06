@@ -4,18 +4,51 @@ import { useTranslation } from 'react-i18next';
 import type { ModerationQueueItem, TeachComment } from '../domain/teach';
 import { Button, ConfirmActionDialog, Link } from '../../../presentation/ui';
 import { AuthorModerationAction } from './AuthorModerationAction';
+import { formatTimestamp } from '../../../presentation/format-timestamp';
 import { formatWorkspaceDate } from './format-workspace-date';
 import { runLocalWrite, type WorkspaceWrite } from './workspace-write';
 
-export function CommentLabel({ comment }: { readonly comment: TeachComment }) {
-  const { t } = useTranslation();
+export function CourseCommentRow({
+  comment,
+  courseSlug,
+}: {
+  readonly comment: TeachComment;
+  readonly courseSlug: string | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  const author = comment.author.displayName ?? t('learn.discussion.formerParticipant');
   return (
-    <p>
-      {t('teach.workspace.commentLabel', {
-        author: comment.author.displayName ?? t('learn.discussion.formerParticipant'),
-        body: comment.body ?? t('learn.discussion.removed'),
-      })}
-    </p>
+    <li className="ui-list-view-row teach-workspace-row" tabIndex={-1}>
+      <article className="ui-list-view-main">
+        <p>
+          <strong>{author}</strong>
+        </p>
+        <p className="ui-list-view-body">
+          {comment.removed || comment.body === null ? t('learn.discussion.removed') : comment.body}
+        </p>
+        <div className="ui-list-view-meta">
+          {courseSlug ? (
+            <Link
+              href={`/learn/${courseSlug}/${comment.lessonId}`}
+              className="ui-list-view-link teach-workspace-lesson-link"
+              aria-label={t('teach.workspace.openLesson', { lesson: comment.lessonTitle })}
+            >
+              {comment.lessonTitle}
+            </Link>
+          ) : (
+            <span>{comment.lessonTitle}</span>
+          )}
+          {comment.positionMs === null ? null : (
+            <time dateTime={`PT${comment.positionMs / 1000}S`}>
+              {t('teach.workspace.videoTime', { time: formatTimestamp(comment.positionMs) })}
+            </time>
+          )}
+          <time dateTime={comment.createdAt}>
+            {formatWorkspaceDate(comment.createdAt, i18n.resolvedLanguage)}
+          </time>
+        </div>
+      </article>
+    </li>
   );
 }
 
@@ -107,7 +140,7 @@ export function CommentModerationRow({
             })}
             consequence={t('confirmAction.dismissModerationReportConsequence')}
             confirmLabel={t('teach.workspace.dismissCommentReports')}
-            onConfirm={() => runWrite(row.current, 'dismiss', onDismiss)}
+            onConfirm={() => runWrite(row.current, 'dismiss', name, onDismiss)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
@@ -130,7 +163,7 @@ export function CommentModerationRow({
               excerpt,
             })}
             confirmLabel={t('teach.workspace.removeComment')}
-            onConfirm={() => runWrite(row.current, 'remove', onRemove)}
+            onConfirm={() => runWrite(row.current, 'remove', name, onRemove)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
@@ -139,8 +172,8 @@ export function CommentModerationRow({
             pending={authorPending}
             name={name}
             rowName={rowName}
-            onBlock={() => runWrite(row.current, 'authorBlock', onBlockAuthor)}
-            onUnblock={() => runWrite(row.current, 'authorUnblock', onUnblockAuthor)}
+            onBlock={() => runWrite(row.current, 'authorBlock', name, onBlockAuthor)}
+            onUnblock={() => runWrite(row.current, 'authorUnblock', name, onUnblockAuthor)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />

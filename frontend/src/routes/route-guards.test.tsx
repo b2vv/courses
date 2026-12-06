@@ -396,7 +396,8 @@ function createTestRouter(
         detail: (id) =>
           queryOptions({
             queryKey: ['teach', 'courses', 'tree', id],
-            queryFn: async (): Promise<CourseTree> => {
+            queryFn: async ({ signal }): Promise<CourseTree> => {
+              if (courseAccess.readDetail) return courseAccess.readDetail(id, signal);
               throw new Error('dependency_unavailable');
             },
           }),
@@ -888,7 +889,7 @@ test.each([500, 501])(
       const href = `/teach/courses/${courses[500]?.id}`;
       expect(moderation.getAttribute('href')).toBe(href);
       await userEvent.click(moderation);
-      expect(await screen.findByRole('heading', { name: 'Робоче місце інструктора' })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Робоче місце викладача' })).toBeTruthy();
       expect(router.state.location.pathname).toBe(href);
     } else {
       expect(screen.queryByText(note)).toBeNull();
@@ -6407,7 +6408,7 @@ const workspaceParticipant = {
   enrolledAt: '2026-10-07T10:00:00Z',
   progressPercent: 0,
 } as const;
-const reportedComment: ModerationQueueItem = {
+const reportedComment = {
   kind: 'comment',
   openReports: 1,
   authorBlocked: false,
@@ -6424,7 +6425,7 @@ const reportedComment: ModerationQueueItem = {
     editedAt: null,
     removed: false,
   },
-};
+} satisfies ModerationQueueItem;
 const emptyWorkspaceQueue = { ok: true, value: { items: [], nextCursor: null } } as const;
 const reportedWorkspaceQueue = {
   ok: true,
@@ -6436,13 +6437,15 @@ function createWorkspaceRouter(
   teach: Partial<TeachRepository> = {},
   enrollment: Partial<EnrollmentRepository> = {},
   role: 'instructor' | 'admin' = 'instructor',
+  detail?: CourseTree,
+  language: 'uk' | 'en' = 'uk',
 ) {
   const actor = user(role);
   answerWith(actor);
   return createTestRouter(
     workspacePath + suffix,
     actor,
-    'uk',
+    language,
     [],
     {},
     [],
@@ -6453,6 +6456,7 @@ function createWorkspaceRouter(
     undefined,
     undefined,
     {
+      ...(detail ? { readDetail: async () => detail } : {}),
       workspace: {
         teach: {
           listModerationQueue: async () => emptyWorkspaceQueue,
@@ -6482,7 +6486,7 @@ async function setWorkspaceTab(router: ReturnType<typeof createWorkspaceRouter>,
 }
 
 function workspaceTab(name: string) {
-  return screen.getByRole('tab', { name });
+  return screen.getByRole('tab', { name: (label) => label.replace(/\s*\d+\+?$/, '') === name });
 }
 
 async function openParticipantReport() {
@@ -6508,7 +6512,7 @@ test.each(['?tab=wrong', '?tab=reports&tab=reports', ''])(
     expect(
       within(screen.getByRole('tablist'))
         .getAllByRole('tab')
-        .map((tab) => tab.textContent),
+        .map((tab) => tab.textContent?.replace(/\s*\d+\+?$/, '')),
     ).toEqual(['Скарги', 'Учасники', 'Коментарі', 'Програма']);
     expect(screen.getByText('Завантажуємо чергу…')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Черга модерації' })).toBeNull();
@@ -6659,7 +6663,9 @@ test.each(['success', 'failure'])(
       ),
     );
     const message = await screen.findByText(
-      result === 'success' ? 'Скаргу надіслано' : 'Скарга вже на розгляді.',
+      result === 'success'
+        ? 'Скаргу надіслано. Учасник: Марія.'
+        : 'Не вдалося надіслати скаргу. Учасник: Марія. Скарга вже на розгляді.',
     );
     expect(message.closest('.teach-write-outcomes')).toBeTruthy();
     expect(document.activeElement).toBe(tab);
@@ -6688,8 +6694,11 @@ test.each(['success', 'failure'])(
     );
     const message =
       result === 'success'
-        ? await screen.findByText('Учасника розблоковано.')
+        ? await screen.findByText('Учасника розблоковано. Учасник: Марія.')
         : await screen.findByRole('alert');
+    if (result === 'failure') {
+      expect(message.textContent).toMatch(/^Не вдалося розблокувати учасника «Марія»\. .+/);
+    }
     expect(message.closest('.teach-write-outcomes')).toBeTruthy();
     expect(document.activeElement).toBe(workspaceTab('Коментарі'));
   },
@@ -6717,7 +6726,7 @@ test('T1 focuses the queue heading when Dismiss removes its own row', async () =
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Черга модерації' })),
   );
-  expect(screen.queryByText('Скарги відхилено.')).toBeNull();
+  expect(screen.queryByText(/^Скарги відхилено\./)).toBeNull();
 });
 
 test('T1 announces Remove after an unrelated refresh unmounts its origin', async () => {
@@ -6749,7 +6758,7 @@ test('T1 announces Remove after an unrelated refresh unmounts its origin', async
   workspaceTab('Скарги').focus();
   await act(async () => remove.resolve({ ok: true, value: undefined }));
   expect(
-    (await screen.findByText('Матеріал прибрано.')).closest('.teach-write-outcomes'),
+    (await screen.findByText('Матеріал прибрано. Автор: Марія.')).closest('.teach-write-outcomes'),
   ).toBeTruthy();
   expect(document.activeElement).toBe(workspaceTab('Скарги'));
 });
@@ -6803,7 +6812,7 @@ test('T1 leaves the destination focus and messages alone when a pending report s
   const destination = await screen.findByRole('heading', { name: 'Коментарі курсу' });
   destination.focus();
   await act(async () => report.resolve({ ok: true, value: undefined }));
-  expect(screen.queryByText('Скаргу надіслано')).toBeNull();
+  expect(screen.queryByText(/^Скаргу надіслано/)).toBeNull();
   expect(document.activeElement).toBe(destination);
 });
 
@@ -6836,8 +6845,288 @@ test('T1 reports success once above the roster when a refresh removes the origin
   const heading = screen.getByRole('heading', { name: 'Учасники', level: 2 });
   heading.focus();
   await act(async () => report.resolve({ ok: true, value: undefined }));
-  const status = await screen.findByText('Скаргу надіслано');
+  const status = await screen.findByText('Скаргу надіслано. Учасник: Марія.');
   expect(status.closest('.teach-write-outcomes')).toBeTruthy();
-  expect(screen.getAllByText('Скаргу надіслано')).toHaveLength(1);
+  expect(screen.getAllByText(/^Скаргу надіслано/)).toHaveLength(1);
   expect(document.activeElement).toBe(heading);
+});
+
+test.each([
+  { role: 'instructor', status: 'published', back: '/teach', backLabel: 'Мої курси' },
+  { role: 'admin', status: 'draft', back: '/admin', backLabel: 'Курси' },
+  { role: 'instructor', status: 'archived', back: '/teach', backLabel: 'Мої курси' },
+] as const)(
+  'T1 names the $status course and provides the $role return link',
+  async ({ role, status, back, backLabel }) => {
+    const detail = { ...adminTree(user('instructor')), status };
+    const router = createWorkspaceRouter('?tab=program', {}, {}, role, detail);
+    await router.load();
+    renderRouter(router);
+    const heading = await screen.findByRole('heading', { name: detail.title, level: 1 });
+    expect(heading.parentElement?.textContent).toContain('Робоче місце викладача');
+    expect(document.title).toBe(`${detail.title} — Робоче місце викладача — CourseForge`);
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('link', { name: backLabel }).getAttribute('href')).toBe(back);
+    const nav = screen.getByRole('navigation', { name: 'Кабінет викладача' });
+    expect(within(nav).getByRole('link', { name: 'Мої курси' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    const publicLink = within(main).queryByRole('link', { name: 'Відкрити сторінку курсу' });
+    if (status === 'published') {
+      expect(publicLink?.getAttribute('href')).toBe(`/courses/${detail.slug}`);
+    } else {
+      expect(publicLink).toBeNull();
+    }
+  },
+);
+
+test('T1 reports loaded row counts and exact lesson and fully loaded blocked counts', async () => {
+  const rosterNext = deferred<Awaited<ReturnType<EnrollmentRepository['roster']>>>();
+  const detail = {
+    ...adminTree(user('instructor')),
+    studentCount: 99,
+    modules: [
+      {
+        id: asBrandedId('20000000-0000-4000-8000-000000000001', 'module'),
+        title: 'Модуль',
+        lessons: [
+          {
+            id: asBrandedId('30000000-0000-4000-8000-000000000001', 'lesson'),
+            title: 'Основи',
+            isPreview: false,
+          },
+          {
+            id: asBrandedId('30000000-0000-4000-8000-000000000002', 'lesson'),
+            title: 'Далі',
+            isPreview: false,
+          },
+        ],
+      },
+    ],
+  };
+  const removed = { ...reportedComment.comment, id: 'c2', removed: true, body: null };
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {
+      listModerationQueue: async () => ({
+        ok: true,
+        value: { items: [{ ...reportedComment, openReports: 9 }], nextCursor: 'reports-next' },
+      }),
+      listCourseComments: async () => ({
+        ok: true,
+        value: { comments: [removed], nextCursor: 'comments-next' },
+      }),
+    },
+    {
+      roster: async (_id, cursor) =>
+        cursor
+          ? rosterNext.promise
+          : { ok: true, value: { entries: [workspaceParticipant], nextCursor: 'roster-next' } },
+    },
+    'instructor',
+    detail,
+  );
+  await router.load();
+  renderRouter(router);
+  const strip = await screen.findByRole('group', { name: 'Стан курсу' });
+  const value = (label: string) =>
+    within(strip).getByText(label).querySelector('strong')?.textContent;
+  await waitFor(() => expect(value('матеріали зі скаргами')).toBe('1+'));
+  expect(value('учасники')).toBe('1+');
+  expect(within(strip).queryByText('заблоковані')).toBeNull();
+  expect(value('уроки')).toBe('2');
+  expect(value('коментарі')).toBe('1+');
+  expect(workspaceTab('Скарги').textContent).toMatch(/1\+$/);
+  expect(workspaceTab('Учасники').textContent).toMatch(/1\+$/);
+  expect(workspaceTab('Коментарі').textContent).toMatch(/1\+$/);
+  expect(workspaceTab('Програма').textContent).toMatch(/2$/);
+
+  const participants = within(screen.getByRole('region', { name: 'Учасники' }));
+  expect(participants.getByText(/Дата запису:/)).toBeTruthy();
+  await userEvent.click(participants.getByRole('button', { name: 'Показати ще' }));
+  await act(async () =>
+    rosterNext.resolve({
+      ok: true,
+      value: {
+        entries: [{ ...workspaceParticipant, userId: 'another', state: 'active' }],
+        nextCursor: null,
+      },
+    }),
+  );
+  await waitFor(() => expect(value('учасники')).toBe('2'));
+  expect(value('заблоковані')).toBe('1');
+  expect(workspaceTab('Учасники').textContent).toMatch(/2$/);
+});
+
+test('T1 comments keep full content, removed placeholders and focus across a failed next page', async () => {
+  const first = deferred<Awaited<ReturnType<TeachRepository['listCourseComments']>>>();
+  const next = deferred<Awaited<ReturnType<TeachRepository['listCourseComments']>>>();
+  const detail = adminTree(user('instructor'));
+  const body = 'Повний текст коментаря. '.repeat(12).trim();
+  const comment = { ...reportedComment.comment, body, positionMs: 65000 };
+  const removed = { ...comment, id: 'removed', body: null, positionMs: null, removed: true };
+  const initialPage = {
+    comments: Array.from({ length: 4 }, (_, index) => ({
+      ...comment,
+      id: `initial-${index}`,
+      body: index === 0 ? body : `Коментар ${index}`,
+    })),
+    nextCursor: 'more',
+  };
+  const listCourseComments = rs
+    .fn<TeachRepository['listCourseComments']>()
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => next.promise)
+    .mockResolvedValueOnce({ ok: true, value: { comments: [removed], nextCursor: null } });
+  const router = createWorkspaceRouter(
+    '?tab=comments',
+    { listCourseComments },
+    {},
+    'instructor',
+    detail,
+  );
+  await router.load();
+  renderRouter(router);
+  const comments = within(await screen.findByRole('region', { name: 'Коментарі курсу' }));
+  expect(comments.getByText('Завантажуємо коментарі…')).toBeTruthy();
+  expect(workspaceTab('Коментарі').textContent).toBe('Коментарі');
+
+  await act(async () => first.resolve({ ok: true, value: initialPage }));
+  const [firstComment] = await comments.findAllByRole('listitem');
+  if (!firstComment) throw new Error('Missing first comment row');
+  const firstRow = within(firstComment);
+  expect(firstRow.getByText('Марія')).toBeTruthy();
+  expect(firstRow.getByText(body)).toBeTruthy();
+  expect(firstRow.getByRole('link', { name: 'Основи · Відкрити урок' }).getAttribute('href')).toBe(
+    `/learn/${detail.slug}/${comment.lessonId}`,
+  );
+  expect(firstRow.getByText('01:05 у відео').getAttribute('datetime')).toBe('PT65S');
+  expect(firstRow.getByText(/01\.12\.2026/).getAttribute('datetime')).toBe(comment.createdAt);
+  const more = comments.getByRole('button', { name: 'Показати ще' });
+  await userEvent.click(more);
+  expect(document.activeElement).toBe(more);
+  await act(async () => next.resolve({ ok: false, error: { code: 'dependency_unavailable' } }));
+  expect(await comments.findByRole('alert')).toBeTruthy();
+  expect(comments.getAllByRole('listitem')).toHaveLength(4);
+  expect(comments.queryByRole('button', { name: 'Спробувати ще раз' })).toBeNull();
+  expect(workspaceTab('Коментарі').textContent).toBe('Коментарі');
+  expect(document.activeElement).toBe(more);
+
+  await userEvent.click(more);
+  await waitFor(() => expect(comments.getAllByRole('listitem')).toHaveLength(5));
+  const lastRow = comments.getAllByRole('listitem')[4];
+  expect(lastRow?.textContent).toMatch(/Коментар видалено/);
+  expect(document.activeElement).toBe(lastRow);
+  expect(workspaceTab('Коментарі').textContent).toMatch(/5$/);
+  expect(listCourseComments.mock.calls.map(([, cursor]) => cursor)).toEqual([
+    undefined,
+    'more',
+    'more',
+  ]);
+});
+
+test('T1 offers a first-page comment retry and uses one empty treatment in every panel', async () => {
+  let available = false;
+  const listCourseComments: TeachRepository['listCourseComments'] = async () =>
+    available
+      ? { ok: true, value: { comments: [], nextCursor: null } }
+      : { ok: false, error: { code: 'dependency_unavailable' } };
+  const router = createWorkspaceRouter(
+    '?tab=comments',
+    { listCourseComments },
+    {
+      roster: async () => ({ ok: true, value: { entries: [], nextCursor: null } }),
+    },
+    'instructor',
+    adminTree(user('instructor')),
+  );
+  await router.load();
+  renderRouter(router);
+  const comments = within(await screen.findByRole('region', { name: 'Коментарі курсу' }));
+  const retry = await comments.findByRole('button', { name: 'Спробувати ще раз' });
+  expect(comments.getByRole('alert')).toBeTruthy();
+  available = true;
+  await userEvent.click(retry);
+  for (const [tab, message] of [
+    ['comments', 'Коментарів у курсі ще немає.'],
+    ['reports', 'Відкритих скарг немає.'],
+    ['participants', 'Поки немає учасників'],
+    ['program', 'Уроків ще немає.'],
+  ] as const) {
+    await setWorkspaceTab(router, tab);
+    expect(await screen.findByText(message, { selector: '.teach-panel-empty' })).toBeTruthy();
+  }
+});
+
+test('T1 moves focus from a tab on history changes and leaves a mounted link focused', async () => {
+  const router = createWorkspaceRouter('?tab=reports');
+  await router.load();
+  renderRouter(router);
+  await act(async () => router.history.push(`${workspacePath}?tab=comments`));
+  workspaceTab('Коментарі').focus();
+  await act(async () => router.history.back());
+  await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Скарги')));
+  await act(async () => router.history.forward());
+  await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Коментарі')));
+  const back = within(screen.getByRole('main')).getByRole('link', { name: 'Мої курси' });
+  back.focus();
+  await setWorkspaceTab(router, 'program');
+  expect(document.activeElement).toBe(back);
+});
+
+test('T1 keeps each pending write result, closes a notice with focus, and clears old notices at the next write', async () => {
+  type Result = Awaited<ReturnType<EnrollmentRepository['unblock']>>;
+  const first = deferred<Result>();
+  const second = deferred<Result>();
+  const third = deferred<Result>();
+  const unblock = rs
+    .fn<EnrollmentRepository['unblock']>()
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => second.promise)
+    .mockImplementationOnce(() => third.promise);
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      roster: async () => ({
+        ok: true,
+        value: {
+          entries: [
+            workspaceParticipant,
+            { ...workspaceParticipant, userId: 'second', displayName: 'Ivan Koval' },
+          ],
+          nextCursor: null,
+        },
+      }),
+      unblock,
+    },
+    'instructor',
+    undefined,
+    'en',
+  );
+  await router.load();
+  renderRouter(router);
+  const press = async (name: string) =>
+    userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Unblock · ${name}`) }));
+  await press('Марія');
+  await press('Ivan Koval');
+  await setWorkspaceTab(router, 'program');
+  await act(async () => first.resolve({ ok: true, value: undefined }));
+  await act(async () => second.resolve({ ok: false, error: { code: 'dependency_unavailable' } }));
+  const success = await screen.findByText('Марія was unblocked.');
+  const failure = await screen.findByText(/^Could not unblock participant Ivan Koval\. /);
+  const close = screen.getByRole('button', { name: 'Close message: Марія was unblocked.' });
+  close.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(success.isConnected).toBe(false);
+  expect(document.activeElement).toBe(workspaceTab('Program'));
+  expect(failure.isConnected).toBe(true);
+
+  await setWorkspaceTab(router, 'participants');
+  await press('Марія');
+  expect(failure.isConnected).toBe(false);
+  await setWorkspaceTab(router, 'program');
+  await act(async () => third.resolve({ ok: true, value: undefined }));
+  expect(await screen.findByText('Марія was unblocked.')).toBeTruthy();
+  expect(unblock).toHaveBeenCalledTimes(3);
 });

@@ -4346,11 +4346,45 @@ button.transcript-line-body:hover {
   margin-block: min(0px, (1lh - 44px) / 2);
 }
 
+.teach-workspace {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.teach-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-min-size);
+}
+
+.teach-workspace .admin-page-header {
+  gap: var(--space-3);
+}
+
+.teach-workspace .admin-summary-strip {
+  gap: var(--space-2) var(--space-5);
+  margin-block-end: var(--space-3);
+}
+
+.teach-workspace .admin-summary-strip > span {
+  min-inline-size: 0;
+}
+
 .teach-workspace .ui-tab-list {
+  gap: 0 var(--space-1);
   padding-block-end: 0;
 }
 
 .teach-workspace .ui-tab {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
+  text-align: center;
   background: transparent;
   border: 0;
   border-block-end: 2px solid transparent;
@@ -4363,7 +4397,64 @@ button.transcript-line-body:hover {
   border-block-end-color: var(--color-primary);
 }
 
+.teach-workspace .ui-tab-count {
+  border-radius: var(--radius-pill);
+  padding-inline: var(--space-1);
+  background: var(--color-surface);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 42rem) {
+  .teach-workspace .ui-tab-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.teach-workspace .teach-section > h2 {
+  margin-block: 0 var(--space-3);
+}
+
+.teach-panel-empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.teach-program-modules {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.teach-program-modules h3 {
+  margin-block: 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.875em;
+}
+
 /* Keep the empty live region mounted without adding a grid gap. */
 .teach-write-outcomes:not(:has(p)) {
   position: absolute;
+}
+
+.teach-write-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.teach-write-outcome p {
+  flex: 1 1 var(--space-tile-min);
+  min-inline-size: 0;
+  margin: 0;
 }

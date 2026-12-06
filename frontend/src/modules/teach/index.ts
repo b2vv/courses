@@ -19,6 +19,6 @@ export { ReviewModerationRow } from './ui/ReviewModerationRow';
 export { TeachLessonList } from './ui/TeachLessonList';
 export { workspaceErrorKey } from './ui/workspace-error-key';
 
-export { CommentLabel, CommentModerationRow } from './ui/CommentModerationRow';
+export { CourseCommentRow, CommentModerationRow } from './ui/CommentModerationRow';
 export { TeachListPagination } from './ui/TeachListPagination';
 export type { WorkspaceWrite } from './ui/workspace-write';

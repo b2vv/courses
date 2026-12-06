@@ -78,6 +78,12 @@ describe('LearnerOverview', () => {
     expect(progress.getAttribute('aria-valuenow')).toBe('42');
   });
 
+  it('opens Participants for a course link in the teach overview', async () => {
+    await renderOverview({ openParticipants: true });
+    const link = screen.getByRole('link', { name: 'Інтро курс' });
+    expect(link.getAttribute('href')).toBe(`/teach/courses/${courseId}?tab=participants`);
+  });
+
   it('anonymises a deleted account and marks a learner with no activity', async () => {
     await renderOverview({ entries: [{ ...row, displayName: '', lastActivityAt: null }] });
     expect(screen.getByRole('heading', { name: 'Колишній учасник' })).toBeTruthy();

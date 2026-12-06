@@ -1,12 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { RosterEntry } from '../../enrollment';
-import {
-  Button,
-  ConfirmActionDialog,
-  EmptyState,
-  ListView,
-  ProgressBar,
-} from '../../../presentation/ui';
+import { Button, ConfirmActionDialog, ListView, ProgressBar } from '../../../presentation/ui';
 import { ReportDialog } from '../../enrollment';
 import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
@@ -99,7 +93,7 @@ export function CourseRoster({
         </div>
       ) : null}
       {!isLoading && error === null && entries.length === 0 ? (
-        <EmptyState title={t('enrollment.roster.empty')} />
+        <p className="teach-panel-empty">{t('enrollment.roster.empty')}</p>
       ) : null}
       {actionError ? (
         <p role="alert">{t(`enrollment.errors.${enrollmentErrorKey(actionError)}`)}</p>
@@ -190,7 +184,7 @@ function RosterRow({
   async function unblock() {
     setUnblockError(undefined);
     try {
-      await runWrite(row.current, 'unblock', onUnblock);
+      await runWrite(row.current, 'unblock', name, onUnblock);
     } catch (failure) {
       setUnblockError(enrollmentErrorKey(failure));
     }
@@ -221,7 +215,7 @@ function RosterRow({
           <ReportDialog
             triggerLabel={reportLabel}
             triggerAriaLabel={`${reportLabel} · ${actionContext}`}
-            onReport={(reason) => runWrite(row.current, 'report', () => onReport(reason))}
+            onReport={(reason) => runWrite(row.current, 'report', name, () => onReport(reason))}
             onSent={() => {
               if (row.current?.isConnected) onSent();
             }}
@@ -243,7 +237,7 @@ function RosterRow({
                 id: entry.userId,
               })}
               confirmLabel={blockLabel}
-              onConfirm={() => runWrite(row.current, 'block', onBlock)}
+              onConfirm={() => runWrite(row.current, 'block', name, onBlock)}
               formatError={(failure) => t(`enrollment.errors.${enrollmentErrorKey(failure)}`)}
               fallbackFocus={heading}
             />

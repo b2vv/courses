@@ -49,7 +49,7 @@ const modules = [
 ] satisfies ComponentProps<typeof TeachLessonList>['modules'];
 
 async function renderList(overrides: Partial<ComponentProps<typeof TeachLessonList>> = {}) {
-  const props = { courseId, title: 'Навчальний курс', modules, ...overrides };
+  const props = { courseId, modules, ...overrides };
   const rootRoute = createRootRoute({ component: Outlet });
   const index = createRoute({
     getParentRoute: () => rootRoute,
@@ -72,16 +72,18 @@ async function renderList(overrides: Partial<ComponentProps<typeof TeachLessonLi
 describe('TeachLessonList', () => {
   it('groups lessons by module and links each lesson to its teach editor', async () => {
     await renderList();
-    expect(screen.getByText('Навчальний курс')).toBeTruthy();
+    expect(screen.getAllByRole('heading')).toHaveLength(2);
     expect(screen.getAllByRole('link')).toHaveLength(3);
     for (const module of modules.filter((item) => item.lessons.length > 0)) {
       const group = within(screen.getByRole('region', { name: module.title }));
       expect(group.getByRole('heading', { level: 3, name: module.title })).toBeTruthy();
       expect(group.getAllByRole('link')).toHaveLength(module.lessons.length);
       for (const lesson of module.lessons) {
-        expect(group.getByRole('link', { name: lesson.title }).getAttribute('href')).toBe(
-          `/teach/courses/${courseId}/lessons/${lesson.id}`,
-        );
+        expect(
+          group
+            .getByRole('link', { name: `Редагувати урок «${lesson.title}»` })
+            .getAttribute('href'),
+        ).toBe(`/teach/courses/${courseId}/lessons/${lesson.id}`);
       }
     }
     expect(screen.queryByText('Уроків ще немає.')).toBeNull();
@@ -96,7 +98,7 @@ describe('TeachLessonList', () => {
 
   it('T13 renders the empty state when all modules have zero lessons', async () => {
     await renderList({ modules: modules.map((module) => ({ ...module, lessons: [] })) });
-    expect(screen.getByRole('heading', { name: 'Уроків ще немає.' })).toBeTruthy();
+    expect(screen.getByText('Уроків ще немає.', { selector: '.teach-panel-empty' })).toBeTruthy();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     expect(screen.queryAllByRole('region')).toHaveLength(0);
     expect(screen.queryAllByRole('list')).toHaveLength(0);
@@ -104,7 +106,7 @@ describe('TeachLessonList', () => {
 
   it('T13 renders the empty state when the course has zero modules', async () => {
     await renderList({ modules: [] });
-    expect(screen.getByRole('heading', { name: 'Уроків ще немає.' })).toBeTruthy();
+    expect(screen.getByText('Уроків ще немає.', { selector: '.teach-panel-empty' })).toBeTruthy();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     expect(screen.queryAllByRole('list')).toHaveLength(0);
   });

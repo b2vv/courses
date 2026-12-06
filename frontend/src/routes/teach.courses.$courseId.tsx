@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
+  Link,
   notFound,
   useRouter,
   type ErrorComponentProps,
@@ -19,8 +20,7 @@ import type {
   TeachErrorCode,
   WorkspaceWrite,
 } from '../modules/teach';
-import { formatTimestamp } from '../presentation/format-timestamp';
-import { CommentLabel, CommentModerationRow, ReviewModerationRow } from '../modules/teach';
+import { CourseCommentRow, CommentModerationRow, ReviewModerationRow } from '../modules/teach';
 import {
   CourseRoster,
   enrollmentErrorKey,
@@ -28,14 +28,23 @@ import {
   TeachListPagination,
   workspaceErrorKey,
 } from '../modules/teach';
-import { Button, ListView, Tabs } from '../presentation/ui';
+import { Button, ListView, PageHeader, SummaryStrip, Tabs } from '../presentation/ui';
 import { ErrorState, Skeleton } from '../presentation/ui/states';
 import { reportErrorTranslationKey } from '../modules/enrollment';
-import { pageTitleHead } from '../app/composition/page-title';
+import { namedPageTitle, pageTitleHead } from '../app/composition/page-title';
 
 const moderationReason = 'moderation_reviewed';
 const tabs = ['reports', 'participants', 'comments', 'program'] as const;
 type CourseTab = (typeof tabs)[number];
+type WriteOutcome = { id: number; message: string; failed: boolean };
+
+function loadedCount(
+  count: number,
+  query: { isSuccess: boolean; hasNextPage: boolean },
+): string | undefined {
+  if (query.isSuccess) return `${count}${query.hasNextPage ? '+' : ''}`;
+  return undefined;
+}
 
 function courseTab(value: unknown): CourseTab | undefined {
   return tabs.find((tab) => tab === value);
@@ -73,7 +82,7 @@ export const Route = createFileRoute('/teach/courses/$courseId')({
     ]);
     return { courseId: id };
   },
-  head: ({ match }) => pageTitleHead(match.context.i18n, 'courseEditor'),
+  head: ({ match }) => pageTitleHead(match.context.i18n, 'teach'),
   component: TeachCourseRoute,
   errorComponent: TeachCourseFailure,
 });
@@ -110,10 +119,10 @@ function TeachCourseRoute() {
 }
 
 function TeachCourseEntry({ id }: { id: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { teach } = Route.useRouteContext();
   const { enrollment } = Route.useRouteContext();
-  const { identity } = Route.useRouteContext();
+  const { identity, teachActor } = Route.useRouteContext();
   // Router matches can retain raw keys omitted by validateSearch.
   const explicitTab = Route.useSearch({ select: (search) => courseTab(search.tab) });
   const pathname = Route.useMatch({ select: (match) => match.pathname });
@@ -123,6 +132,17 @@ function TeachCourseEntry({ id }: { id: string }) {
   const moderationHeading = useRef<HTMLHeadingElement>(null);
   const moderationList = useRef<HTMLUListElement>(null);
   const tree = useQuery(teach.detail(asBrandedId(id, 'course')));
+  const title = tree.data
+    ? namedPageTitle(`${tree.data.title} — ${t('pageTitle.teach')}`)
+    : undefined;
+  useEffect(() => {
+    if (title === undefined) return;
+    const previous = document.title;
+    document.title = title;
+    return () => {
+      if (document.title === title) document.title = previous;
+    };
+  }, [title]);
   const comments = useInfiniteQuery(teach.courseComments(id));
   const queue = useInfiniteQuery(teach.moderationQueue(id));
   const roster = useInfiniteQuery(enrollment.roster(id));
@@ -176,10 +196,34 @@ function TeachCourseEntry({ id }: { id: string }) {
     [queue.data],
   );
   const queueError = t(workspaceErrorKey(teachErrorCode(queue.error), 'queue'));
+  const commentsError = t(workspaceErrorKey(teachErrorCode(comments.error), 'comments'));
   const rosterEntries = useMemo(
     () => roster.data?.pages.flatMap((page) => page.entries) ?? [],
     [roster.data],
   );
+  const counts = {
+    reports: loadedCount(queueItems.length, queue),
+    participants: loadedCount(rosterEntries.length, roster),
+    comments: loadedCount(commentItems.length, comments),
+    program: tree.isSuccess
+      ? String(tree.data.modules.reduce((total, module) => total + module.lessons.length, 0))
+      : undefined,
+  };
+  const blockedCount =
+    roster.isSuccess && !roster.hasNextPage
+      ? String(rosterEntries.filter((entry) => entry.state === 'blocked').length)
+      : undefined;
+  const countItems = [
+    { id: 'reports', value: counts.reports, label: t('teach.workspace.counts.reports') },
+    {
+      id: 'participants',
+      value: counts.participants,
+      label: t('teach.workspace.counts.participants'),
+    },
+    { id: 'blocked', value: blockedCount, label: t('teach.workspace.counts.blocked') },
+    { id: 'program', value: counts.program, label: t('teach.workspace.counts.lessons') },
+    { id: 'comments', value: counts.comments, label: t('teach.workspace.counts.comments') },
+  ].flatMap(({ id, value, label }) => (value === undefined ? [] : [{ id, value, label }]));
   const formatAuthorError = (error: unknown) =>
     t(
       `teach.authorBlock.errors.${authorErrorKey(teachErrorCode(error) ?? 'dependency_unavailable')}`,
@@ -194,19 +238,34 @@ function TeachCourseEntry({ id }: { id: string }) {
   const selectionStarted = useRef(explicitTab !== undefined);
   const selectedTab = explicitTab ?? lastTab;
   const previousTab = useRef(selectedTab);
-  const [outcomes, setOutcomes] = useState<readonly { message: string; failed: boolean }[]>([]);
+  const [outcomes, setOutcomes] = useState<readonly WriteOutcome[]>([]);
+  const nextOutcomeId = useRef(0);
+
+  function focusSelectedTab() {
+    workspace.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }
+
+  function closeOutcome(id: number) {
+    focusSelectedTab();
+    setOutcomes((previous) => previous.filter((outcome) => outcome.id !== id));
+  }
 
   useLayoutEffect(() => {
     if (explicitTab) selectionStarted.current = true;
     const tabChanged = previousTab.current !== selectedTab;
     previousTab.current = selectedTab;
-    if (!tabChanged || !focusedDialog.current) return;
+    if (!tabChanged) return;
+    const active = document.activeElement;
+    if (!focusedDialog.current) {
+      if (workspace.current?.contains(active) && active?.matches('[role="tab"]')) {
+        focusSelectedTab();
+      }
+      return;
+    }
 
     focusedDialog.current = null;
     // Wait for the removed dialog's React Aria focus scope to release focus.
-    const frame = requestAnimationFrame(() => {
-      workspace.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
-    });
+    const frame = requestAnimationFrame(focusSelectedTab);
     return () => cancelAnimationFrame(frame);
   }, [explicitTab, selectedTab]);
 
@@ -257,12 +316,14 @@ function TeachCourseEntry({ id }: { id: string }) {
     });
   }
 
-  const runWrite: WorkspaceWrite = async (origin, kind, action) => {
+  const runWrite: WorkspaceWrite = async (origin, kind, name, action) => {
+    setOutcomes([]);
+    const id = nextOutcomeId.current++;
     const entry = workspace.current;
     const refresh: { panel: Element | null } = { panel: null };
     function announce(message: string, failed: boolean) {
       if (entry?.isConnected && router.history.location.pathname === pathname) {
-        setOutcomes((previous) => [...previous, { message, failed }]);
+        setOutcomes((previous) => [...previous, { id, message, failed }]);
       }
     }
     try {
@@ -273,11 +334,7 @@ function TeachCourseEntry({ id }: { id: string }) {
         if (refresh.panel) queueFocus.current.set(origin, refresh.panel);
       });
       if (!origin?.isConnected && !refresh.panel?.isConnected) {
-        const message =
-          kind === 'report'
-            ? t('enrollment.report.sent')
-            : t(`teach.workspace.writeSuccess.${kind}`);
-        announce(message, false);
+        announce(t(`teach.workspace.writeSuccess.${kind}`, { name }), false);
       }
       return result;
     } catch (error) {
@@ -290,11 +347,26 @@ function TeachCourseEntry({ id }: { id: string }) {
               : kind === 'block' || kind === 'unblock'
                 ? t(`enrollment.errors.${enrollmentErrorKey(error)}`)
                 : formatModerationError(error);
-        announce(message, true);
+        announce(t(`teach.workspace.writeFailure.${kind}`, { name, reason: message }), true);
       }
       throw error;
     }
   };
+
+  function outcomeRow({ id, message, failed }: WriteOutcome) {
+    return (
+      <div className="teach-write-outcome" key={id}>
+        <p role={failed ? 'alert' : undefined}>{message}</p>
+        <Button
+          variant="secondary"
+          aria-label={t('teach.workspace.closeOutcome', { message })}
+          onPress={() => closeOutcome(id)}
+        >
+          {t('common.close')}
+        </Button>
+      </div>
+    );
+  }
 
   const programPanel = (
     <section aria-labelledby="teach-lessons-heading" className="teach-section">
@@ -308,54 +380,43 @@ function TeachCourseEntry({ id }: { id: string }) {
           <Button onPress={() => void tree.refetch()}>{t('common.retry')}</Button>
         </ErrorState>
       ) : (
-        <TeachLessonList courseId={id} title={tree.data.title} modules={tree.data.modules} />
+        <TeachLessonList courseId={id} modules={tree.data.modules} />
       )}
     </section>
   );
+  const commentsHeading = useRef<HTMLHeadingElement>(null);
+  const commentsList = useRef<HTMLUListElement>(null);
   const commentsPanel = (
     <section aria-labelledby="teach-comments-heading" className="teach-section">
-      <h2 id="teach-comments-heading" tabIndex={-1}>
+      <h2 id="teach-comments-heading" ref={commentsHeading} tabIndex={-1}>
         {t('teach.workspace.commentsTitle')}
       </h2>
       {comments.isLoading ? <output>{t('teach.workspace.commentsLoading')}</output> : null}
-      {!comments.isLoading && comments.error ? (
+      {comments.error && !comments.isFetchNextPageError ? (
         <div role="alert">
-          <p>{t(workspaceErrorKey(teachErrorCode(comments.error), 'comments'))}</p>
+          <p>{commentsError}</p>
           <Button onPress={() => void comments.refetch()}>{t('common.retry')}</Button>
         </div>
       ) : null}
-      {!comments.isLoading && comments.error === null && commentItems.length === 0 ? (
-        <p>{t('teach.workspace.commentsEmpty')}</p>
+      {comments.isSuccess && commentItems.length === 0 ? (
+        <p className="teach-panel-empty">{t('teach.workspace.commentsEmpty')}</p>
       ) : null}
       {commentItems.length > 0 ? (
-        <ul aria-label={t('teach.workspace.commentsTitle')}>
+        <ListView labelledBy="teach-comments-heading" ref={commentsList}>
           {commentItems.map((comment) => (
-            <li key={comment.id}>
-              <article>
-                <p>{comment.lessonTitle}</p>
-                <CommentLabel comment={comment} />
-                {comment.positionMs === null ? null : (
-                  <time dateTime={`PT${comment.positionMs / 1000}S`}>
-                    {formatTimestamp(comment.positionMs)}
-                  </time>
-                )}
-                <time dateTime={comment.createdAt}>
-                  {new Date(comment.createdAt).toLocaleString(i18n.resolvedLanguage)}
-                </time>
-              </article>
-            </li>
+            <CourseCommentRow key={comment.id} comment={comment} courseSlug={tree.data?.slug} />
           ))}
-        </ul>
+        </ListView>
       ) : null}
-      {comments.hasNextPage ? (
-        <Button
-          variant="secondary"
-          isDisabled={comments.isFetchingNextPage}
-          onPress={() => void comments.fetchNextPage()}
-        >
-          {t('learn.discussion.showMore')}
-        </Button>
-      ) : null}
+      <TeachListPagination
+        list={commentsList}
+        heading={commentsHeading}
+        label={t('learn.discussion.showMore')}
+        error={comments.isFetchNextPageError ? commentsError : undefined}
+        hasNextPage={comments.hasNextPage}
+        isFetchingNextPage={comments.isFetchingNextPage}
+        onLoadMore={() => void comments.fetchNextPage()}
+      />
     </section>
   );
   const reportsPanel = (
@@ -371,7 +432,7 @@ function TeachCourseEntry({ id }: { id: string }) {
         </div>
       ) : null}
       {!queue.isLoading && queue.error === null && queueItems.length === 0 ? (
-        <p>{t('teach.workspace.moderationEmpty')}</p>
+        <p className="teach-panel-empty">{t('teach.workspace.moderationEmpty')}</p>
       ) : null}
       {queueItems.length > 0 ? (
         <ListView labelledBy="teach-moderation-heading" ref={moderationList}>
@@ -480,33 +541,52 @@ function TeachCourseEntry({ id }: { id: string }) {
         focusedDialog.current = event.target.closest('[role="dialog"]');
       }}
     >
-      <h1>{t('pageTitle.teach')}</h1>
+      <Link
+        className="ui-link teach-back-link"
+        to={teachActor.role === 'admin' ? '/admin' : '/teach'}
+      >
+        <span aria-hidden="true">←</span>{' '}
+        {t(teachActor.role === 'admin' ? 'common.navCourses' : 'common.navMyCourses')}
+      </Link>
+      {tree.data ? (
+        <PageHeader
+          eyebrow={t('pageTitle.teach')}
+          title={tree.data.title}
+          actions={
+            tree.data.status === 'published' ? (
+              <Link
+                className="ui-button ui-button--secondary"
+                to="/courses/$slug"
+                params={{ slug: tree.data.slug }}
+              >
+                {t('teach.workspace.openCourse')}
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        <h1>{t('pageTitle.teach')}</h1>
+      )}
+      {countItems.length > 0 && (
+        <SummaryStrip label={t('teach.workspace.counts.label')} items={countItems} />
+      )}
       <Tabs
         label={t('teach.workspace.tabs.label')}
         selectedKey={selectedTab ?? 'reports'}
         onSelectionChange={chooseTab}
         beforePanels={
-          <>
-            <div className="teach-write-outcomes">
-              <div aria-live="polite" aria-relevant="additions">
-                {outcomes.map(({ message, failed }, index) =>
-                  failed ? null : <p key={index}>{message}</p>,
-                )}
-              </div>
-              {outcomes.map(({ message, failed }, index) =>
-                failed ? (
-                  <p key={index} role="alert">
-                    {message}
-                  </p>
-                ) : null,
-              )}
+          <div className="teach-write-outcomes">
+            <div aria-live="polite" aria-relevant="additions">
+              {outcomes.filter(({ failed }) => !failed).map((outcome) => outcomeRow(outcome))}
             </div>
-          </>
+            {outcomes.filter(({ failed }) => failed).map((outcome) => outcomeRow(outcome))}
+          </div>
         }
         items={[
           {
             id: 'reports',
             label: t('teach.workspace.tabs.reports'),
+            badge: counts.reports,
             content:
               selectedTab === undefined ? (
                 <output>{t('teach.workspace.moderationLoading')}</output>
@@ -515,9 +595,24 @@ function TeachCourseEntry({ id }: { id: string }) {
               ),
             ...(selectedTab === undefined ? { onPress: () => chooseTab('reports') } : {}),
           },
-          { id: 'participants', label: t('enrollment.roster.title'), content: participantsPanel },
-          { id: 'comments', label: t('teach.workspace.tabs.comments'), content: commentsPanel },
-          { id: 'program', label: t('teach.workspace.tabs.program'), content: programPanel },
+          {
+            id: 'participants',
+            label: t('enrollment.roster.title'),
+            badge: counts.participants,
+            content: participantsPanel,
+          },
+          {
+            id: 'comments',
+            label: t('teach.workspace.tabs.comments'),
+            badge: counts.comments,
+            content: commentsPanel,
+          },
+          {
+            id: 'program',
+            label: t('teach.workspace.tabs.program'),
+            badge: counts.program,
+            content: programPanel,
+          },
         ]}
       />
     </div>

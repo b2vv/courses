@@ -225,7 +225,9 @@ describe('CourseRoster', () => {
 
   it('shows the required empty state', () => {
     renderRoster({ entries: [] });
-    expect(screen.getByRole('heading', { name: 'Поки немає учасників' })).toBeTruthy();
+    expect(
+      screen.getByText('Поки немає учасників', { selector: '.teach-panel-empty' }),
+    ).toBeTruthy();
   });
 
   it('retries an error and loads the next keyset page when available', async () => {

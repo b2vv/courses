@@ -154,7 +154,13 @@ export function Menu({ label, items, onAction }: MenuProps) {
   );
 }
 
-export type TabItem = { id: string; label: string; content: ReactNode; onPress?: () => void };
+export type TabItem = {
+  id: string;
+  label: string;
+  badge?: string | undefined;
+  content: ReactNode;
+  onPress?: () => void;
+};
 
 type TabsProps = Omit<Aria.TabsProps, 'children' | 'className'> & {
   label: string;
@@ -173,6 +179,12 @@ export function Tabs({ label, items, beforePanels, ...props }: TabsProps) {
             {...(item.onPress ? { onPress: item.onPress } : {})}
           >
             {item.label}
+            {item.badge === undefined ? null : (
+              <>
+                {' '}
+                <span className="ui-tab-count">{item.badge}</span>
+              </>
+            )}
           </Aria.Tab>
         )}
       </Aria.TabList>
