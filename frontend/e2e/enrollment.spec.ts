@@ -490,6 +490,10 @@ test('En05 En08 blocked member retains content, loses communication, and roster 
     await expect(roster.getByText('0% пройдено')).toBeVisible();
     expect(await wcagViolations(teach)).toEqual([]);
     await roster.getByRole('button', { name: 'Заблокувати' }).click();
+    await teach
+      .getByRole('dialog', { name: 'Заблокувати учасника?', exact: true })
+      .getByRole('button', { name: 'Заблокувати', exact: true })
+      .click();
     await expect(roster.getByText('Заблокований')).toBeVisible();
     const studentPage = await student.newPage();
     await studentPage.goto(`/learn/${course.slug}/${course.lessonID}`);
@@ -670,6 +674,7 @@ test('En07 En14 participant reports resolve in the admin queue and an instructor
     await expect(report).toBeVisible();
     expect(await wcagViolations(queue)).toEqual([]);
     await report.getByRole('button', { name: 'Вирішити' }).click();
+    await queue.getByRole('dialog').getByRole('button', { name: 'Вирішити' }).click();
     await expect(report).toHaveCount(0);
     // The resolved report leaves the default (open) view but is retrievable under the
     // Resolved filter, where it carries the resolved pill and no live Resolve control.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, RefObject } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ import type {
 import type { AuthenticatedUser } from '../../identity';
 import {
   Button,
+  ConfirmActionDialog,
   DataTable,
   EmptyState,
   ErrorState,
@@ -102,8 +103,7 @@ export function UserListView({
   // then drops focus to <body>. When an action leaves focus stranded there,
   // move it to the result message (a focusable live region) so keyboard and
   // screen-reader users are not silently sent to the top of the page. The
-  // activeElement check means block/restore (trigger still mounted and focused)
-  // are left untouched — only a vanished trigger moves focus.
+  // activeElement check preserves focus when the current control stays in place.
   useEffect(() => {
     if (!message) return;
     const active = document.activeElement;
@@ -130,8 +130,16 @@ export function UserListView({
     label: t(role === 'all' ? 'adminUsers.allRoles' : `adminUsers.${role}`),
   }));
 
-  async function runAction(user: AdminUser, action: () => Promise<void>, success: string) {
-    if (inFlight.current) return;
+  async function runAction(
+    user: AdminUser,
+    action: () => Promise<void>,
+    success: string,
+    reportErrorInDialog = false,
+  ) {
+    if (inFlight.current) {
+      if (reportErrorInDialog) throw new Error('An account action is already in flight');
+      return;
+    }
     inFlight.current = true;
     setPendingUser(user.id);
     setMessage(undefined);
@@ -141,6 +149,10 @@ export function UserListView({
       setMessage(success);
     } catch (error) {
       const code = error instanceof AdminUserQueryError ? error.code : undefined;
+      if (reportErrorInDialog) {
+        if (code === 'authentication_required') onAuthenticationRequired();
+        throw error;
+      }
       setMessageKind('alert');
       setMessage(administrationErrorMessage(code, t));
       if (code === 'authentication_required') onAuthenticationRequired();
@@ -246,11 +258,17 @@ export function UserListView({
             actor={actor}
             isBusy={pendingUser !== undefined}
             onSetStatus={(status) =>
-              runAction(user, () => onSetStatus(user.id, status), t('adminUsers.actionComplete'))
+              runAction(
+                user,
+                () => onSetStatus(user.id, status),
+                t('adminUsers.actionComplete'),
+                status === 'blocked',
+              )
             }
             onDelete={() =>
-              runAction(user, () => onDelete(user.id), t('adminUsers.deletedComplete'))
+              runAction(user, () => onDelete(user.id), t('adminUsers.deletedComplete'), true)
             }
+            fallbackFocus={messageRef}
             onReset={(password) => onResetPassword(user.id, password)}
             onAuthenticationRequired={onAuthenticationRequired}
           />
@@ -319,6 +337,7 @@ function UserActions({
   isBusy,
   onSetStatus,
   onDelete,
+  fallbackFocus,
   onReset,
   onAuthenticationRequired,
 }: {
@@ -327,39 +346,75 @@ function UserActions({
   isBusy: boolean;
   onSetStatus: (status: WritableAccountStatus) => Promise<void>;
   onDelete: () => Promise<void>;
+  fallbackFocus: RefObject<HTMLDivElement | null>;
   onReset: (password: string) => Promise<void>;
   onAuthenticationRequired: () => void;
 }) {
   const { t } = useTranslation();
+  const formatError = (error: unknown) =>
+    administrationErrorMessage(error instanceof AdminUserQueryError ? error.code : undefined, t);
   if (user.status === 'deleted') return <span>{t('adminUsers.noActions')}</span>;
   return (
     <>
-      <Tooltip
-        content={t(user.status === 'active' ? 'adminUsers.blockShort' : 'adminUsers.restoreShort')}
-      >
-        <Button
-          type="button"
-          variant="secondary"
-          {...(isBusy ? { 'aria-disabled': true } : {})}
-          aria-label={t(user.status === 'active' ? 'adminUsers.block' : 'adminUsers.restore', {
-            name: user.displayName,
-          })}
-          onPress={() => void onSetStatus(user.status === 'active' ? 'blocked' : 'active')}
-        >
-          <UserActionIcon name={user.status === 'active' ? 'block' : 'restore'} />
-        </Button>
-      </Tooltip>
-      <Tooltip content={t('adminUsers.deleteShort')}>
-        <Button
-          type="button"
-          variant="danger"
-          {...(isBusy ? { 'aria-disabled': true } : {})}
-          aria-label={t('adminUsers.delete', { name: user.displayName })}
-          onPress={() => void onDelete()}
-        >
-          <UserActionIcon name="delete" />
-        </Button>
-      </Tooltip>
+      <ConfirmActionDialog
+        trigger={
+          user.status === 'active' ? (
+            <Tooltip content={t('adminUsers.blockShort')}>
+              <Button
+                type="button"
+                variant="secondary"
+                {...(isBusy ? { 'aria-disabled': true } : {})}
+                aria-label={t('adminUsers.block', { name: user.displayName })}
+              >
+                <UserActionIcon name="block" />
+              </Button>
+            </Tooltip>
+          ) : null
+        }
+        triggerDisabled={isBusy}
+        title={t('confirmAction.blockUser', { name: user.displayName })}
+        consequence={t('confirmAction.blockUserConsequence', { email: user.email })}
+        confirmLabel={t('adminUsers.blockShort')}
+        onConfirm={() => onSetStatus('blocked')}
+        formatError={formatError}
+        fallbackFocus={fallbackFocus}
+      />
+      {user.status === 'blocked' && (
+        <Tooltip content={t('adminUsers.restoreShort')}>
+          <Button
+            type="button"
+            variant="secondary"
+            {...(isBusy ? { 'aria-disabled': true } : {})}
+            aria-label={t('adminUsers.restore', { name: user.displayName })}
+            onPress={() => void onSetStatus('active')}
+          >
+            <UserActionIcon name="restore" />
+          </Button>
+        </Tooltip>
+      )}
+      <ConfirmActionDialog
+        trigger={
+          <Tooltip content={t('adminUsers.deleteShort')}>
+            <Button
+              type="button"
+              variant="danger"
+              {...(isBusy ? { 'aria-disabled': true } : {})}
+              aria-label={t('adminUsers.delete', { name: user.displayName })}
+            >
+              <UserActionIcon name="delete" />
+            </Button>
+          </Tooltip>
+        }
+        triggerDisabled={isBusy}
+        title={t('confirmAction.deleteUser')}
+        consequence={t('confirmAction.deleteUserConsequence', {
+          name: user.displayName,
+          email: user.email,
+        })}
+        confirmLabel={t('confirmAction.delete')}
+        onConfirm={onDelete}
+        formatError={formatError}
+      />
       <ResetPasswordDialog
         trigger={
           <Tooltip content={t('adminUsers.resetPasswordShort')}>

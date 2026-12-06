@@ -726,14 +726,18 @@ test('per-track pending keeps only the requested Regenerate button busy', async 
     return null;
   };
   await mount(f);
-  fireEvent.click(screen.getByRole('button', { name: 'Generate transcript' }));
-  expect(screen.getByRole('button', { name: 'Generate transcript' }).hasAttribute('disabled')).toBe(
-    true,
-  );
+  const browser = userEvent.setup();
+  const generate = screen.getByRole('button', { name: 'Generate transcript' });
+  await browser.click(generate);
+  expect(generate.getAttribute('aria-disabled')).toBe('true');
+  expect(generate.hasAttribute('disabled')).toBe(false);
+  expect(document.activeElement).toBe(generate);
+  await browser.keyboard('{Enter}');
+  expect(f.state.regenerate).toEqual(['one']);
   fireEvent.click(screen.getByRole('tab', { name: 'French' }));
-  expect(screen.getByRole('button', { name: 'Generate transcript' }).hasAttribute('disabled')).toBe(
-    false,
-  );
+  const sibling = screen.getByRole('button', { name: 'Generate transcript' });
+  expect(sibling.hasAttribute('disabled')).toBe(false);
+  expect(sibling.getAttribute('aria-disabled')).not.toBe('true');
   finish?.();
   await waitFor(() => expect(f.state.regenerate).toEqual(['one']));
 });
@@ -853,7 +857,10 @@ test('M3-R6 own offer first, then detached newest one at a time; Discard clears 
   await screen.findByRole('heading', { name: 'Unsaved lines from another tab (language: en)' });
   expect(screen.getByRole('textbox', { name: 'Line 1 text' })).toHaveProperty('value', 'own');
   expect(screen.queryByRole('heading', { name: /before tabs/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }),
+  );
   await screen.findByRole('heading', { name: 'Unsaved lines from before tabs (language: en)' });
   expect(await f.historyStore.read('author:lesson:track:gone')).toBeNull();
   expect(await f.historyStore.read('author:lesson')).not.toBeNull();

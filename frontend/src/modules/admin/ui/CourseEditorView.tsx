@@ -26,6 +26,7 @@ import type { AuthenticatedUser } from '../../identity';
 import {
   Button,
   Checkbox,
+  ConfirmActionDialog,
   Dialog,
   Link,
   LessonSectionHeader,
@@ -378,9 +379,17 @@ function DeleteRowButton({
   const { t } = useTranslation();
   if (!isSaved)
     return (
-      <Button type="button" variant="danger" onPress={onRemove}>
-        {label}
-      </Button>
+      <ConfirmActionDialog
+        trigger={
+          <Button type="button" variant="danger">
+            {label}
+          </Button>
+        }
+        title={`${label}?`}
+        consequence={t('confirmAction.removeUnsavedCourseRowConsequence')}
+        confirmLabel={confirmLabel}
+        onConfirm={async () => onRemove()}
+      />
     );
   return (
     <Dialog
@@ -457,10 +466,14 @@ function LessonFields({
   }
   function remove(index: number) {
     flushSync(() => lessons.remove(index));
-    const count = form.getValues(`modules.${moduleIndex}.lessons`).length;
-    if (count > 0)
-      form.setFocus(`modules.${moduleIndex}.lessons.${Math.min(index, count - 1)}.title`);
-    else rows.current?.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    // Wait for the dialog focus scope to release the editor after the trigger is removed.
+    requestAnimationFrame(() => {
+      if (rows.current === null) return;
+      const count = form.getValues(`modules.${moduleIndex}.lessons`).length;
+      if (count > 0)
+        form.setFocus(`modules.${moduleIndex}.lessons.${Math.min(index, count - 1)}.title`);
+      else rows.current.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    });
   }
   const lessonCount = form
     .watch('modules')
@@ -652,9 +665,13 @@ function ModuleFields({
   }
   function remove(index: number) {
     flushSync(() => modules.remove(index));
-    const count = form.getValues('modules').length;
-    if (count > 0) form.setFocus(`modules.${Math.min(index, count - 1)}.title`);
-    else rows.current?.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    // Wait for the dialog focus scope to release the editor after the trigger is removed.
+    requestAnimationFrame(() => {
+      if (rows.current === null) return;
+      const count = form.getValues('modules').length;
+      if (count > 0) form.setFocus(`modules.${Math.min(index, count - 1)}.title`);
+      else rows.current.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    });
   }
 
   const [expanded, updateExpanded] = useState<Record<string, boolean>>(() => {
@@ -843,6 +860,9 @@ export function CourseEditorView({
     });
   });
   const resetVersion = useRef(course.updatedAt);
+  const lifecycleHeading = useRef<HTMLHeadingElement>(null);
+  const directTransitionButton = useRef<HTMLButtonElement>(null);
+  const directTransitionInFlight = useRef(false);
 
   useEffect(() => {
     if (resetVersion.current === course.updatedAt) return;
@@ -865,11 +885,15 @@ export function CourseEditorView({
         (lessonId) => transcriptKnowledge[lessonId] === undefined || !transcriptKnowledge[lessonId],
       ));
 
-  function showError(error: unknown) {
+  function formatError(error: unknown) {
     const code = errorCode(error);
-    setMessageKind('alert');
-    setMessage(code === undefined ? t('administration.error.unavailable') : errorMessage(code, t));
     if (code === 'authentication_required') onAuthenticationRequired();
+    return code === undefined ? t('administration.error.unavailable') : errorMessage(code, t);
+  }
+
+  function showError(error: unknown) {
+    setMessageKind('alert');
+    setMessage(formatError(error));
   }
 
   async function save(values: CourseFormValues) {
@@ -905,8 +929,6 @@ export function CourseEditorView({
       form.reset(formValues(changed));
       setMessageKind('status');
       setMessage(t('administration.statusChanged'));
-    } catch (error) {
-      showError(error);
     } finally {
       setLifecyclePending(false);
     }
@@ -941,6 +963,25 @@ export function CourseEditorView({
     </span>
   );
   const lessonCount = course.modules.reduce((total, module) => total + module.lessons.length, 0);
+  const lifecycleFormDisabled = form.formState.isSubmitting || form.formState.isDirty;
+  const lifecycleDisabled = lifecyclePending || lifecycleFormDisabled;
+
+  async function transitionDirect() {
+    if (lifecycleDisabled || directTransitionInFlight.current) return;
+    directTransitionInFlight.current = true;
+    const trigger = directTransitionButton.current;
+    try {
+      await transition();
+      if (document.activeElement === trigger || document.activeElement === document.body) {
+        lifecycleHeading.current?.focus();
+      }
+    } catch (error) {
+      showError(error);
+    } finally {
+      directTransitionInFlight.current = false;
+    }
+  }
+
   const transitionLabel =
     course.status === 'published'
       ? t('administration.archive')
@@ -1051,7 +1092,9 @@ export function CourseEditorView({
               <div className="course-side-panels">
                 <section className="ui-card" aria-labelledby="course-lifecycle-heading">
                   <div className="card-heading">
-                    <h2 id="course-lifecycle-heading">{t('administration.courseStatus')}</h2>
+                    <h2 id="course-lifecycle-heading" ref={lifecycleHeading} tabIndex={-1}>
+                      {t('administration.courseStatus')}
+                    </h2>
                   </div>
                   <p>{t('administration.statusHint')}</p>
                   {hasTranscriptNotice && (
@@ -1059,16 +1102,34 @@ export function CourseEditorView({
                       {t('administration.transcriptsPending')}
                     </output>
                   )}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    isDisabled={
-                      lifecyclePending || form.formState.isSubmitting || form.formState.isDirty
+                  <ConfirmActionDialog
+                    trigger={
+                      course.status === 'published' ? (
+                        <Button type="button" variant="secondary" isDisabled={lifecycleDisabled}>
+                          {transitionLabel}
+                        </Button>
+                      ) : null
                     }
-                    onPress={() => void transition()}
-                  >
-                    {transitionLabel}
-                  </Button>
+                    triggerDisabled={lifecycleDisabled}
+                    title={t('confirmAction.archiveCourse', { title: course.title })}
+                    consequence={t('confirmAction.archiveCourseConsequence')}
+                    confirmLabel={t('administration.archive')}
+                    onConfirm={transition}
+                    formatError={formatError}
+                    fallbackFocus={lifecycleHeading}
+                  />
+                  {course.status !== 'published' && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      ref={directTransitionButton}
+                      isDisabled={!lifecyclePending && lifecycleFormDisabled}
+                      {...(lifecyclePending ? { 'aria-disabled': true } : {})}
+                      onPress={() => void transitionDirect()}
+                    >
+                      {transitionLabel}
+                    </Button>
+                  )}
                   {form.formState.isDirty && (
                     <p className="admin-price-note">{t('administration.saveBeforeStatusChange')}</p>
                   )}

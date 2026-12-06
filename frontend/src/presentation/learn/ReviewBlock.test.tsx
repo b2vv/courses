@@ -279,6 +279,26 @@ const blockProps = {
   onDelete: async () => {},
 };
 
+test('retries the own-review read during a write refusal and then offers delete', async () => {
+  let reads = 0;
+  const { rerender } = render(
+    <ReviewBlock
+      {...blockProps}
+      canWrite={false}
+      ownError
+      onRetryOwn={() => {
+        reads += 1;
+      }}
+    />,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Спробувати ще раз' }));
+  expect(reads).toBe(1);
+  rerender(<ReviewBlock {...blockProps} canWrite={false} own={{ review, eligibility: 'ok' }} />);
+  expect(screen.getByRole('button', { name: 'Видалити' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Редагувати' })).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
 test.each([
   ['saved', 'Відгук збережено, але не вдалося його показати'],
   ['deleted', 'Відгук видалено, але не вдалося оновити панель'],

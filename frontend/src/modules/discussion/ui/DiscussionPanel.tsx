@@ -6,13 +6,14 @@ import type {
   DiscussionPage,
   PublishDiscussionInput,
 } from '../domain/discussion';
-import { Button, TextArea } from '../../../presentation/ui';
+import { Button, ConfirmActionDialog, TextArea } from '../../../presentation/ui';
 import { formatDate, formatTimestamp } from '../../../presentation/format-timestamp';
 
 type DiscussionPanelProps = {
   readonly page: DiscussionPage | undefined;
   readonly error?: DiscussionErrorCode;
   readonly isLoading: boolean;
+  readonly emailUnverified?: boolean;
   readonly isRefreshing?: boolean;
   readonly isRefreshError?: boolean;
   readonly isNextPageError?: boolean;
@@ -34,6 +35,7 @@ type FocusTarget = {
   action?: 'reply' | 'edit';
   fallbackId?: string;
   fromComposer?: boolean;
+  fromDeleteDialog?: boolean;
 };
 
 function moment(position: number) {
@@ -89,6 +91,7 @@ type CardProps = Pick<
   | 'onUpdate'
   | 'onRemove'
   | 'onReport'
+  | 'emailUnverified'
   | 'isCommentRemoved'
   | 'isCommentPending'
 > & {
@@ -105,28 +108,16 @@ function CommentCard(props: CardProps) {
   const { t, i18n } = useTranslation();
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const [body, setBody] = useState('');
   const [replyBody, setReplyBody] = useState('');
   const [reported, setReported] = useState(false);
   const reply = useWrite();
   const edit = useWrite();
-  const remove = useWrite();
   const report = useWrite();
-  const removeButton = useRef<HTMLButtonElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const restoringRemoveFocus = useRef(false);
   const removed = comment.removed || props.isCommentRemoved?.(comment.id) === true;
-  const busy = props.isCommentPending?.(comment.id) === true || edit.pending || remove.pending;
+  const busy = props.isCommentPending?.(comment.id) === true || edit.pending;
   const position = comment.positionMs;
-
-  useLayoutEffect(() => {
-    if (confirming) cancelButton.current?.focus();
-    else if (restoringRemoveFocus.current) {
-      restoringRemoveFocus.current = false;
-      removeButton.current?.focus();
-    }
-  }, [confirming]);
 
   return (
     <li className="discussion-thread">
@@ -191,105 +182,94 @@ function CommentCard(props: CardProps) {
             {removed ? t('learn.discussion.removed') : (comment.body ?? '')}
           </p>
         )}
-        {!removed && (
-          <>
-            <div className="discussion-actions">
-              {confirming ? (
-                <>
-                  <p>{t('learn.discussion.confirmRemove')}</p>
-                  <Button
-                    variant="danger"
-                    isPending={busy}
-                    onPress={() => {
-                      const nextId = props.nextComment(comment.id);
-                      void remove.run(
-                        () => props.onRemove(comment.id),
-                        () => {
-                          setConfirming(false);
-                          onWritten({
-                            id: comment.id,
-                            ...(nextId === undefined ? {} : { fallbackId: nextId }),
-                          });
-                        },
-                      );
-                    }}
-                  >
-                    {t('learn.discussion.remove')}
-                  </Button>
-                  <Button
-                    ref={cancelButton}
-                    variant="secondary"
-                    className="ui-button--quiet"
-                    isPending={busy}
-                    onPress={() => {
-                      restoringRemoveFocus.current = true;
-                      setConfirming(false);
-                      remove.clearError();
-                    }}
-                  >
-                    {t('common.cancel')}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {canReply && (
-                    <Button
-                      variant="secondary"
-                      className="ui-button--quiet"
-                      data-comment-action="reply"
-                      aria-expanded={replying}
-                      isPending={busy}
-                      onPress={() => setReplying((value) => !value)}
-                    >
-                      {t('learn.discussion.reply')}
-                    </Button>
-                  )}
-                  {comment.canEdit && (
-                    <Button
-                      variant="secondary"
-                      className="ui-button--quiet"
-                      data-comment-action="edit"
-                      isPending={busy}
-                      onPress={() => {
-                        setBody(comment.body ?? '');
-                        edit.clearError();
-                        setEditing(true);
-                      }}
-                    >
-                      {t('learn.discussion.edit')}
-                    </Button>
-                  )}
-                  {comment.canRemove && (
-                    <Button
-                      ref={removeButton}
-                      variant="secondary"
-                      className="ui-button--quiet"
-                      isPending={busy}
-                      onPress={() => setConfirming(true)}
-                    >
+        {(!removed || confirmingRemoval) && (
+          <div className="discussion-actions">
+            {!removed && canReply && (
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                data-comment-action="reply"
+                aria-expanded={replying}
+                isPending={busy}
+                onPress={() => setReplying((value) => !value)}
+              >
+                {t('learn.discussion.reply')}
+              </Button>
+            )}
+            {!removed && comment.canEdit && (
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                data-comment-action="edit"
+                isPending={busy}
+                onPress={() => {
+                  setBody(comment.body ?? '');
+                  edit.clearError();
+                  setEditing(true);
+                }}
+              >
+                {t('learn.discussion.edit')}
+              </Button>
+            )}
+            {((!removed && comment.canRemove) || confirmingRemoval) && (
+              <ConfirmActionDialog
+                trigger={
+                  removed ? null : (
+                    <Button variant="secondary" className="ui-button--quiet" isPending={busy}>
                       {t('learn.discussion.remove')}
                     </Button>
-                  )}
-                  {onReport !== undefined && !comment.canEdit && (
-                    <Button
-                      variant="secondary"
-                      className="ui-button--quiet"
-                      isPending={busy || report.pending}
-                      isDisabled={reported}
-                      onPress={() =>
-                        void report.run(
-                          () => onReport(comment.id),
-                          () => setReported(true),
-                        )
-                      }
-                    >
-                      {reported ? t('learn.discussion.reported') : t('learn.discussion.report')}
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-            <WriteError error={remove.error} />
+                  )
+                }
+                triggerDisabled={busy}
+                title={t('learn.discussion.confirmRemove')}
+                consequence={t('learn.discussion.removeConsequence')}
+                confirmLabel={t('learn.discussion.remove')}
+                onConfirm={async () => {
+                  const nextId = props.nextComment(comment.id);
+                  // The acknowledgement can hide the trigger before the refresh finishes.
+                  setConfirmingRemoval(true);
+                  try {
+                    const request = props.onRemove(comment.id);
+                    if (request === undefined) throw new Error('dependency_unavailable');
+                    await request;
+                    onWritten({
+                      id: comment.id,
+                      ...(nextId === undefined ? {} : { fallbackId: nextId }),
+                      fromDeleteDialog: true,
+                    });
+                  } finally {
+                    setConfirmingRemoval(false);
+                  }
+                }}
+                formatError={(failure) => {
+                  const code =
+                    failure instanceof Error ? failure.message : 'dependency_unavailable';
+                  return t(`learn.discussion.errors.${code}`, {
+                    defaultValue: t('learn.discussion.errors.generic'),
+                  });
+                }}
+              />
+            )}
+            {!removed && !props.emailUnverified && onReport !== undefined && !comment.canEdit && (
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                isPending={busy || report.pending}
+                isDisabled={reported}
+                onPress={() =>
+                  void report.run(
+                    () => onReport(comment.id),
+                    () => setReported(true),
+                  )
+                }
+              >
+                {reported ? t('learn.discussion.reported') : t('learn.discussion.report')}
+              </Button>
+            )}
+          </div>
+        )}
+        {!removed && (
+          <>
             <WriteError error={report.error} report />
             {canReply && replying && (
               <form
@@ -380,27 +360,36 @@ export function DiscussionPanel(props: DiscussionPanelProps) {
       props.isRefreshing
     )
       return;
-    handledFocusTarget.current = focusTarget;
-    const active = document.activeElement;
-    const lostPanelFocus = active === document.body && lastFocused.current?.isConnected === false;
-    if (panel.current?.contains(active) || lostPanelFocus) {
-      const list = cards();
-      const card = list.find((item) => item.dataset.commentId === focusTarget.id);
-      const action =
-        focusTarget.action &&
-        card?.querySelector<HTMLElement>(`[data-comment-action="${focusTarget.action}"]`);
-      const fallback = list.find((item) => item.dataset.commentId === focusTarget.fallbackId);
-      if (props.isRefreshError && warning.current !== null) {
-        failedFocusTarget.current = focusTarget;
-        warning.current.focus();
-      } else {
-        (action || card || fallback || heading.current)?.focus();
+    const restoreFocus = () => {
+      handledFocusTarget.current = focusTarget;
+      const active = document.activeElement;
+      const lostPanelFocus = active === document.body && lastFocused.current?.isConnected === false;
+      const lostDialogFocus = focusTarget.fromDeleteDialog && active === document.body;
+      if (panel.current?.contains(active) || lostPanelFocus || lostDialogFocus) {
+        const list = cards();
+        const card = list.find((item) => item.dataset.commentId === focusTarget.id);
+        const action =
+          focusTarget.action &&
+          card?.querySelector<HTMLElement>(`[data-comment-action="${focusTarget.action}"]`);
+        const fallback = list.find((item) => item.dataset.commentId === focusTarget.fallbackId);
+        if (props.isRefreshError && warning.current !== null) {
+          failedFocusTarget.current = focusTarget;
+          warning.current.focus();
+        } else {
+          (action || card || fallback || heading.current)?.focus();
+        }
       }
+      // React Aria must keep a focused Publish button focusable until the target receives focus.
+      queueMicrotask(() =>
+        setFocusTarget((current) => (current === focusTarget ? undefined : current)),
+      );
+    };
+    if (focusTarget.fromDeleteDialog) {
+      // Wait for React Aria to release modal containment before moving focus into the list.
+      const frame = requestAnimationFrame(restoreFocus);
+      return () => cancelAnimationFrame(frame);
     }
-    // React Aria must keep a focused Publish button focusable until the target receives focus.
-    queueMicrotask(() =>
-      setFocusTarget((current) => (current === focusTarget ? undefined : current)),
-    );
+    restoreFocus();
   }, [focusTarget, props.isRefreshing, props.isRefreshError]);
 
   const retry = async () => {
@@ -417,57 +406,59 @@ export function DiscussionPanel(props: DiscussionPanelProps) {
       <h2 id="discussion-heading" tabIndex={-1} ref={heading}>
         {t('learn.discussion.heading')}
       </h2>
-      <form
-        className="discussion-compose"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (body.trim() === '') return;
-          void publish.run(
-            () => props.onPublish({ body, positionMs: position }),
-            (comment) => {
-              setBody('');
-              setPosition(null);
-              setFocusTarget({ id: comment.id, fromComposer: true });
-            },
-          );
-        }}
-      >
-        <TextArea
-          label={t('learn.discussion.form.body')}
-          value={body}
-          onChange={setBody}
-          placeholder={t('learn.discussion.form.prompt')}
-          isReadOnly={publish.pending}
-        />
-        <div className="discussion-compose-actions">
-          {(position !== null || onSeek !== undefined) && (
-            <div className={position === null ? undefined : 'discussion-moment'}>
-              {position !== null && (
-                <span>{t('learn.discussion.form.attached', { time: moment(position) })}</span>
-              )}
-              <Button
-                variant="secondary"
-                className="ui-button--quiet"
-                isPending={publish.pending}
-                onPress={() => setPosition(position === null ? props.positionMs : null)}
-              >
-                {position === null
-                  ? t('learn.discussion.form.currentMoment', { time: moment(props.positionMs) })
-                  : t('learn.discussion.form.removeMoment')}
-              </Button>
-            </div>
-          )}
-          <Button
-            className="discussion-publish"
-            isPending={publish.pending || focusTarget?.fromComposer === true}
-            isDisabled={body.trim() === '' && focusTarget?.fromComposer !== true}
-            type="submit"
-          >
-            {t('learn.discussion.publish')}
-          </Button>
-        </div>
-        <WriteError error={publish.error} />
-      </form>
+      {!props.emailUnverified && (
+        <form
+          className="discussion-compose"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (body.trim() === '') return;
+            void publish.run(
+              () => props.onPublish({ body, positionMs: position }),
+              (comment) => {
+                setBody('');
+                setPosition(null);
+                setFocusTarget({ id: comment.id, fromComposer: true });
+              },
+            );
+          }}
+        >
+          <TextArea
+            label={t('learn.discussion.form.body')}
+            value={body}
+            onChange={setBody}
+            placeholder={t('learn.discussion.form.prompt')}
+            isReadOnly={publish.pending}
+          />
+          <div className="discussion-compose-actions">
+            {(position !== null || onSeek !== undefined) && (
+              <div className={position === null ? undefined : 'discussion-moment'}>
+                {position !== null && (
+                  <span>{t('learn.discussion.form.attached', { time: moment(position) })}</span>
+                )}
+                <Button
+                  variant="secondary"
+                  className="ui-button--quiet"
+                  isPending={publish.pending}
+                  onPress={() => setPosition(position === null ? props.positionMs : null)}
+                >
+                  {position === null
+                    ? t('learn.discussion.form.currentMoment', { time: moment(props.positionMs) })
+                    : t('learn.discussion.form.removeMoment')}
+                </Button>
+              </div>
+            )}
+            <Button
+              className="discussion-publish"
+              isPending={publish.pending || focusTarget?.fromComposer === true}
+              isDisabled={body.trim() === '' && focusTarget?.fromComposer !== true}
+              type="submit"
+            >
+              {t('learn.discussion.publish')}
+            </Button>
+          </div>
+          <WriteError error={publish.error} />
+        </form>
+      )}
       {isLoading && <output>{t('learn.discussion.loading')}</output>}
       {!isLoading && error !== undefined && (
         <div className="discussion-warning" role="alert" tabIndex={-1} ref={warning}>
@@ -500,7 +491,7 @@ export function DiscussionPanel(props: DiscussionPanelProps) {
               {...props}
               comment={thread.root}
               replies={thread.replies}
-              canReply
+              canReply={!props.emailUnverified}
               onWritten={setFocusTarget}
               nextComment={nextComment}
             />

@@ -371,6 +371,10 @@ test('Rt09 Rt21 Rt22 and report: report reaches the owner queue, owner has no re
     .filter({ hasText: `Moderation 0 ${runNamespace}` })
     .getByRole('button', { name: 'Зняти' })
     .click();
+  await adminPage
+    .getByRole('dialog', { name: 'Зняти відгук?', exact: true })
+    .getByRole('button', { name: 'Зняти', exact: true })
+    .click();
   // Wait for the removal to land before reading the public page (navigating at once could race it).
   await expect(
     adminPage

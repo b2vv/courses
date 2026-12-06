@@ -222,6 +222,10 @@ test('reordering a section by keyboard keeps focus on its control, and the edito
   expect(violations).toEqual([]);
 
   await sections.first().getByRole('button', { name: 'Видалити секцію' }).click();
+  await admin
+    .getByRole('dialog', { name: 'Видалити секцію?', exact: true })
+    .getByRole('button', { name: 'Видалити секцію', exact: true })
+    .click();
   await expect(sections).toHaveCount(1);
   await expect
     .poll(() => admin.evaluate(() => document.activeElement === document.body))
@@ -343,4 +347,48 @@ test('a saved but unpublished draft stays invisible to the member', async ({
 
   await adminContext.close();
   await studentContext.close();
+});
+
+test('an admin confirms material deletion and the material stays removed after reload', async ({
+  browser,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('baseURL is required');
+  const adminContext = await browser.newContext({ baseURL, storageState: authStatePath('admin') });
+  try {
+    const { courseId } = await createPublishedLesson(adminContext.request, baseURL, 'material');
+    const admin = await adminContext.newPage();
+    await admin.goto(`/admin/courses/${courseId}`);
+    const lessonsTab = admin.getByRole('tab', { name: 'Уроки', exact: true });
+    await lessonsTab.click();
+    const library = admin.getByRole('region', { name: 'Матеріали курсу', exact: true });
+    const label = 'Посібник для видалення';
+
+    await library.getByRole('button', { name: 'Додати матеріал', exact: true }).click();
+    await library.getByRole('textbox', { name: 'Назва матеріалу', exact: true }).fill(label);
+    await library
+      .getByRole('textbox', { name: 'Посилання', exact: true })
+      .fill('https://example.com/guide');
+    await library.getByRole('button', { name: 'Зберегти матеріал', exact: true }).click();
+    const material = library.getByRole('link', { name: label, exact: true });
+    await expect(material).toBeVisible();
+
+    await library
+      .getByRole('button', { name: `Видалити матеріал «${label}»`, exact: true })
+      .click();
+    const dialog = admin.getByRole('dialog', { name: 'Видалити матеріал?', exact: true });
+    await expect(dialog).toContainText(label);
+    await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const empty = library.getByText('Матеріалів ще немає.', { exact: true });
+    await expect(material).toHaveCount(0);
+    await expect(empty).toBeVisible();
+
+    await admin.reload();
+    await lessonsTab.click();
+    await expect(empty).toBeVisible();
+    await expect(material).toHaveCount(0);
+  } finally {
+    await adminContext.close();
+  }
 });

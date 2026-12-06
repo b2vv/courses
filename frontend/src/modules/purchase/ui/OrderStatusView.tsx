@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { CheckoutForm, PurchaseErrorCode, PurchaseOrder } from '../domain/purchase';
 import { formatPrice } from '../../../presentation/format-price';
 import { Button, Link } from '../../../presentation/ui';
-import { purchaseErrorKey } from './LockedLessonPanel';
+import { PurchaseErrorMessage } from './LockedLessonPanel';
 
 type OrderStatusViewProps = {
   readonly order: PurchaseOrder | undefined;
@@ -71,7 +71,9 @@ export function OrderStatusView({
     return (
       <section className="order-status" role="alert">
         <h1>{t('learn.purchase.title')}</h1>
-        <p>{t(`learn.purchase.errors.${purchaseErrorKey(error)}`)}</p>
+        <p>
+          <PurchaseErrorMessage code={error} />
+        </p>
         <Link href={courseHref}>{backLabel}</Link>
       </section>
     );
@@ -109,12 +111,12 @@ export function OrderStatusView({
       )}
       {checkoutError !== undefined && (
         <p className="locked-lesson-error" role="alert">
-          {t(`learn.purchase.errors.${purchaseErrorKey(checkoutError)}`)}
+          <PurchaseErrorMessage code={checkoutError} />
         </p>
       )}
       {retryError !== undefined && (
         <p className="locked-lesson-error" role="alert">
-          {t(`learn.purchase.errors.${purchaseErrorKey(retryError)}`)}
+          <PurchaseErrorMessage code={retryError} />
         </p>
       )}
     </section>

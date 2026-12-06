@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { adminCourseListKey } from '../app/composition/admin-queries';
+import { adminCourseListViewerKey } from '../app/composition/admin-queries';
 import { ensureRouteQuery } from '../app/composition/catalog-queries';
 import { sessionQueryKey } from '../app/composition/identity-queries';
 import { adminCourseQuery, adminListState, parseAdminSearch } from '../app/router/admin-search';
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/admin/')({
   loader: ({ context, deps, abortController }) =>
     ensureRouteQuery(
       context.queryClient,
-      context.admin.list(adminCourseQuery(deps)),
+      context.admin.list(adminCourseQuery(deps), context.adminActor),
       abortController.signal,
     ),
   head: ({ match }) => pageTitleHead(match.context.i18n, 'adminCourses'),
@@ -35,7 +35,7 @@ export const Route = createFileRoute('/admin/')({
 function AdminCourseListRoute() {
   const state = adminListState(Route.useSearch());
   const { admin, adminActor } = Route.useRouteContext();
-  const { data } = useSuspenseQuery(admin.list(adminCourseQuery(state)));
+  const { data } = useSuspenseQuery(admin.list(adminCourseQuery(state), adminActor));
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const deleteCourse = useMutation(admin.deleteListed(queryClient));
@@ -86,6 +86,9 @@ function AdminCourseListRoute() {
       }}
       onAuthenticationRequired={() => queryClient.setQueryData(sessionQueryKey, null)}
       createAction={<CourseCreateAction actor={adminActor} />}
+      canModerateCourse={(course) =>
+        adminActor.role === 'admin' || course.instructorId === adminActor.id
+      }
     />
   );
 }
@@ -106,9 +109,10 @@ function CourseCreateAction({ actor }: { actor: AuthenticatedUser }) {
   }
 
   async function findExisting(slug: string) {
-    await queryClient.invalidateQueries({ queryKey: adminCourseListKey });
+    const queryKey = adminCourseListViewerKey(actor);
+    await queryClient.invalidateQueries({ queryKey });
     return queryClient
-      .getQueriesData<AdminCoursePage>({ queryKey: adminCourseListKey })
+      .getQueriesData<AdminCoursePage>({ queryKey })
       .flatMap(([, page]) => page?.items ?? [])
       .find((course) => course.slug === slug)?.id;
   }

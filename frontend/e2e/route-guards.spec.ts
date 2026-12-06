@@ -33,7 +33,9 @@ test('anonymous protected roots and nested addresses preserve their return URL',
     await expect(page).toHaveURL((url) => {
       return url.pathname === '/login' && url.searchParams.get('returnTo') === route;
     });
-    await expect(page.getByRole('heading', { name: 'Вхід у кабінет' })).toBeVisible();
+    await expect(
+      page.getByRole('main').getByRole('heading', { level: 1, name: 'Увійдіть до CourseForge' }),
+    ).toBeVisible();
   }
 });
 
@@ -201,6 +203,53 @@ test.describe('with stored non-admin sessions', () => {
       await expect(page.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeVisible();
       expect(directoryRequests).toBe(0);
     });
+
+    for (const route of ['/admin/learners', '/admin/participant-reports', '/admin/refunds']) {
+      test(`QA5 refuses an instructor at ${route} without requesting its data`, async ({
+        page,
+      }) => {
+        let protectedRequests = 0;
+        page.on('request', (request) => {
+          if (new URL(request.url()).pathname === `/api/v1${route}`) protectedRequests += 1;
+        });
+
+        await page.goto(route);
+        await expect(page.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeVisible();
+        expect(protectedRequests).toBe(0);
+      });
+    }
+
+    for (const width of [390, 1280]) {
+      test(`QA3/QA5 instructor navigation works at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/admin');
+        await expect(page.getByRole('heading', { name: 'Курси' })).toBeVisible();
+        if (width === 390) await page.getByRole('button', { name: 'Основна навігація' }).click();
+        const adminNav = page.getByRole('navigation', { name: 'Адмінка' });
+        await expect(adminNav.getByRole('link', { name: 'Курси', exact: true })).toBeVisible();
+        for (const name of ['Учні', 'Скарги учасників', 'Повернення']) {
+          await expect(adminNav.getByRole('link', { name, exact: true })).toHaveCount(0);
+        }
+
+        await page.goto('/teach');
+        const title = 'Go: фундамент надійного бекенду';
+        const coursePath = '/teach/courses/10000000-0000-4000-8000-000000000001';
+        await expect(page.getByRole('heading', { name: 'Ваші курси' })).toBeVisible();
+        const course = page.getByRole('main').getByRole('link', { name: title });
+        await expect(course).toHaveAttribute('href', coursePath);
+        await course.click();
+        await expect(page).toHaveURL((url) => url.pathname === coursePath);
+        await expect(page.getByRole('heading', { name: 'Черга модерації' })).toBeVisible();
+        if (width === 390) await page.getByRole('button', { name: 'Основна навігація' }).click();
+        const teachNav = page.getByRole('navigation', { name: 'Кабінет викладача' });
+        await expect(teachNav.getByRole('link', { name: 'Учні' })).toHaveAttribute(
+          'href',
+          '/teach/learners',
+        );
+        await teachNav.getByRole('link', { name: 'Модерація' }).click();
+        await expect(page.getByRole('heading', { name: 'Ваші курси' })).toBeVisible();
+      });
+    }
   });
 
   test.describe('as a student', () => {

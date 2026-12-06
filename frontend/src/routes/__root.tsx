@@ -274,36 +274,32 @@ function Layout() {
                 : []),
             ],
           },
-          {
-            label: t('common.navGroupPeople'),
-            items: [
-              { to: '/admin/learners', label: t('common.navLearners'), icon: 'people' },
-              ...(canAdministerAccounts(viewer)
-                ? [
+          ...(canAdministerAccounts(viewer)
+            ? ([
+                {
+                  label: t('common.navGroupPeople'),
+                  items: [
+                    { to: '/admin/learners', label: t('common.navLearners'), icon: 'people' },
+                    { to: '/admin/users', label: t('adminUsers.title'), icon: 'accounts' },
+                  ],
+                },
+                {
+                  label: t('common.navModeration'),
+                  items: [
                     {
-                      to: '/admin/users',
-                      label: t('adminUsers.title'),
-                      icon: 'accounts' as const,
+                      to: '/admin/participant-reports',
+                      label: t('common.navParticipantReports'),
+                      icon: 'moderation',
                     },
-                  ]
-                : []),
-            ],
-          },
-          {
-            label: t('common.navModeration'),
-            items: [
-              {
-                to: '/admin/participant-reports',
-                label: t('common.navParticipantReports'),
-                icon: 'moderation',
-              },
-              {
-                to: '/admin/refunds',
-                label: t('common.navRefunds'),
-                icon: 'refunds',
-              },
-            ],
-          },
+                    {
+                      to: '/admin/refunds',
+                      label: t('common.navRefunds'),
+                      icon: 'refunds',
+                    },
+                  ],
+                },
+              ] satisfies AdminNavSection[])
+            : []),
         ];
     return (
       <div className="app-shell" data-surface="admin">

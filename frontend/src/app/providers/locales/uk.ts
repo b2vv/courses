@@ -56,6 +56,76 @@ export const uk = {
       navGroupPeople: 'Люди',
       navAnalytics: 'Аналітика',
     },
+    confirmAction: {
+      removeUnsavedCourseRowConsequence:
+        'Цей елемент і його незбережений вміст буде видалено з програми курсу.',
+      removeTranscriptLine: 'Видалити репліку {{line}} з транскрипту?',
+      removeTranscriptLineConsequence:
+        'Текст, часові позначки й посилання на матеріали цієї репліки буде видалено з редактора.',
+      discardTranscriptSnapshot: 'Відкинути копію транскрипту для відновлення?',
+      discardTranscriptSnapshotFailure:
+        'Не вдалося відкинути копію транскрипту для відновлення. Спробуйте ще раз.',
+      discardOwnTranscriptSnapshotFailure:
+        'Не вдалося відкинути копію транскрипту для відновлення. Спробуйте ще раз або закрийте це вікно, щоб залишити копію та продовжити редагування.',
+      discardTranscriptSnapshotConsequence:
+        'Запропоновані незбережені зміни буде відкинуто. Збережений транскрипт залишиться без змін.',
+      restoreTranscriptSnapshot: 'Замінити незбережені зміни транскрипту копією для відновлення?',
+      restoreTranscriptSnapshotConsequence:
+        'Копія замінить незбережені репліки в редакторі. Збережений транскрипт зміниться лише після збереження.',
+      loadTranscriptDraft: 'Замінити поточні репліки транскрипту згенерованою чернеткою?',
+      loadTranscriptDraftConsequence:
+        'Згенерована чернетка замінить репліки в редакторі. Збережений транскрипт зміниться лише після збереження.',
+      regenerateTranscriptDraft: 'Замінити згенеровану чернетку транскрипту?',
+      regenerateTranscriptDraftConsequence:
+        'Повторне розпізнавання замінить наявну згенеровану чернетку для цієї аудіодоріжки.',
+      abandonVideo: 'Скасувати завантаження відео «{{name}}»?',
+      abandonAudio: 'Скасувати завантаження аудіо «{{name}}»?',
+      abandonUploadConsequence:
+        'Уже завантажену частину буде видалено. Щоб використати цей файл, почніть нове завантаження.',
+      dismissCommentReports: 'Відхилити скарги на коментар від {{name}} в уроці «{{lesson}}»?',
+      dismissReviewReports: 'Відхилити скарги на відгук від {{name}}?',
+      dismissModerationReportConsequence:
+        'Скарги буде закрито й прибрано з черги модерації. Вміст, на який поскаржилися, залишиться без змін.',
+      resolveParticipantReport: 'Вирішити скаргу на учасника №{{id}}?',
+      resolveParticipantReportConsequence:
+        'Скарга щодо {{name}} у курсі «{{course}}» зникне з черги відкритих скарг. Доступ до курсу залишиться без змін.',
+      pending: 'Виконуємо дію…',
+      failure: 'Не вдалося виконати дію. Спробуйте ще раз.',
+      deleteUser: 'Видалити обліковий запис?',
+      deleteUserConsequence: '{{name}} ({{email}}) втратить доступ до цього облікового запису.',
+      delete: 'Видалити',
+      removeComment: 'Прибрати коментар?',
+      removeCommentConsequence:
+        'Коментар «{{excerpt}}» від {{name}} до уроку «{{lesson}}» буде приховано від учнів.',
+      removeReview: 'Зняти відгук?',
+      removeReviewConsequence:
+        'Відгук від {{name}} (оцінка {{stars}} із 5) буде приховано зі сторінки курсу.',
+      blockAuthor: 'Заблокувати автора «{{name}}» в обговореннях курсу?',
+      blockAuthorConsequence:
+        'До розблокування автор не зможе залишати коментарі чи відгуки до цього курсу.',
+      blockUser: 'Заблокувати обліковий запис «{{name}}»?',
+      blockUserConsequence:
+        'Поточні сеанси для {{email}} буде завершено. Вхід стане доступним після відновлення облікового запису.',
+      archiveCourse: 'Архівувати «{{title}}»?',
+      archiveCourseConsequence:
+        'Курс зникне з публічного каталогу. Зараховані учні збережуть доступ.',
+      removeColumn: 'Видалити колонку {{number}} із секції {{section}}?',
+      removeColumnConsequence: 'Цю колонку та її вміст буде видалено з чернетки.',
+      blockParticipant: 'Заблокувати учасника?',
+      blockParticipantConsequence:
+        '{{name}} ({{id}}) не зможе брати участь в обговореннях курсу до розблокування.',
+      refund: 'Позначити замовлення як повернене?',
+      refundConsequence:
+        'Замовлення {{id}} буде позначено як повернене й вилучено з черги очікування.',
+      recordRefund: 'Позначити як повернене',
+      decline: 'Відхилити повернення коштів?',
+      declineConsequence: 'Замовлення {{id}} зникне з черги очікування без повернення коштів.',
+      removeSection: 'Видалити секцію?',
+      removeSectionConsequence:
+        'Секцію {{number}} ({{type}}) та її вміст буде видалено з цієї чернетки.',
+      removeMaterial: 'Видалити матеріал?',
+      removeMaterialConsequence: '«{{label}}» буде видалено з матеріалів курсу.',
+    },
     home: {
       label: 'Практичне навчання для розробників',
       verifyEmailNotice: 'Ми надіслали лист. Підтвердіть пошту, щоб захистити обліковий запис.',
@@ -125,6 +195,7 @@ export const uk = {
       program: 'Програма курсу',
       preview: 'Безкоштовно',
       previewLesson: '{{title}} — безкоштовний урок',
+      lessonLocked: 'Закрито',
       learningTitle: 'Готові почати?',
       learningHint: 'Відкриємо перший незавершений урок за програмою курсу.',
       startLearning: 'Почати навчання',
@@ -141,7 +212,7 @@ export const uk = {
       member: 'Ви учасник',
       blocked: 'Обговорення обмежено',
       startLearning: 'Почати навчання',
-      blockedNote: 'Доступ до контенту відкрито, участь в обговореннях обмежено',
+      blockedNote: 'Матеріали курсу доступні. Коментувати й писати відгуки не можна.',
       progress: '{{percent}}% пройдено',
       progressLabel: 'Прогрес курсу',
       myLearning: {
@@ -261,7 +332,8 @@ export const uk = {
         enrollment_forbidden: 'Ви не можете записатися на цей курс.',
         course_already_owned: 'Ви вже маєте доступ до цього курсу.',
         course_not_found: 'Курс не знайдено.',
-        email_not_verified: 'Підтвердіть пошту, щоб записатися на курс.',
+        email_not_verified:
+          'Підтвердіть пошту, щоб записатися на курс. Скористайтеся посиланням у листі для підтвердження.',
         admin_not_learner: 'Адміністратори не є слухачами й не можуть записуватися на курси.',
         invalid_request: 'Не вдалося виконати дію. Спробуйте ще раз.',
         authentication_required: 'Увійдіть, щоб продовжити.',
@@ -337,6 +409,10 @@ export const uk = {
       lessons_other: '{{count}} уроку',
     },
     learn: {
+      contributionsNeedVerifiedEmail:
+        'Підтвердьте електронну пошту, щоб залишити коментар або відгук.',
+      contributionsUnavailable:
+        'Коментарі та відгуки недоступні, бо ви більше не маєте доступу до цього уроку.',
       previewRecovery: {
         changed: 'Програма курсу змінилася',
         unavailable: 'Курс більше недоступний',
@@ -383,7 +459,8 @@ export const uk = {
           notPurchasable: 'Цей курс зараз не можна купити.',
           notFound: 'Замовлення не знайдено.',
           checkoutAlreadyOpened: 'Ця спроба оплати вже відкрита. Створюємо нову спробу…',
-          emailNotVerified: 'Підтвердіть пошту, щоб купити курс.',
+          emailNotVerified:
+            'Підтвердіть пошту, щоб купити курс. Скористайтеся посиланням у листі для підтвердження.',
           adminNotLearner: 'Адміністратори не можуть купувати курси.',
         },
       },
@@ -420,6 +497,7 @@ export const uk = {
         edit: 'Змінити',
         remove: 'Видалити',
         confirmRemove: 'Видалити коментар?',
+        removeConsequence: 'Цей коментар буде видалено з обговорення.',
         refreshError: 'Обговорення не оновилось',
         nextPageError: 'Не вдалося завантажити інші коментарі.',
         seek: 'Перейти до {{time}}',
@@ -508,6 +586,45 @@ export const uk = {
       },
     },
     teach: {
+      index: {
+        title: 'Ваші курси',
+        empty: 'У вас ще немає курсів.',
+        truncated_one: 'Показано перший {{count}} курс.',
+        truncated_few: 'Показано перші {{count}} курси.',
+        truncated_many: 'Показано перші {{count}} курсів.',
+        truncated_other: 'Показано перші {{count}} курсу.',
+        adminTitle: 'Модерація курсів',
+        adminDescription: 'Відкрийте список курсів в адмінці та виберіть «Модерація» біля курсу.',
+        adminCourses: 'Перейти до списку курсів',
+      },
+      workspace: {
+        loadError: 'Не вдалося завантажити робоче місце',
+        commentsTitle: 'Коментарі курсу',
+        commentsLoading: 'Завантажуємо коментарі…',
+        commentsEmpty: 'Коментарів у курсі ще немає.',
+        moderationTitle: 'Черга модерації',
+        moderationLoading: 'Завантажуємо чергу…',
+        moderationEmpty: 'Відкритих скарг немає.',
+        dismissCommentReports: 'Відхилити скарги',
+        removeComment: 'Прибрати коментар',
+        commentLabel: '{{author}}: {{body}}',
+        errors: {
+          load: 'Оновіть сторінку або спробуйте ще раз.',
+          comments: 'Не вдалося завантажити коментарі. Спробуйте ще раз.',
+          queue: 'Не вдалося завантажити чергу модерації. Спробуйте ще раз.',
+          action: 'Не вдалося виконати дію. Спробуйте ще раз.',
+          authentication_required: 'Сеанс завершився. Увійдіть ще раз.',
+          course_forbidden: 'У вас немає доступу до робочого місця цього курсу.',
+          course_not_found: 'Курс не знайдено.',
+          comment_forbidden: 'Ви не можете модерувати цей коментар.',
+          comment_not_found: 'Коментар не знайдено.',
+          review_moderation_forbidden: 'Ви не можете модерувати цей відгук.',
+          review_not_found: 'Відгук не знайдено.',
+          request_timeout: 'Час очікування минув. Спробуйте ще раз.',
+          request_cancelled: 'Запит скасовано. Спробуйте ще раз.',
+          dependency_unavailable: 'Сервіс тимчасово недоступний. Спробуйте ще раз.',
+        },
+      },
       lessons: {
         empty: 'Уроків ще немає.',
         loadError: 'Не вдалося завантажити уроки.',
@@ -690,6 +807,10 @@ export const uk = {
         empty: 'Реплік ще немає.',
         recovery: {
           resolveFirst: 'Спершу відновіть або відкиньте незбережені зміни',
+          resolveOrKeep: 'Відновіть або відкиньте копію чи залиште її й продовжте редагування.',
+          keepAndEdit: 'Залишити копію та продовжити редагування',
+          keptDescription:
+            'Копія залишилася на цьому пристрої. Наступна автоматична копія для відновлення може замінити її вашими новими змінами.',
           detachedLanguage: 'Незбережені рядки з іншої вкладки (мова: {{language}})',
           detachedUnknown: 'Незбережені рядки з іншої вкладки (мова невідома)',
           legacyLanguage: 'Незбережені рядки до появи вкладок (мова: {{language}})',
@@ -1285,9 +1406,9 @@ export const uk = {
       },
     },
     login: {
-      label: 'Кабінет студента',
-      title: 'Вхід у кабінет',
-      description: 'Введіть пошту та пароль, щоб продовжити навчання.',
+      label: 'Вхід',
+      title: 'Увійдіть до CourseForge',
+      description: 'Введіть пошту та пароль, щоб продовжити.',
       email: 'Електронна пошта',
       emailPlaceholder: 'you@example.com',
       password: 'Пароль',
@@ -1316,6 +1437,17 @@ export const uk = {
         submitting: 'Перевіряємо…',
       },
       error: {
+        email_taken: 'Ця пошта вже використовується.',
+        email_not_verified: 'Спершу підтвердіть пошту.',
+        weak_password: 'Пароль недостатньо надійний.',
+        password_unchanged: 'Новий пароль має відрізнятися.',
+        invalid_account_token: 'Посилання недійсне або вже використане.',
+        token_used: 'Посилання недійсне або вже використане.',
+        twofactor_already_enabled: 'Двофакторну автентифікацію вже ввімкнено.',
+        twofactor_not_enabled: 'Двофакторну автентифікацію не ввімкнено.',
+        invalid_email: 'Введіть дійсну електронну адресу.',
+        invalid_display_name: 'Перевірте введене ім’я.',
+        rate_limited: 'Забагато спроб входу. Спробуйте за хвилину.',
         invalid_credentials: 'Невірна пошта або пароль.',
         invalid_request: 'Не вдалося обробити запит. Перевірте введені дані.',
         origin_forbidden: 'Запит відхилено з міркувань безпеки. Оновіть сторінку.',
@@ -1360,6 +1492,7 @@ export const uk = {
       successTitle: 'Пошту підтверджено',
       success: 'Дякуємо. Ваш обліковий запис підтверджено.',
       expired: 'Посилання недійсне або вже використане.',
+      resendLink: 'Запросити новий лист для підтвердження',
       resend: 'Надіслати лист знову',
       resending: 'Надсилаємо…',
       resendAccepted:

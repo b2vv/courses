@@ -1,5 +1,5 @@
 import { describe, expect, it, rs } from '@rstest/core';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import type { RosterEntry } from '../../enrollment';
@@ -23,7 +23,7 @@ function renderRoster(overrides: Partial<ComponentProps<typeof CourseRoster>> = 
     isPending: false,
     onRetry: rs.fn(),
     onLoadMore: rs.fn(),
-    onBlock: rs.fn(),
+    onBlock: rs.fn(async () => {}),
     onUnblock: rs.fn(),
     onReportStudent: rs.fn(async () => {}),
     ...overrides,
@@ -36,8 +36,17 @@ describe('CourseRoster', () => {
   it('renders an accessible 0% progress row and blocks an active participant', async () => {
     const roster = renderRoster();
     expect(screen.getByRole('progressbar', { name: '0% пройдено' })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Заблокувати' }));
+    const trigger = screen.getByRole('button', { name: 'Заблокувати' });
+    const dialog = () => screen.getByRole('dialog', { name: 'Заблокувати учасника?' });
+    await userEvent.click(trigger);
+    expect(dialog().textContent).toContain(active.displayName);
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+    expect(roster.onBlock).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await userEvent.click(trigger);
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Заблокувати' }));
     expect(roster.onBlock).toHaveBeenCalledWith(active.userId);
+    expect(roster.onBlock).toHaveBeenCalledTimes(1);
   });
 
   it('anonymizes a missing display name and offers unblock for a blocked participant', async () => {

@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EnrollmentQueryError } from '../../../app/composition/enrollment-queries';
 import type { RefundOutcome, RefundQueueItem, RefundStateFilter } from '../../enrollment';
-import { Button, Dialog, PageHeader, SegmentedControl } from '../../../presentation/ui';
+import {
+  Button,
+  ConfirmActionDialog,
+  Dialog,
+  PageHeader,
+  SegmentedControl,
+} from '../../../presentation/ui';
 
 const stateFilters: readonly RefundStateFilter[] = ['all', 'pending', 'refunded', 'declined'];
 
@@ -25,8 +31,6 @@ type RefundQueueProps = {
   readonly state: RefundStateFilter;
   readonly isLoading: boolean;
   readonly error: unknown;
-  readonly refundPending: boolean;
-  readonly declinePending: boolean;
   readonly revokePending: boolean;
   readonly onFilterChange: (state: RefundStateFilter) => void;
   readonly onRetry: () => void;
@@ -65,8 +69,6 @@ export function RefundQueue({
   state,
   isLoading,
   error,
-  refundPending,
-  declinePending,
   revokePending,
   onFilterChange,
   onRetry,
@@ -78,15 +80,7 @@ export function RefundQueue({
   const [actedOrderId, setActedOrderId] = useState<string>();
   const [actionError, setActionError] = useState<string>();
 
-  async function settle(item: RefundQueueItem, action: (orderId: string) => Promise<void>) {
-    setActedOrderId(item.orderId);
-    setActionError(undefined);
-    try {
-      await action(item.orderId);
-    } catch (actionFailure) {
-      setActionError(errorKey(actionFailure));
-    }
-  }
+  const queue = useRef<HTMLElement>(null);
   async function revoke(item: RefundQueueItem, close: () => void) {
     setActedOrderId(item.orderId);
     setActionError(undefined);
@@ -101,7 +95,13 @@ export function RefundQueue({
   const pendingCount = items.length;
 
   return (
-    <section aria-labelledby="refunds-heading" className="admin-user-list" data-surface="admin">
+    <section
+      aria-labelledby="refunds-heading"
+      className="admin-user-list"
+      data-surface="admin"
+      ref={queue}
+      tabIndex={-1}
+    >
       <PageHeader
         eyebrow={t('enrollment.refunds.eyebrow')}
         title={t('enrollment.refunds.title')}
@@ -254,19 +254,32 @@ export function RefundQueue({
                       revoking access does not settle the refund, and settling leaves the grant. */}
                   {item.outcome === null ? (
                     <div className="admin-queue-actions">
-                      <Button
-                        isPending={acted && refundPending}
-                        onPress={() => void settle(item, onRefund)}
-                      >
-                        {t('enrollment.refunds.refund')}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        isPending={acted && declinePending}
-                        onPress={() => void settle(item, onDecline)}
-                      >
-                        {t('enrollment.refunds.decline')}
-                      </Button>
+                      <ConfirmActionDialog
+                        trigger={<Button>{t('enrollment.refunds.refund')}</Button>}
+                        title={t('confirmAction.refund')}
+                        consequence={t('confirmAction.refundConsequence', { id: item.orderId })}
+                        confirmLabel={t('confirmAction.recordRefund')}
+                        onConfirm={() => {
+                          setActionError(undefined);
+                          return onRefund(item.orderId);
+                        }}
+                        formatError={(failure) => t(`enrollment.errors.${errorKey(failure)}`)}
+                        fallbackFocus={queue}
+                      />
+                      <ConfirmActionDialog
+                        trigger={
+                          <Button variant="secondary">{t('enrollment.refunds.decline')}</Button>
+                        }
+                        title={t('confirmAction.decline')}
+                        consequence={t('confirmAction.declineConsequence', { id: item.orderId })}
+                        confirmLabel={t('enrollment.refunds.decline')}
+                        onConfirm={() => {
+                          setActionError(undefined);
+                          return onDecline(item.orderId);
+                        }}
+                        formatError={(failure) => t(`enrollment.errors.${errorKey(failure)}`)}
+                        fallbackFocus={queue}
+                      />
                       {/* Revoke only for a live grant (active/blocked). When access is gone or
                           already revoked, the backend would refuse — so the control is hidden. */}
                       {item.membershipState === 'active' || item.membershipState === 'blocked' ? (

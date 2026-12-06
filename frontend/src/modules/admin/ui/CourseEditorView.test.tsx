@@ -1,3 +1,7 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, rstest } from '@rstest/core';
 import { QueryClient } from '@tanstack/react-query';
@@ -203,6 +207,9 @@ describe('course editor', () => {
     expect(within(summary).queryByRole('link', { name: 'Title' })).toBeNull();
     await browser.click(screen.getByRole('tab', { name: 'Lessons' }));
     await browser.click(screen.getByRole('button', { name: 'Delete module 1' }));
+    await browser.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm module deletion' }),
+    );
     expect(within(summary).getAllByRole('link')).toHaveLength(1);
     expect(saves).toBe(0);
   });
@@ -243,6 +250,109 @@ describe('course editor', () => {
     expect(deleted).toEqual([tree]);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('confirms Archive, restores focus on cancel, and leaves Restore direct', async () => {
+    const browser = userEvent.setup();
+    const statuses: CourseTree['status'][] = [];
+    function Editor() {
+      const [course, setCourse] = useState<CourseTree>({ ...tree, status: 'published' });
+      return (
+        <CourseEditorView
+          course={course}
+          actor={admin}
+          ownerOptions={null}
+          onSave={async (current) => current}
+          onTransition={async (current, status) => {
+            statuses.push(status);
+            const updated = { ...current, status };
+            setCourse(updated);
+            return updated;
+          }}
+          onDelete={async () => {}}
+          onAuthenticationRequired={() => {}}
+        />
+      );
+    }
+    render(
+      <I18nProvider instance={createI18n('en')}>
+        <Editor />
+      </I18nProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Archive' });
+    const dialog = () => screen.getByRole('dialog', { name: 'Archive “Go basics”?' });
+    await browser.click(trigger);
+    expect(dialog().textContent).toContain('Enrolled learners keep access.');
+    expect(statuses).toEqual([]);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(statuses).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await browser.click(trigger);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Archive' }));
+    expect(statuses).toEqual(['archived']);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Course status' })),
+    );
+    await browser.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(statuses).toEqual(['archived', 'published']);
+  });
+
+  it.each([
+    { status: 'archived', label: 'Restore' },
+    { status: 'draft', label: 'Publish' },
+  ] satisfies ReadonlyArray<{ status: CourseTree['status']; label: string }>)(
+    'keeps $label focus while pending and moves it to Course status after success',
+    async ({ status, label }) => {
+      const browser = userEvent.setup();
+      const statuses: CourseTree['status'][] = [];
+      let finish!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      function Editor() {
+        const [course, setCourse] = useState<CourseTree>({ ...tree, status });
+        return (
+          <CourseEditorView
+            course={course}
+            actor={admin}
+            ownerOptions={null}
+            onSave={async (current) => current}
+            onTransition={async (current, next) => {
+              statuses.push(next);
+              await pending;
+              const published = { ...current, status: next };
+              setCourse(published);
+              return published;
+            }}
+            onDelete={async () => {}}
+            onAuthenticationRequired={() => {}}
+          />
+        );
+      }
+      render(
+        <I18nProvider instance={createI18n('en')}>
+          <Editor />
+        </I18nProvider>,
+      );
+
+      const button = screen.getByRole('button', { name: label });
+      act(() => button.focus());
+      await browser.keyboard('{Enter}');
+      expect(statuses).toEqual(['published']);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(document.activeElement).toBe(button);
+      await browser.keyboard('{Enter}');
+      expect(statuses).toEqual(['published']);
+      expect(document.activeElement).toBe(button);
+
+      finish();
+      expect(await screen.findByRole('button', { name: 'Archive' })).toBeTruthy();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Course status' })),
+      );
+    },
+  );
 
   it('routes a loaded draft to only its lesson transcript editor', async () => {
     const browser = userEvent.setup();
@@ -352,6 +462,9 @@ describe('course editor', () => {
     expect(secondEditor.queryByText('A recognized draft is ready')).toBeNull();
 
     await browser.click(firstEditor.getByRole('button', { name: 'Load the draft' }));
+    await browser.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Load the draft' }),
+    );
     expect(firstEditor.getByDisplayValue('Loaded')).toBeTruthy();
     expect(secondEditor.getByDisplayValue('Second old')).toBeTruthy();
     expect(firstEditor.queryByDisplayValue('First old')).toBeNull();
@@ -1532,20 +1645,29 @@ describe('U4 row actions', () => {
   );
 
   it.each(['lesson', 'module'] as const)('Ux10 unsaved %s removes immediately', async (kind) => {
-    const { user } = await fixture(1, 0);
+    const { user } = await fixture(0, 0);
+    await user.click(screen.getByRole('button', { name: 'Add module' }));
     if (kind === 'lesson')
       await user.click(screen.getByRole('button', { name: 'Add lesson to module 1' }));
-    await user.click(
-      screen.getByRole('button', {
-        name: kind === 'lesson' ? 'Delete lesson 1 in module 1' : 'Delete module 1',
-      }),
+    const noun = kind === 'lesson' ? 'lesson' : 'module';
+    const label = kind === 'lesson' ? 'Delete lesson 1 in module 1' : 'Delete module 1';
+    const field = kind === 'lesson' ? 'Lesson 1 title in module 1' : 'Module 1 title';
+    const trigger = screen.getByRole('button', { name: label });
+    await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(screen.getByRole('textbox', { name: field })).toBeTruthy();
+    const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await pressConfirmWithKeyboard(
+      user,
+      dialog.getByRole('button', { name: `Confirm ${noun} deletion` }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.queryByRole('textbox', {
-        name: kind === 'lesson' ? 'Lesson 1 title in module 1' : 'Module 1 title',
-      }),
-    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: field })).toBeNull();
+    const add = screen.getByRole('button', {
+      name: kind === 'lesson' ? 'Add lesson to module 1' : 'Add module',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
   it('Ux10 Ukrainian saved lesson confirmation keeps the row on cancel', async () => {
@@ -1579,6 +1701,13 @@ describe('U4 row actions', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm lesson deletion' }),
     );
     await user.click(screen.getByRole('button', { name: 'Delete module 1' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete module 1?' }));
+    expect(
+      dialog.getByText(
+        'This item and its unsaved contents will be removed from the course outline.',
+      ),
+    ).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Confirm module deletion' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Module 1 title' })).toBeNull();
   });

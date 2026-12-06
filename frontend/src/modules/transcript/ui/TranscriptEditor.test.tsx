@@ -1,5 +1,9 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { setImmediate } from 'node:timers/promises';
-import { Profiler } from 'react';
+import { Profiler, useState } from 'react';
 import { expect, test, rstest } from '@rstest/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,6 +47,12 @@ async function editor(
   );
   await act(async () => {});
   return view;
+}
+
+async function confirmTranscriptAction(label: string, confirmation = label) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirmation }));
 }
 
 type TranscriptEditorActionsSave = (
@@ -187,7 +197,17 @@ test('a line can be added and removed, and a document attached', async () => {
   const firstLine = screen.getAllByRole('listitem')[0];
   if (firstLine === undefined) throw new Error('the editor rendered no lines');
   fireEvent.click(within(firstLine).getByRole('checkbox', { name: 'Довідка' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Видалити репліку 2' }));
+  const user = userEvent.setup();
+  const trigger = screen.getByRole('button', { name: 'Видалити репліку 2' });
+  await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Видалити' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Додати репліку' })),
+  );
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Зберегти транскрипт' }));
@@ -499,18 +519,50 @@ test('a draft language is accepted when there is no saved transcript', async () 
 });
 
 test('accepting the draft offer replaces the lines and reports the offer as handled', async () => {
-  let handled = false;
-  await editor(async () => null, {
-    draftOffer: { segments: draftSegments, language: 'uk', updatedAt: '2026-09-24T00:00:00Z' },
-    onDraftOfferHandled: () => {
-      handled = true;
-    },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Завантажити чернетку' }));
+  const user = userEvent.setup();
+  const handled = rstest.fn();
+  const history = { key: 's4d-load-draft', store: createMemoryTranscriptHistory() };
+  function EditorWithDraftOffer() {
+    const [offered, setOffered] = useState(true);
+    return (
+      <TranscriptEditor
+        lessonId={lessonId}
+        language="uk"
+        history={history}
+        segments={segments}
+        documents={[]}
+        actions={{ save: async () => null }}
+        {...(offered
+          ? { draftOffer: { segments: draftSegments, language: 'uk', updatedAt: 'T1' } }
+          : {})}
+        onDraftOfferHandled={() => {
+          handled();
+          setOffered(false);
+        }}
+      />
+    );
+  }
+  render(<EditorWithDraftOffer />);
+  await act(async () => {});
+  const trigger = screen.getByRole('button', { name: 'Завантажити чернетку' });
+  await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await user.keyboard('{Enter}');
+  expect(handled).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox', { name: 'Текст репліки 1' })).toHaveProperty('value', 'Перша');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await pressConfirmWithKeyboard(
+    user,
+    dialog.getByRole('button', { name: 'Завантажити чернетку' }),
+  );
   expect((screen.getByLabelText('Текст репліки 1') as HTMLTextAreaElement).value).toBe(
     'Розпізнаний текст',
   );
-  expect(handled).toBe(true);
+  expect(handled).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Завантажити чернетку' })).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText('Текст репліки 1')),
+  );
 });
 
 test('a loaded draft snapshot keeps the loaded generation after regeneration', async () => {
@@ -531,7 +583,7 @@ test('a loaded draft snapshot keeps the loaded generation after regeneration', a
   );
 
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Завантажити чернетку' }));
+  await confirmTranscriptAction('Завантажити чернетку');
   fireEvent.change(screen.getByLabelText('Текст репліки 1'), {
     target: { value: 'Ручна правка після завантаження' },
   });
@@ -617,7 +669,9 @@ for (const legacy of [true, false]) {
       capturedAt: 1,
       language: 'fr',
     };
-    const clear = rstest.spyOn(store, 'clearIfVersion').mockRejectedValue(new Error('blocked'));
+    await store.write(snapshot);
+    await store.write(next);
+    const clear = rstest.spyOn(store, 'clearIfVersion').mockRejectedValueOnce(new Error('blocked'));
     await editor(async () => null, {
       instanceId: 'track:uk',
       fixedLanguage: true,
@@ -627,16 +681,81 @@ for (const legacy of [true, false]) {
         { instanceId: 'track:uk', legacy: false, snapshot: next },
       ],
     });
-    await screen.findByRole('heading', {
+    const heading = await screen.findByRole('heading', {
       name: legacy
         ? 'Незбережені рядки до появи вкладок (мова невідома)'
         : 'Незбережені рядки з іншої вкладки (мова невідома)',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
-    await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: fr)' });
+    const user = userEvent.setup();
+    const label = 'Не відновлювати';
+    const dialog = await openConfirmationWithKeyboard(
+      user,
+      screen.getByRole('button', { name: label }),
+      'Скасувати',
+    );
+    const confirm = dialog.getByRole('button', { name: label });
+    await pressConfirmWithKeyboard(user, confirm);
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      'Не вдалося відкинути копію транскрипту для відновлення. Спробуйте ще раз.',
+    );
+    expect(heading.isConnected).toBe(true);
+    expect(await store.read(key)).toEqual(snapshot);
     expect(clear).toHaveBeenCalledExactlyOnceWith(key, snapshot.revision);
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: fr)' });
+    expect(clear.mock.calls).toEqual([
+      [key, snapshot.revision],
+      [key, snapshot.revision],
+    ]);
+    expect(await store.read(key)).toBeNull();
+    expect(await store.read(next.key)).toEqual(next);
   });
 }
+
+test('detached recovery Keep advances after repeated keyboard discard failure', async () => {
+  const props = gapEditorProps();
+  const { key, store } = props.history;
+  const first = { ...gapSource(`${key}:track:gone-a`, 'First snapshot'), capturedAt: 2 };
+  const second = { ...gapSource(`${key}:track:gone-b`, 'Second snapshot'), language: 'fr' };
+  await store.write(first);
+  await store.write(second);
+  const clear = rstest.spyOn(store, 'clearIfVersion').mockRejectedValue(new Error('blocked'));
+  render(<TranscriptEditor {...props} detachedSnapshots={[first, second].map(detachedOffer)} />);
+
+  await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: uk)' });
+  const user = userEvent.setup();
+  const text = screen.getByRole('textbox', { name: 'Текст репліки 1' });
+  await user.type(text, '!');
+  const edited = `${firstSegment.text}!`;
+  expect(text).toHaveProperty('value', edited);
+
+  const label = 'Не відновлювати';
+  const discard = screen.getByRole('button', { name: label });
+  const dialog = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+  const confirm = dialog.getByRole('button', { name: label });
+  await pressConfirmWithKeyboard(user, confirm);
+  await dialog.findByRole('alert');
+  expect(document.activeElement).toBe(confirm);
+  await user.keyboard('{Enter}');
+  await dialog.findByRole('alert');
+  expect(clear.mock.calls).toEqual([
+    [first.key, first.revision],
+    [first.key, first.revision],
+  ]);
+
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(discard));
+  await user.tab();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Залишити копію та продовжити редагування' }),
+  );
+  await user.keyboard('{Enter}');
+  await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: fr)' });
+  expect(text).toHaveProperty('value', edited);
+  expect(await store.read(first.key)).toEqual(first);
+  expect(await store.read(second.key)).toEqual(second);
+});
 
 test('MS3b fix 1 / M3-R6 Restore A then B saves only B and offers A again', async () => {
   const store = createMemoryTranscriptHistory();
@@ -669,7 +788,8 @@ test('MS3b fix 1 / M3-R6 Restore A then B saves only B and offers A again', asyn
     })),
   });
   fireEvent.click(await screen.findByRole('button', { name: 'Відновити зміни' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Відновити зміни' }));
+  expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'A');
+  await confirmTranscriptAction('Відновити зміни');
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'B');
   fireEvent.click(screen.getByRole('button', { name: 'Зберегти транскрипт' }));
   await screen.findByText('Транскрипт збережено.');
@@ -848,11 +968,9 @@ for (const resolution of ['restore', 'discard'] as const) {
       expect(write).not.toHaveBeenCalled();
       expect(clear).not.toHaveBeenCalled();
       expect(await store.read(key)).toEqual(snapshot);
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: resolution === 'restore' ? 'Відновити зміни' : 'Не відновлювати',
-        }),
-      );
+      if (resolution === 'restore')
+        fireEvent.click(screen.getByRole('button', { name: 'Відновити зміни' }));
+      else await confirmTranscriptAction('Не відновлювати');
       const text = screen.getByLabelText('Текст репліки 1');
       expect(text).toHaveProperty('readOnly', false);
       expect(text).toHaveProperty('value', resolution === 'restore' ? storedLine.text : 'Перша');
@@ -918,11 +1036,11 @@ for (const outcome of ['snapshot', 'none', 'reject'] as const) {
     if (outcome === 'snapshot') {
       await expectRecoveryLocked(save);
       expect(await store.read(key)).toEqual(snapshot);
-      fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
+      await confirmTranscriptAction('Не відновлювати');
     }
     expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('readOnly', false);
     expect(screen.queryByText(recoveryLockHint)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Завантажити чернетку' }));
+    await confirmTranscriptAction('Завантажити чернетку');
     expect(handled).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty(
       'value',
@@ -1013,13 +1131,238 @@ test('MS3b fix2 / M3-R6 Discard without new edits retires only the discarded ver
   const write = rstest.spyOn(store, 'write');
   const props = { history: { key, store } };
   const view = await editor(async () => null, props);
-  fireEvent.click(await screen.findByRole('button', { name: 'Не відновлювати' }));
+  await screen.findByRole('button', { name: 'Не відновлювати' });
+  await confirmTranscriptAction('Не відновлювати');
   view.unmount();
   await editor(async () => null, props);
   expect(screen.queryByRole('button', { name: 'Відновити зміни' })).toBeNull();
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('readOnly', false);
   expect(write).not.toHaveBeenCalled();
   expect(await store.read(key)).toBeNull();
+});
+
+test('own recovery Discard awaits storage and can be retried with the keyboard', async () => {
+  const store = createMemoryTranscriptHistory();
+  const snapshot = {
+    key: 'author:own-discard-retry',
+    revision: crypto.randomUUID(),
+    capturedAt: 1,
+    expectedUpdatedAt: undefined,
+    lines: [storedLine],
+  };
+  await store.write(snapshot);
+  const retirement = deferred<boolean>();
+  const clear = rstest.spyOn(store, 'clearIfVersion').mockReturnValueOnce(retirement.promise);
+  render(
+    <I18nProvider instance={createI18n('en')}>
+      <TranscriptEditor
+        lessonId={lessonId}
+        language="en"
+        segments={segments}
+        documents={[]}
+        actions={{ save: async () => null }}
+        history={{ key: snapshot.key, store }}
+      />
+    </I18nProvider>,
+  );
+  const user = userEvent.setup();
+  const trigger = await screen.findByRole('button', { name: 'Discard' });
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+  const confirm = dialog.getByRole('button', { name: 'Discard' });
+  await pressConfirmWithKeyboard(user, confirm);
+  expect(confirm.getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(confirm);
+  expect(trigger.isConnected).toBe(true);
+  expect(await store.read(snapshot.key)).toEqual(snapshot);
+
+  await act(async () => retirement.reject(new Error('blocked')));
+  expect((await dialog.findByRole('alert')).textContent).toBe(
+    'Could not discard the transcript recovery snapshot. Try again, or close this dialog to keep the snapshot and continue editing.',
+  );
+  expect(trigger.isConnected).toBe(true);
+  expect(await store.read(snapshot.key)).toEqual(snapshot);
+  expect(clear).toHaveBeenCalledExactlyOnceWith(snapshot.key, snapshot.revision);
+  expect(document.activeElement).toBe(confirm);
+  await user.keyboard('{Enter}');
+  await waitFor(() => {
+    expect(trigger.isConnected).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  expect(clear.mock.calls).toEqual([
+    [snapshot.key, snapshot.revision],
+    [snapshot.key, snapshot.revision],
+  ]);
+  expect(await store.read(snapshot.key)).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Line 1 text')));
+});
+
+test.each([
+  {
+    locale: 'en' as const,
+    discard: 'Discard',
+    cancel: 'Cancel',
+    keep: 'Keep snapshot and continue editing',
+    restore: 'Restore changes',
+    text: 'Line 1 text',
+    save: 'Save the transcript',
+    saved: 'Transcript saved.',
+  },
+  {
+    locale: 'uk' as const,
+    discard: 'Не відновлювати',
+    cancel: 'Скасувати',
+    keep: 'Залишити копію та продовжити редагування',
+    restore: 'Відновити зміни',
+    text: 'Текст репліки 1',
+    save: 'Зберегти транскрипт',
+    saved: 'Транскрипт збережено.',
+  },
+])('own recovery can be kept after repeated keyboard discard failure ($locale)', async (copy) => {
+  const store = createMemoryTranscriptHistory();
+  const snapshot = {
+    key: 'author:own-discard-keep',
+    revision: crypto.randomUUID(),
+    capturedAt: 1,
+    expectedUpdatedAt: 'older-token',
+    lines: [storedLine],
+  };
+  await store.write(snapshot);
+  const write = rstest.spyOn(store, 'write');
+  const clear = rstest
+    .spyOn(store, 'clearIfVersion')
+    .mockRejectedValueOnce(new Error('blocked'))
+    .mockRejectedValueOnce(new Error('blocked'));
+  const save = rstest.fn<TranscriptEditorActionsSave>(async () => null);
+  const view = render(
+    <I18nProvider instance={createI18n(copy.locale)}>
+      <TranscriptEditor
+        lessonId={lessonId}
+        language={copy.locale}
+        expectedUpdatedAt="saved-token"
+        segments={segments}
+        documents={[]}
+        actions={{ save }}
+        history={{ key: snapshot.key, store }}
+      />
+    </I18nProvider>,
+  );
+  const user = userEvent.setup();
+  const discard = await screen.findByRole('button', { name: copy.discard });
+  const text = screen.getByRole('textbox', { name: copy.text });
+  expect(text).toHaveProperty('readOnly', true);
+  const dialog = await openConfirmationWithKeyboard(user, discard, copy.cancel);
+  const confirm = dialog.getByRole('button', { name: copy.discard });
+  await pressConfirmWithKeyboard(user, confirm);
+  await dialog.findByRole('alert');
+  expect(document.activeElement).toBe(confirm);
+  await user.keyboard('{Enter}');
+  await dialog.findByRole('alert');
+  expect(clear.mock.calls).toEqual([
+    [snapshot.key, snapshot.revision],
+    [snapshot.key, snapshot.revision],
+  ]);
+
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(discard));
+  const keep = screen.getByRole('button', { name: copy.keep });
+  await user.tab();
+  expect(document.activeElement).toBe(keep);
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(document.activeElement).toBe(text));
+  expect(text).toHaveProperty('readOnly', false);
+  expect(text).toHaveProperty('value', firstSegment.text);
+  const restore = screen.getByRole('button', { name: copy.restore });
+  expect(restore.getAttribute('aria-disabled')).toBe('false');
+  expect(await store.read(snapshot.key)).toEqual(snapshot);
+
+  await user.type(text, '!', { skipClick: true });
+  expect(restore.getAttribute('aria-disabled')).toBe('true');
+  await user.tab();
+  expect(document.activeElement).not.toBe(text);
+  const captured = await store.read(snapshot.key);
+  expect(write).toHaveBeenCalled();
+  expect(captured?.revision).not.toBe(snapshot.revision);
+  expect(captured).toMatchObject({
+    key: snapshot.key,
+    expectedUpdatedAt: 'saved-token',
+    lines: [expect.objectContaining({ text: `${firstSegment.text}!` })],
+  });
+  const saveButton = screen.getByRole('button', { name: copy.save });
+  for (let tabs = 0; tabs < 8 && document.activeElement !== saveButton; tabs++) {
+    await user.tab();
+  }
+  expect(document.activeElement).toBe(saveButton);
+  await user.keyboard('{Enter}');
+  await screen.findByText(copy.saved);
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    copy.locale,
+    'saved-token',
+    [expect.objectContaining({ text: `${firstSegment.text}!` })],
+    copy.locale,
+  );
+  await waitFor(async () => expect(await store.read(snapshot.key)).toBeNull());
+  expect(screen.queryByRole('button', { name: copy.restore })).toBeNull();
+  expect(clear).toHaveBeenCalledTimes(3);
+  expect(clear).toHaveBeenLastCalledWith(snapshot.key, write.mock.lastCall?.[0].revision);
+  view.unmount();
+  expect(await store.read(snapshot.key)).toBeNull();
+});
+
+test('dirty detached Restore asks before replacing edits after a successful own discard retry', async () => {
+  const props = gapEditorProps();
+  const { key, store } = props.history;
+  const own = gapSource(key, 'Own snapshot');
+  const detached = gapSource(`${key}:track:gone`);
+  await store.write(own);
+  await store.write(detached);
+  rstest.spyOn(store, 'clearIfVersion').mockRejectedValueOnce(new Error('delete blocked'));
+  const write = rstest.spyOn(store, 'write').mockRejectedValue(new Error('put blocked'));
+  render(<TranscriptEditor {...props} detachedSnapshots={[detachedOffer(detached)]} />);
+
+  const user = userEvent.setup();
+  const discard = await screen.findByRole('button', { name: 'Не відновлювати' });
+  const firstDialog = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+  await pressConfirmWithKeyboard(
+    user,
+    firstDialog.getByRole('button', { name: 'Не відновлювати' }),
+  );
+  await firstDialog.findByRole('alert');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(discard));
+  await user.tab();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Залишити копію та продовжити редагування' }),
+  );
+  await user.keyboard('{Enter}');
+  const text = screen.getByRole('textbox', { name: 'Текст репліки 1' });
+  await waitFor(() => expect(document.activeElement).toBe(text));
+  await user.type(text, '!', { skipClick: true });
+  const edited = `${firstSegment.text}!`;
+  expect(text).toHaveProperty('value', edited);
+
+  const retry = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+  await pressConfirmWithKeyboard(user, retry.getByRole('button', { name: 'Не відновлювати' }));
+  await screen.findByText('Незбережені рядки з іншої вкладки (мова: uk)');
+  expect(await store.read(key)).toBeNull();
+  const restore = screen.getByRole('button', { name: 'Відновити зміни' });
+  const replacement = await openConfirmationWithKeyboard(user, restore, 'Скасувати');
+  expect(
+    replacement.getByRole('heading', {
+      name: 'Замінити незбережені зміни транскрипту копією для відновлення?',
+    }),
+  ).toBeTruthy();
+  expect(text).toHaveProperty('value', edited);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(restore));
+  expect(text).toHaveProperty('value', edited);
+
+  const reopened = await openConfirmationWithKeyboard(user, restore, 'Скасувати');
+  await pressConfirmWithKeyboard(user, reopened.getByRole('button', { name: 'Відновити зміни' }));
+  const restored = screen.getByRole('textbox', { name: 'Текст репліки 1' });
+  expect(restored).toHaveProperty('value', 'Detached');
+  await waitFor(() => expect(document.activeElement).toBe(restored));
+  expect(write).toHaveBeenCalled();
+  expect(await store.read(detached.key)).toEqual(detached);
 });
 
 for (const source of ['own', 'detached'] as const) {
@@ -1037,7 +1380,7 @@ for (const source of ['own', 'detached'] as const) {
           expectedUpdatedAt: '2026-09-18T00:00:00Z',
           lines: empty && action === 'Restore changes' ? [] : [storedLine],
         };
-        if (source === 'own') await store.write(snapshot);
+        await store.write(snapshot);
         await editor(async () => null, {
           history: { key: ownKey, store },
           segments: empty && action === 'Discard' ? [] : segments,
@@ -1047,17 +1390,31 @@ for (const source of ['own', 'detached'] as const) {
         const button = await screen.findByRole('button', {
           name: action === 'Restore changes' ? 'Відновити зміни' : 'Не відновлювати',
         });
-        act(() => button.focus());
-        await userEvent.setup().keyboard('{Enter}');
+        const user = userEvent.setup();
+        if (action === 'Discard') {
+          await openConfirmationWithKeyboard(user, button, 'Скасувати');
+          await user.keyboard('{Escape}');
+          await waitFor(() => expect(document.activeElement).toBe(button));
+          const dialog = await openConfirmationWithKeyboard(user, button, 'Скасувати');
+          await pressConfirmWithKeyboard(
+            user,
+            dialog.getByRole('button', { name: 'Не відновлювати' }),
+          );
+        } else {
+          act(() => button.focus());
+          await user.keyboard('{Enter}');
+        }
         expect(
           screen.queryByRole('button', {
             name: action === 'Restore changes' ? 'Відновити зміни' : 'Не відновлювати',
           }),
         ).toBeNull();
-        expect(document.activeElement).toBe(
-          empty
-            ? screen.getByRole('button', { name: 'Додати репліку' })
-            : screen.getByRole('textbox', { name: 'Текст репліки 1' }),
+        await waitFor(() =>
+          expect(document.activeElement).toBe(
+            empty
+              ? screen.getByRole('button', { name: 'Додати репліку' })
+              : screen.getByRole('textbox', { name: 'Текст репліки 1' }),
+          ),
         );
       });
     }
@@ -1077,13 +1434,14 @@ for (const source of ['own', 'detached'] as const) {
         expectedUpdatedAt: '2026-09-18T00:00:00Z',
         lines: [storedLine],
       };
-      if (source === 'own') await store.write(snapshot);
+      await store.write(snapshot);
       const next = {
         ...snapshot,
         key: 'author:lesson:track:next',
         revision: crypto.randomUUID(),
         capturedAt: 1,
       };
+      await store.write(next);
       await editor(async () => null, {
         history: { key: ownKey, store },
         detachedSnapshots: [
@@ -1094,9 +1452,16 @@ for (const source of ['own', 'detached'] as const) {
       const button = await screen.findByRole('button', {
         name: action === 'Restore changes' ? 'Відновити зміни' : 'Не відновлювати',
       });
-      act(() => button.focus());
-      await userEvent.setup().keyboard('{Enter}');
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Відновити зміни' }));
+      if (action === 'Discard') await confirmTranscriptAction('Не відновлювати');
+      else {
+        act(() => button.focus());
+        await userEvent.setup().keyboard('{Enter}');
+      }
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', { name: 'Відновити зміни' }),
+        ),
+      );
     });
   }
 }
@@ -1206,12 +1571,13 @@ for (const newer of [false, true]) {
     }
     old.unmount();
     const fields = within(receiver.container);
+    const user = userEvent.setup();
     const discard = fields.getByRole('button', { name: 'Не відновлювати' });
-    act(() => discard.focus());
-    await userEvent.setup().keyboard('{Enter}');
+    const dialog = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+    await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Не відновлювати' }));
     await waitFor(async () => expect(await store.read(oldKey)).toEqual(newer ? capturedC : null));
     const restore = fields.getByRole('button', { name: 'Відновити зміни' });
-    expect(document.activeElement).toBe(restore);
+    await waitFor(() => expect(document.activeElement).toBe(restore));
     expect(
       fields.getByRole('heading', {
         name: newer
@@ -1244,7 +1610,13 @@ test('MS3b fix6 two windows own Discard through clean blur and remount preserves
   clock.mockRestore();
   const c = await store.read(key);
   b.unmount();
-  fireEvent.click(fields.getByRole('button', { name: 'Не відновлювати' }));
+  const user = userEvent.setup();
+  const dialog = await openConfirmationWithKeyboard(
+    user,
+    fields.getByRole('button', { name: 'Не відновлювати' }),
+    'Скасувати',
+  );
+  await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Не відновлювати' }));
   await act(async () => {});
   fireEvent.focusOut(fields.getByLabelText('Текст репліки 1'));
   await act(async () => {});
@@ -1404,11 +1776,13 @@ test('MS3b fix5 Discard mismatch with refused refresh leaves the key unresolved 
   };
   await store.write(c);
   const read = rstest.spyOn(store, 'read').mockRejectedValueOnce(new Error('read refused'));
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' })));
+  await confirmTranscriptAction('Не відновлювати');
   expect(read).toHaveBeenCalledExactlyOnceWith(source.key);
   expect(await store.read(source.key)).toEqual(c);
-  fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
-  await act(async () => {});
+  const dialog = within(screen.getByRole('dialog'));
+  expect(await dialog.findByRole('alert')).toBeTruthy();
+  await userEvent.click(dialog.getByRole('button', { name: 'Не відновлювати' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Відновити зміни' }));
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'C after read refusal');
 });
@@ -1425,7 +1799,7 @@ for (const newer of [false, true]) {
       lines: [storedLine],
     };
     await store.write(source);
-    await editor(async () => null, {
+    const currentEditor = await editor(async () => null, {
       history: { key: `${source.key}:own`, store },
       detachedSnapshots: [{ instanceId: '', legacy: false, snapshot: source }],
     });
@@ -1439,14 +1813,22 @@ for (const newer of [false, true]) {
       await pending;
       return clear(key, version);
     });
+    const browser = userEvent.setup();
     const discard = screen.getByRole('button', { name: 'Не відновлювати' });
-    act(() => discard.focus());
-    await userEvent.setup().keyboard('{Enter}');
+    const dialog = await openConfirmationWithKeyboard(browser, discard, 'Скасувати');
+    await pressConfirmWithKeyboard(
+      browser,
+      dialog.getByRole('button', { name: 'Не відновлювати' }),
+    );
+    // Leaving the editor releases the modal focus scope while storage settlement is still pending.
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    currentEditor.unmount();
     const elsewhere = within(other.container).getByRole('button', { name: 'Elsewhere' });
     act(() => elsewhere.focus());
     const replacement = { ...source, revision: crypto.randomUUID(), capturedAt: 2 };
     if (newer) await store.write(replacement);
     await act(async () => complete());
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     expect(document.activeElement).toBe(elsewhere);
     expect(await store.read(source.key)).toEqual(newer ? replacement : null);
   });
@@ -1795,8 +2177,7 @@ test('GAP loading ASR after a detached restore releases and reoffers the old sou
   );
   await act(async () => {});
   clickRestore();
-  const load = screen.getByRole('button', { name: 'Завантажити чернетку' });
-  fireEvent.click(load);
+  await confirmTranscriptAction('Завантажити чернетку');
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'ASR replacement');
   expect(screen.getByRole('button', { name: 'Відновити зміни' })).toBeTruthy();
   clickSave();
@@ -1963,7 +2344,7 @@ test('GAP Discard of a refreshed own offer releases an earlier detached restorat
   fireEvent.focusOut(text);
   await act(async () => {});
   expect(screen.getByText(recoveryLockHint)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
+  await confirmTranscriptAction('Не відновлювати');
   await act(async () => {});
   expect(screen.getByRole('button', { name: 'Відновити зміни' })).toBeTruthy();
   clickSave();

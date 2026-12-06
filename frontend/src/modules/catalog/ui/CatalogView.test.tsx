@@ -22,6 +22,7 @@ import {
 } from './CatalogStates';
 import { CatalogView } from './CatalogView';
 import { CourseView } from './CourseView';
+import type { CourseAction } from './course-action';
 
 const architectureCourse: CourseDetail = {
   id: '7b823b02-65f6-4875-8e66-65e44fd08329',
@@ -159,7 +160,9 @@ describe('catalog presentation', () => {
     const programHeading = screen.getByRole('heading', { name: 'Програма курсу' });
     const program = programHeading.closest('section');
     if (!program) throw new Error('The program heading must label a section');
-    expect(program.textContent).toContain('Межі модулівПортиАдаптериПеревіркаКонтрактний тест');
+    for (const title of ['Межі модулів', 'Порти', 'Адаптери', 'Перевірка', 'Контрактний тест']) {
+      expect(within(program).getByText(title)).toBeTruthy();
+    }
     expect(within(program).getAllByRole('list')).toHaveLength(3);
     expect(within(program).queryByRole('link')).toBeNull();
   });
@@ -210,8 +213,8 @@ describe('catalog presentation', () => {
         action={{ kind: 'member', blocked: true, comingSoon: false }}
       />,
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'Доступ до контенту відкрито, участь в обговореннях обмежено',
+    expect(within(screen.getByRole('complementary')).getByRole('status').textContent).toContain(
+      'Матеріали курсу доступні. Коментувати й писати відгуки не можна.',
     );
 
     rerender(
@@ -329,7 +332,63 @@ describe('catalog presentation', () => {
     expect(screen.queryByRole('button', { name: 'Записатися' })).toBeNull();
   });
 
-  it('holds every action while access is checked, and offers a retry when it fails', async () => {
+  it('marks only the non-preview row for a guest', async () => {
+    const course: CourseDetail = {
+      ...architectureCourse,
+      program: [
+        {
+          title: 'Межі модулів',
+          lessons: [
+            { title: 'Порти', isPreview: true },
+            { title: 'Адаптери', isPreview: false },
+          ],
+        },
+      ],
+    };
+    const root = createRootRoute({ component: Outlet });
+    const detail = createRoute({
+      getParentRoute: () => root,
+      path: '/courses/$slug',
+      component: () => <CourseView course={course} action={{ kind: 'sign-in', paid: false }} />,
+    });
+    const learn = createRoute({ getParentRoute: () => root, path: '/learn/$' });
+    const router = createRouter({
+      routeTree: root.addChildren([detail, learn]),
+      history: createMemoryHistory({ initialEntries: ['/courses/go-architecture'] }),
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+
+    const preview = await screen.findByRole('link', { name: 'Порти — безкоштовний урок' });
+    const previewRow = preview.closest('li');
+    const lockedRow = screen.getByText('Адаптери').closest('li');
+    if (!previewRow || !lockedRow) throw new Error('Expected both program rows');
+    expect(within(previewRow).queryByText('Закрито')).toBeNull();
+    expect(within(lockedRow).getByText('Закрито')).toBeTruthy();
+    expect(lockedRow.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  const lessonAccessCases: { action: CourseAction; locked: boolean }[] = [
+    { action: { kind: 'enroll' }, locked: true },
+    { action: { kind: 'buy' }, locked: true },
+    { action: { kind: 'coming-soon' }, locked: true },
+    { action: { kind: 'member', blocked: false, comingSoon: false }, locked: false },
+    { action: { kind: 'member', blocked: true, comingSoon: false }, locked: false },
+    { action: { kind: 'owner', comingSoon: false }, locked: false },
+    { action: { kind: 'admin', comingSoon: false }, locked: false },
+    { action: { kind: 'checking' }, locked: false },
+    { action: { kind: 'unavailable' }, locked: false },
+  ];
+  for (const { action, locked } of lessonAccessCases) {
+    it(`sets lesson lock to ${locked} for ${action.kind}${action.kind === 'member' && action.blocked ? ' with discussion restrictions' : ''}`, () => {
+      render(<CourseView course={architectureCourse} action={action} />);
+      const row = screen.getByText('Порти').closest('li');
+      if (!row) throw new Error('Expected the program row');
+      expect(within(row).queryByText('Закрито') !== null).toBe(locked);
+    });
+  }
+
+  it('hides the price while access is checked and offers a retry when it fails', async () => {
     let retried = 0;
     const { rerender } = render(
       <CourseView course={architectureCourse} action={{ kind: 'checking' }} />,
@@ -337,15 +396,17 @@ describe('catalog presentation', () => {
     const box = screen.getByRole('complementary');
     expect(within(box).getByRole('status').textContent).toBe('Перевіряємо доступ…');
     expect(within(box).queryByRole('button')).toBeNull();
+    expect(within(box).queryByText('Безкоштовно')).toBeNull();
 
     rerender(
       <CourseView
-        course={architectureCourse}
+        course={{ ...architectureCourse, price: { minor: 189000, currency: 'UAH' } }}
         action={{ kind: 'unavailable' }}
         onRetryAccess={() => (retried += 1)}
       />,
     );
     expect(screen.getByRole('alert').textContent).toContain('Не вдалося перевірити доступ');
+    expect(within(screen.getByRole('complementary')).queryByText(/1\s?890\s?₴/u)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Спробувати ще раз' }));
     expect(retried).toBe(1);
     // The course itself stays readable.

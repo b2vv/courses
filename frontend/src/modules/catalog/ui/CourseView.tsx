@@ -3,7 +3,7 @@ import type { CourseDetail } from '../../../contracts/course';
 import type { PublicReviewPage } from '../../../contracts/course';
 import type { EnrollmentErrorCode } from '../../enrollment';
 import type { PurchaseErrorCode } from '../../purchase';
-import { purchaseErrorKey } from '../../purchase';
+import { PurchaseErrorMessage } from '../../purchase';
 import { Button, Link } from '../../../presentation/ui';
 import { useTranslation } from 'react-i18next';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -61,6 +61,11 @@ export function CourseView({
 }) {
   const { t } = useTranslation();
   const comingSoon = lessonTotal(course) === 0;
+  const markLockedLessons =
+    action.kind === 'sign-in' ||
+    action.kind === 'enroll' ||
+    action.kind === 'buy' ||
+    action.kind === 'coming-soon';
   return (
     <article className="course-detail">
       <div className="detail-hero">
@@ -97,7 +102,9 @@ export function CourseView({
             <h2>{t('course.about')}</h2>
             <p className="description">{course.description}</p>
           </section>
-          {course.program.length > 0 && <CourseProgram course={course} />}
+          {course.program.length > 0 && (
+            <CourseProgram course={course} markLockedLessons={markLockedLessons} />
+          )}
           <Reviews
             reviews={reviews}
             error={reviewsError}
@@ -117,7 +124,13 @@ export function CourseView({
   );
 }
 
-function CourseProgram({ course }: { readonly course: CourseDetail }) {
+function CourseProgram({
+  course,
+  markLockedLessons,
+}: {
+  readonly course: CourseDetail;
+  readonly markLockedLessons: boolean;
+}) {
   const { t } = useTranslation();
   const moduleOffsets: number[] = [];
   let offset = 0;
@@ -154,7 +167,25 @@ function CourseProgram({ course }: { readonly course: CourseDetail }) {
                           <span>{t('course.preview')}</span>
                         </>
                       ) : (
-                        lesson.title
+                        <>
+                          {lesson.title}
+                          {markLockedLessons && (
+                            <>
+                              <svg
+                                aria-hidden="true"
+                                className="course-program-lock"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                              >
+                                <rect x="3" y="7" width="10" height="7" rx="1.5" />
+                                <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+                              </svg>
+                              <span className="ui-visually-hidden">{t('course.lessonLocked')}</span>
+                            </>
+                          )}
+                        </>
                       )}
                     </li>
                   );
@@ -210,7 +241,6 @@ function CourseActionBox({
       return (
         <aside className="availability">
           <h2>{t('course.learningTitle')}</h2>
-          {price}
           <output>{t('course.checking')}</output>
         </aside>
       );
@@ -218,7 +248,6 @@ function CourseActionBox({
       return (
         <aside className="availability">
           <h2>{t('course.learningTitle')}</h2>
-          {price}
           <div role="alert" className="course-box-alert">
             <p>{t('course.accessFailed')}</p>
             <Button variant="secondary" onPress={onRetryAccess}>
@@ -305,7 +334,15 @@ function CourseActionBox({
             {t('enrollment.enroll')}
           </Button>
           {enrollError !== undefined && enrollError !== 'authentication_required' && (
-            <p role="alert">{t(`enrollment.errors.${enrollErrorKey(enrollError)}`)}</p>
+            <p role="alert">
+              {t(`enrollment.errors.${enrollErrorKey(enrollError)}`)}
+              {enrollError === 'email_not_verified' && (
+                <>
+                  {' '}
+                  <Link href="/verify-email">{t('verify.resendLink')}</Link>
+                </>
+              )}
+            </p>
           )}
         </aside>
       );
@@ -321,9 +358,11 @@ function CourseActionBox({
             <p role="alert">
               {/* A paid course that cannot be bought again (revoked by an administrator) is
                   refused by design: say so, not "no connection". */}
-              {buyError === 'course_already_owned'
-                ? t('learn.purchase.errors.notPurchasable')
-                : t(`learn.purchase.errors.${purchaseErrorKey(buyError)}`)}
+              {buyError === 'course_already_owned' ? (
+                t('learn.purchase.errors.notPurchasable')
+              ) : (
+                <PurchaseErrorMessage code={buyError} />
+              )}
             </p>
           )}
         </aside>

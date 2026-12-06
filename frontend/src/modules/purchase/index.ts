@@ -17,4 +17,4 @@ export { createApiPurchaseRepository } from './adapters/purchase-repository';
 
 // UI.
 export { OrderNotFound, OrderStatusView, submitCheckoutForm } from './ui/OrderStatusView';
-export { LockedLessonPanel, purchaseErrorKey } from './ui/LockedLessonPanel';
+export { LockedLessonPanel, PurchaseErrorMessage, purchaseErrorKey } from './ui/LockedLessonPanel';

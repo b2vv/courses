@@ -193,7 +193,7 @@ for (const path of ['blur', 'idle', 'unmount', 'own Discard', 'Save'] as const) 
         lines: [{ ...line, text: 'C' }],
       };
       if (version === 'newer') await store.write(c);
-      if (path === 'own Discard') act(() => f.result.current.dismiss());
+      if (path === 'own Discard') await act(() => f.result.current.dismiss());
       else if (path === 'Save') act(() => f.result.current.finalize());
       else {
         act(() => f.result.current.accept());
@@ -408,16 +408,17 @@ test('GAP mismatch refresh from an obsolete visit cannot replace the current off
   });
   await act(async () => {});
   read.mockReturnValueOnce(delayed.promise);
-  act(() => f.result.current.dismiss());
+  const closing = f.result.current.dismiss();
   await act(async () => {});
   expect(clear).toHaveBeenCalledExactlyOnceWith(a.key, a.revision);
   expect(read).toHaveBeenCalledTimes(2);
   f.rerender({ key: b.key });
   await act(async () => {});
   expect(f.result.current.offer).toMatchObject({ snapshot: b });
-  await act(async () =>
-    delayed.resolve({ ...a, revision: 'foreign', lines: [{ ...line, text: 'foreign' }] }),
-  );
+  await act(async () => {
+    delayed.resolve({ ...a, revision: 'foreign', lines: [{ ...line, text: 'foreign' }] });
+    await closing;
+  });
   expect(f.result.current.offer).toMatchObject({ snapshot: b });
 });
 
@@ -430,11 +431,11 @@ test('GAP repeated Discard retires the refreshed revision rather than its predec
   const f = renderHook(() => useTranscriptRecovery({ historyKey: a.key, store, baseline }));
   await act(async () => {});
   await store.write(c);
-  act(() => f.result.current.dismiss());
+  await act(() => f.result.current.dismiss());
   await act(async () => {});
   expect(f.result.current.offer).toMatchObject({ snapshot: c });
   clear.mockClear();
-  act(() => f.result.current.dismiss());
+  await act(() => f.result.current.dismiss());
   await act(async () => {});
   expect(clear).toHaveBeenCalledExactlyOnceWith(c.key, 'C');
   expect(await store.read(c.key)).toBeNull();

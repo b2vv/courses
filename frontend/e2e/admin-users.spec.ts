@@ -68,7 +68,19 @@ test.describe('with a stored admin session', () => {
     const blockRow = userRow(page, users.block.email);
     await expect(blockRow).toContainText('Активний');
     await blockRow.getByRole('button', { name: `Заблокувати ${users.block.name}` }).click();
+    await page
+      .getByRole('dialog', {
+        name: `Заблокувати обліковий запис «${users.block.name}»?`,
+        exact: true,
+      })
+      .getByRole('button', { name: 'Заблокувати', exact: true })
+      .click();
     await expect(blockRow).toContainText('Заблокований');
+    const blockResult = page
+      .locator('section.admin-user-list')
+      .getByRole('status')
+      .filter({ hasText: /^Обліковий запис оновлено\.$/ });
+    await expect(blockResult).toBeFocused();
     await blockRow.getByRole('button', { name: `Відновити ${users.block.name}` }).click();
     await expect(blockRow).toContainText('Активний');
 
@@ -85,7 +97,16 @@ test.describe('with a stored admin session', () => {
     const deleteRow = userRow(page, users.delete.email);
     // delete-me is consumed for this seed; the reviewer reseeds before the next e2e run.
     await deleteRow.getByRole('button', { name: `Видалити ${users.delete.name}` }).click();
-    await expect(page.getByRole('status')).toHaveText('Обліковий запис видалено.');
+    await page
+      .getByRole('dialog', { name: 'Видалити обліковий запис?', exact: true })
+      .getByRole('button', { name: 'Видалити', exact: true })
+      .click();
+    const deleteResult = page
+      .locator('section.admin-user-list')
+      .getByRole('status')
+      .filter({ hasText: /^Обліковий запис видалено\.$/ });
+    await expect(deleteResult).toHaveText('Обліковий запис видалено.');
+    await expect(deleteResult).toBeFocused();
     await expect(deleteRow).toHaveCount(0);
 
     await page.getByRole('radio', { name: 'Видалений' }).click();

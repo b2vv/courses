@@ -177,8 +177,12 @@ function commentCard(page: Page, body: string) {
 async function confirmCommentDeletion(card: Locator) {
   const deleteButton = card.getByRole('button', { name: /^(Delete|Видалити)$/ });
   await deleteButton.click();
-  await expect(card.getByRole('button', { name: /^(Cancel|Скасувати)$/ })).toBeFocused();
-  await deleteButton.click();
+  const dialog = card.page().getByRole('dialog', {
+    name: /^(Delete this comment\?|Видалити коментар\?)$/,
+  });
+  await expect(dialog.getByRole('button', { name: /^(Cancel|Скасувати)$/ })).toBeFocused();
+  await dialog.getByRole('button', { name: /^(Delete|Видалити)$/ }).click();
+  await expect(dialog).toBeHidden();
 }
 
 // A posted reply lives in the thread's nested list BESIDE the root article, never inside it

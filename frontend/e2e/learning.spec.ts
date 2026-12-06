@@ -292,8 +292,13 @@ test.describe('author block from the moderation queue', () => {
       await page.goto(`/teach/courses/${course.id}`);
       const row = queueRow(page, body);
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
+      await page
+        .getByRole('dialog', { name: /^Заблокувати автора «/ })
+        .getByRole('button', { name: 'Заблокувати автора', exact: true })
+        .click();
       // The transition refetches the queue and the control flips to Unblock.
       await expect(row.getByRole('button', { name: 'Розблокувати автора' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Черга модерації' })).toBeFocused();
 
       // CanCommunicate: the blocked author can no longer post, but can still read (CanConsume).
       const blocked = await student.request.post(`/api/v1/learn/lessons/${lessonId}/comments`, {
@@ -330,15 +335,27 @@ test.describe('author block from the moderation queue', () => {
       await page.goto(`/teach/courses/${course.id}`);
       const row = queueRow(page, body);
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
+      await page
+        .getByRole('dialog', { name: /^Заблокувати автора «/ })
+        .getByRole('button', { name: 'Заблокувати автора', exact: true })
+        .click();
       await expect(row.getByRole('button', { name: 'Розблокувати автора' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Черга модерації' })).toBeFocused();
 
       // The toggle must round-trip: the flipped control is itself clickable. A pending flag that
       // never cleared once left Unblock inert and the block one-way (Courses 2 review, LR5).
       await row.getByRole('button', { name: 'Розблокувати автора' }).click();
-      await expect(row.getByRole('button', { name: 'Заблокувати автора' })).toBeVisible();
+      const blockAgain = row.getByRole('button', { name: 'Заблокувати автора' });
+      await expect(blockAgain).toBeVisible();
+      await expect(blockAgain).toBeFocused();
       // Re-block so the state under test is "blocked" for the visibility check below.
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
+      await page
+        .getByRole('dialog', { name: /^Заблокувати автора «/ })
+        .getByRole('button', { name: 'Заблокувати автора', exact: true })
+        .click();
       await expect(row.getByRole('button', { name: 'Розблокувати автора' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Черга модерації' })).toBeFocused();
 
       // Lo13: blocking the author does NOT remove the review — it stays in the public list.
       const listed = await admin.request.get(`/api/v1/courses/${slug}/reviews`);

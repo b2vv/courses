@@ -7,9 +7,8 @@ import {
   type LearningCourse,
   type LearningLesson,
 } from '../../modules/playback';
-import type { PurchaseErrorCode } from '../../modules/purchase';
+import { PurchaseErrorMessage, type PurchaseErrorCode } from '../../modules/purchase';
 import { Button, Link } from '../ui';
-import { purchaseErrorKey } from '../../modules/purchase';
 
 type CourseLearningViewProps = {
   readonly course: LearningCourse;
@@ -99,7 +98,9 @@ export function CourseLearningView({
                 {buying ? t('learn.purchase.starting') : t('learn.purchase.buy')}
               </Button>
               {buyError === undefined ? null : (
-                <p role="alert">{t(`learn.purchase.errors.${purchaseErrorKey(buyError)}`)}</p>
+                <p role="alert">
+                  <PurchaseErrorMessage code={buyError} />
+                </p>
               )}
             </>
           ) : null}

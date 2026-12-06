@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
 import type { RefundStateFilter } from '../modules/enrollment';
 import { RefundQueue } from '../modules/admin';
+import { canAdministerAccounts } from '../modules/identity';
 import { pageTitleHead } from '../app/composition/page-title';
 
 // 'pending' is the default view, so it is never written to the URL; only an explicit
@@ -16,6 +17,9 @@ function parseRefundSearch(search: Record<string, unknown>): RefundSearch {
 
 export const Route = createFileRoute('/admin/refunds')({
   ssr: false,
+  beforeLoad: ({ context }) => {
+    if (!canAdministerAccounts(context.adminActor)) throw notFound();
+  },
   validateSearch: parseRefundSearch,
   loaderDeps: ({ search }) =>
     ({ state: search.state ?? 'pending' }) as { state: RefundStateFilter },
@@ -40,8 +44,6 @@ function RefundsRoute() {
       state={state}
       isLoading={refunds.isLoading}
       error={refunds.error}
-      refundPending={refund.isPending}
-      declinePending={decline.isPending}
       revokePending={revoke.isPending}
       onFilterChange={(next) =>
         void navigate({ search: next === 'pending' ? {} : { state: next } })

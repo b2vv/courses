@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { RosterEntry } from '../../enrollment';
-import { Button, EmptyState, ProgressBar } from '../../../presentation/ui';
+import { Button, ConfirmActionDialog, EmptyState, ProgressBar } from '../../../presentation/ui';
 import { ReportDialog } from '../../enrollment';
 import { useEffect, useRef, useState } from 'react';
 
@@ -14,7 +14,7 @@ type CourseRosterProps = {
   readonly actionError?: string | undefined;
   readonly onRetry: () => void;
   readonly onLoadMore: () => void;
-  readonly onBlock: (userId: string) => void;
+  readonly onBlock: (userId: string) => Promise<unknown>;
   readonly onUnblock: (userId: string) => void;
   readonly onReportStudent: (userId: string, reason: string) => Promise<void>;
 };
@@ -50,6 +50,7 @@ export function CourseRoster({
   onReportStudent,
 }: CourseRosterProps) {
   const { t, i18n } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [reportSent, setReportSent] = useState(false);
   const errorCode = enrollmentErrorKey(error);
   // Per-row pending: only the acted row's button goes busy, and it stays focusable (isPending,
@@ -71,7 +72,9 @@ export function CourseRoster({
   }, [firstAddedIndex, hasNextPage]);
   return (
     <section aria-labelledby="teach-roster-heading" className="teach-section">
-      <h2 id="teach-roster-heading">{t('enrollment.roster.title')}</h2>
+      <h2 id="teach-roster-heading" ref={heading} tabIndex={-1}>
+        {t('enrollment.roster.title')}
+      </h2>
       {isLoading ? <output>{t('common.loading')}</output> : null}
       {error ? (
         <div role="alert">
@@ -107,17 +110,31 @@ export function CourseRoster({
                   minValue={0}
                   maxValue={100}
                 />
-                <Button
-                  variant={entry.state === 'active' ? 'danger' : 'secondary'}
-                  isPending={isPending && actedUserId === entry.userId}
-                  onPress={() => {
-                    setActedUserId(entry.userId);
-                    if (entry.state === 'active') onBlock(entry.userId);
-                    else onUnblock(entry.userId);
-                  }}
-                >
-                  {t(`enrollment.roster.${entry.state === 'active' ? 'block' : 'unblock'}`)}
-                </Button>
+                {entry.state === 'active' ? (
+                  <ConfirmActionDialog
+                    trigger={<Button variant="danger">{t('enrollment.roster.block')}</Button>}
+                    title={t('confirmAction.blockParticipant')}
+                    consequence={t('confirmAction.blockParticipantConsequence', {
+                      name: entry.displayName || t('ratings.formerAuthor'),
+                      id: entry.userId,
+                    })}
+                    confirmLabel={t('enrollment.roster.block')}
+                    onConfirm={() => onBlock(entry.userId)}
+                    formatError={(failure) => t(`enrollment.errors.${enrollmentErrorKey(failure)}`)}
+                    fallbackFocus={heading}
+                  />
+                ) : (
+                  <Button
+                    variant="secondary"
+                    isPending={isPending && actedUserId === entry.userId}
+                    onPress={() => {
+                      setActedUserId(entry.userId);
+                      onUnblock(entry.userId);
+                    }}
+                  >
+                    {t('enrollment.roster.unblock')}
+                  </Button>
+                )}
                 <ReportDialog
                   triggerLabel={t('enrollment.report.student')}
                   onReport={(reason) => onReportStudent(entry.userId, reason)}

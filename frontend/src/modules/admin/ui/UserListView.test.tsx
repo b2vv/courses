@@ -83,7 +83,19 @@ function renderList(overrides: Partial<React.ComponentProps<typeof UserListView>
     onAuthenticationRequired: () => {},
     ...overrides,
   };
-  return render(<UserListView {...props} />);
+  const view = render(<UserListView {...props} />);
+  return {
+    ...view,
+    refresh: (page: AdminUserPage) => view.rerender(<UserListView {...props} page={page} />),
+  };
+}
+
+async function tabToBlock(browser: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
+  // Bound the traversal so a missing tab stop fails without looping through the page indefinitely.
+  for (let attempt = 0; attempt < 15 && document.activeElement !== trigger; attempt++) {
+    await browser.tab();
+  }
+  expect(document.activeElement).toBe(trigger);
 }
 
 describe('admin user directory', () => {
@@ -92,9 +104,12 @@ describe('admin user directory', () => {
     const statuses: string[] = [];
     const resets: Array<{ id: string; password: string }> = [];
     const deletes: string[] = [];
-    const { rerender } = renderList({
+    const { refresh } = renderList({
       onSetStatus: async (id, status) => {
         statuses.push(`${id}:${status}`);
+        if (status === 'blocked') {
+          refresh({ ...firstPage, items: [{ ...listedUser, status }] });
+        }
       },
       onDelete: async (id) => {
         deletes.push(id);
@@ -110,33 +125,25 @@ describe('admin user directory', () => {
     expect(within(table).getByText('Студент')).toBeTruthy();
     expect(within(table).getByText('Активний')).toBeTruthy();
 
-    await browser.click(screen.getByRole('button', { name: 'Заблокувати Student' }));
+    const trigger = screen.getByRole('button', { name: 'Заблокувати Student' });
+    await tabToBlock(browser, trigger);
+    await browser.keyboard('{Enter}');
+    const blockDialog = within(
+      screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' }),
+    );
+    const cancel = blockDialog.getByRole('button', { name: 'Скасувати' });
+    const confirm = blockDialog.getByRole('button', { name: 'Заблокувати' });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await browser.tab();
+    expect(document.activeElement).toBe(confirm);
+    await browser.keyboard('{Enter}');
     await waitFor(() => expect(statuses).toEqual([`${listedUser.id}:blocked`]));
 
-    rerender(
-      <UserListView
-        page={{ ...firstPage, items: [{ ...listedUser, status: 'blocked' }] }}
-        state={{ q: '', page: 1, sort: 'name' }}
-        actor={actor}
-        onStatusChange={() => {}}
-        onRoleChange={() => {}}
-        onSortChange={() => {}}
-        onSearch={() => {}}
-        onPageChange={() => {}}
-        onClearFilters={() => {}}
-        onSetStatus={async (id, status) => {
-          statuses.push(`${id}:${status}`);
-        }}
-        onDelete={async (id) => {
-          deletes.push(id);
-        }}
-        onResetPassword={async (id, password) => {
-          resets.push({ id, password });
-        }}
-        onAuthenticationRequired={() => {}}
-      />,
-    );
-    await browser.click(screen.getByRole('button', { name: 'Відновити Student' }));
+    const restore = await screen.findByRole('button', { name: 'Відновити Student' });
+    expect(screen.queryByRole('button', { name: 'Заблокувати Student' })).toBeNull();
+    const result = await screen.findByText('Обліковий запис оновлено.');
+    await waitFor(() => expect(document.activeElement).toBe(result));
+    await browser.click(restore);
     expect(statuses.at(-1)).toBe(`${listedUser.id}:active`);
 
     await browser.click(screen.getByRole('button', { name: 'Скинути пароль Student' }));
@@ -147,27 +154,81 @@ describe('admin user directory', () => {
     );
 
     await browser.keyboard('{Escape}');
-    await browser.click(screen.getByRole('button', { name: 'Видалити Student' }));
+    const remove = screen.getByRole('button', { name: 'Видалити Student' });
+    await browser.click(remove);
+    const dialog = () => screen.getByRole('dialog', { name: 'Видалити обліковий запис?' });
+    expect(dialog().textContent).toContain(listedUser.email);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+    expect(deletes).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+    await browser.click(remove);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Видалити' }));
     expect(deletes).toEqual([listedUser.id]);
+  });
+
+  it('confirms account block and returns focus to the block button on cancel', async () => {
+    const statuses: string[] = [];
+    let release!: () => void;
+    const { refresh } = renderList({
+      state: { q: '', page: 1, sort: 'name', status: 'active' },
+      page: { items: [listedUser, secondUser], pagination: { limit: 20, offset: 0, total: 2 } },
+      onSetStatus: (id, status) => {
+        statuses.push(`${id}:${status}`);
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const browser = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Заблокувати Student' });
+    const dialog = () =>
+      screen.getByRole('dialog', { name: 'Заблокувати обліковий запис «Student»?' });
+    await tabToBlock(browser, trigger);
+    await browser.keyboard('{Enter}');
+    expect(dialog().textContent).toContain(listedUser.email);
+    expect(statuses).toEqual([]);
+    await browser.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
+    expect(statuses).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    const deleteTeacher = screen.getByRole('button', { name: 'Видалити Teacher' });
+    await browser.keyboard('{Enter}');
+    const cancel = within(dialog()).getByRole('button', { name: 'Скасувати' });
+    const confirm = within(dialog()).getByRole('button', { name: 'Заблокувати' });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await browser.tab();
+    expect(document.activeElement).toBe(confirm);
+    await browser.keyboard('{Enter}');
+    expect(statuses).toEqual([`${listedUser.id}:blocked`]);
+    expect(document.activeElement).toBe(confirm);
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(deleteTeacher.getAttribute('aria-disabled')).toBe('true');
+    refresh({ items: [secondUser], pagination: { limit: 20, offset: 0, total: 1 } });
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText('Student')).toBeNull();
+    const result = await screen.findByText('Обліковий запис оновлено.');
+    await waitFor(() => expect(document.activeElement).toBe(result));
   });
 
   it('P07b locks every row action while one action is in flight and stays axe-clean', async () => {
     const browser = userEvent.setup();
     let release!: () => void;
     const { container } = renderList({
-      page: { items: [listedUser, secondUser], pagination: { limit: 20, offset: 0, total: 2 } },
+      page: {
+        items: [listedUser, { ...secondUser, status: 'blocked' }],
+        pagination: { limit: 20, offset: 0, total: 2 },
+      },
       onSetStatus: () =>
         new Promise<void>((resolve) => {
           release = resolve;
         }),
     });
 
-    await browser.click(screen.getByRole('button', { name: 'Заблокувати Student' }));
-
-    // While the one action is in flight, every row's action buttons read
-    // aria-disabled: the ref serialization is visible rather than a silent
-    // no-op on the untouched row. aria-disabled (not native disabled) keeps
-    // the pressed button focusable, and the dimmed state is axe-clean.
+    // Restore keeps the directory exposed to axe while its shared action lock is active.
+    const restore = screen.getByRole('button', { name: 'Відновити Teacher' });
+    await browser.click(restore);
+    expect(document.activeElement).toBe(restore);
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Заблокувати Student' }).getAttribute('aria-disabled'),

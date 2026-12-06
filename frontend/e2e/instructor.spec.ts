@@ -308,6 +308,10 @@ test.describe('instructor workspace', () => {
       await page.goto(`/teach/courses/${course.id}`);
       const queued = moderationQueue(page).locator('article').filter({ hasText: body });
       await queued.getByRole('button', { name: 'Прибрати коментар' }).click();
+      await page
+        .getByRole('dialog', { name: 'Прибрати коментар?', exact: true })
+        .getByRole('button', { name: 'Прибрати коментар', exact: true })
+        .click();
       await expect(queued).toHaveCount(0);
       const row = overview(page).locator('article').filter({ hasText: authFixtures.admin.name });
       await expect(row).toContainText(/Comment removed|Коментар видалено/);
@@ -352,6 +356,7 @@ test.describe('instructor workspace', () => {
         );
       });
       await queued.getByRole('button', { name: 'Відхилити скарги' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Відхилити скарги' }).click();
       const response = await dismissed;
       expect(response.status()).toBe(204);
       expect(response.request().postData()).toContain('"reason":"moderation_reviewed"');

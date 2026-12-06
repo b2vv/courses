@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   acceptedAudioFileTypes,
@@ -17,6 +18,7 @@ import type {
 } from '../domain/audio-track';
 import {
   Button,
+  ConfirmActionDialog,
   Dialog,
   FileUpload,
   ProgressBar,
@@ -148,6 +150,7 @@ export function LessonAudioTracksView({
   readonly actions: LessonAudioTracksActions;
 }) {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [progress, setProgress] = useState<AudioTransferProgress>();
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState<AudioTrackErrorCode>();
@@ -200,6 +203,12 @@ export function LessonAudioTracksView({
     setProgress(undefined);
   }
 
+  async function cancel(track: AudioTrack) {
+    setActionError(undefined);
+    const code = await actions.cancel(track).catch(() => 'dependency_unavailable' as const);
+    if (code !== null) throw new Error(errorMessage(code, t));
+  }
+
   const shownError = actionError ?? state.error;
   const labelInvalid = label !== '' && !validAudioLabel(label);
 
@@ -209,7 +218,9 @@ export function LessonAudioTracksView({
       aria-busy={isBusy}
       aria-labelledby={`audio-tracks-${videoId}`}
     >
-      <h4 id={`audio-tracks-${videoId}`}>{t('administration.audio.title')}</h4>
+      <h4 id={`audio-tracks-${videoId}`} ref={heading} tabIndex={-1}>
+        {t('administration.audio.title')}
+      </h4>
       {assetState === 'awaiting_audio' && (
         <p className="admin-video-hint">{t('administration.audio.awaitingHint')}</p>
       )}
@@ -231,6 +242,8 @@ export function LessonAudioTracksView({
               assetState={assetState}
               isBusy={isBusy || transferring}
               onResume={(files) => void resume(track, files)}
+              onCancel={() => cancel(track)}
+              fallbackFocus={heading}
               run={run}
               actions={actions}
             />
@@ -311,6 +324,8 @@ function AudioTrackRow({
   assetState,
   isBusy,
   onResume,
+  onCancel,
+  fallbackFocus,
   run,
   actions,
 }: {
@@ -318,6 +333,8 @@ function AudioTrackRow({
   readonly tracks: readonly AudioTrack[];
   readonly assetState: AudioTrackState;
   readonly isBusy: boolean;
+  readonly onCancel: () => Promise<void>;
+  readonly fallbackFocus: RefObject<HTMLHeadingElement | null>;
   readonly onResume: (files: FileList | null) => void;
   readonly run: (action: () => Promise<LessonAudioTracksActionResult>) => Promise<unknown>;
   readonly actions: LessonAudioTracksActions;
@@ -372,14 +389,21 @@ function AudioTrackRow({
               isDisabled={isBusy}
               onSelect={onResume}
             />
-            <Button
-              type="button"
-              variant="danger"
-              isDisabled={isBusy}
-              onPress={() => void run(() => actions.cancel(track))}
-            >
-              {t('administration.audio.cancel')}
-            </Button>
+            <ConfirmActionDialog
+              trigger={
+                <Button type="button" variant="danger">
+                  {t('administration.audio.cancel')}
+                </Button>
+              }
+              title={t('confirmAction.abandonAudio', { name })}
+              consequence={t('confirmAction.abandonUploadConsequence')}
+              confirmLabel={t('administration.audio.cancel')}
+              onConfirm={onCancel}
+              formatError={(error) =>
+                error instanceof Error ? error.message : t('confirmAction.failure')
+              }
+              fallbackFocus={fallbackFocus}
+            />
           </>
         )}
         {canSetDefaultAudioTrack(track) && (

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { PurchaseErrorCode } from '../domain/purchase';
 import { formatPrice, type DisplayPrice } from '../../../presentation/format-price';
-import { Button } from '../../../presentation/ui';
+import { Button, Link } from '../../../presentation/ui';
 
 type LockedLessonPanelProps = {
   readonly price: DisplayPrice | null;
@@ -30,11 +30,26 @@ export function LockedLessonPanel({ price, isStarting, error, onBuy }: LockedLes
         </Button>
         {error !== undefined && (
           <p className="locked-lesson-error" role="alert">
-            {t(`learn.purchase.errors.${purchaseErrorKey(error)}`)}
+            <PurchaseErrorMessage code={error} />
           </p>
         )}
       </div>
     </section>
+  );
+}
+
+export function PurchaseErrorMessage({ code }: { readonly code: PurchaseErrorCode }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {t(`learn.purchase.errors.${purchaseErrorKey(code)}`)}
+      {code === 'email_not_verified' && (
+        <>
+          {' '}
+          <Link href="/verify-email">{t('verify.resendLink')}</Link>
+        </>
+      )}
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import type { createAuthoring } from '../../modules/admin';
+import type { AuthenticatedUser } from '../../modules/identity';
 import type {
   AdminCourse,
   AdminCourseDraft,
@@ -18,6 +19,8 @@ export const adminListStaleMs = 30_000;
 export const instructorListStaleMs = 300_000;
 export const adminCourseListKey = ['admin', 'courses', 'list'] as const;
 export const instructorListKey = ['admin', 'instructors'] as const;
+const instructorCoursePageSize = 50;
+const instructorCourseScanCap = 500;
 
 export class AuthoringQueryError extends Error {
   readonly code: AuthoringError['code'];
@@ -33,9 +36,15 @@ function unwrap<T>(result: AuthoringResult<T>): T {
   return result.value;
 }
 
-export function adminCourseListQueryKey(query: AdminCourseQuery) {
+type CourseListViewer = Pick<AuthenticatedUser, 'id' | 'role'>;
+
+export function adminCourseListViewerKey(viewer: CourseListViewer) {
+  return [...adminCourseListKey, 'page', viewer.id, viewer.role] as const;
+}
+
+export function adminCourseListQueryKey(query: AdminCourseQuery, viewer: CourseListViewer) {
   return [
-    ...adminCourseListKey,
+    ...adminCourseListViewerKey(viewer),
     query.status ?? 'all',
     query.search,
     query.sort,
@@ -85,10 +94,32 @@ export function createAdminQueries(authoring: ReturnType<typeof createAuthoring>
 
   return {
     authoring,
-    list: (query: AdminCourseQuery) =>
+    list: (query: AdminCourseQuery, viewer: CourseListViewer) =>
       queryOptions({
-        queryKey: adminCourseListQueryKey(query),
+        queryKey: adminCourseListQueryKey(query, viewer),
         queryFn: async ({ signal }) => unwrap(await authoring.list(query, signal)),
+        staleTime: adminListStaleMs,
+      }),
+    ownCourses: (viewer: AuthenticatedUser) =>
+      queryOptions({
+        queryKey: [...adminCourseListKey, 'own', viewer.id, viewer.role] as const,
+        queryFn: async ({ signal }) => {
+          // This query is used by the instructor index. The endpoint scopes its pages to the instructor.
+          const limit = instructorCoursePageSize;
+          const courses = new Map<CourseId, AdminCourse>();
+          for (let offset = 0; offset < instructorCourseScanCap; offset += limit) {
+            const page = unwrap(
+              await authoring.list({ limit, offset, search: '', sort: 'recent' }, signal),
+            );
+            for (const course of page.items) {
+              if (course.instructorId === viewer.id) courses.set(course.id, course);
+            }
+            if (offset + limit >= page.pagination.total) {
+              return { courses: [...courses.values()], truncated: false };
+            }
+          }
+          return { courses: [...courses.values()], truncated: true };
+        },
         staleTime: adminListStaleMs,
       }),
     detail: (id: CourseId) =>

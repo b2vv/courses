@@ -439,6 +439,14 @@ function adminTree(owner: AuthenticatedUser): CourseTree {
   };
 }
 
+function createRoutePortalHost() {
+  // Keep modal portal listeners off document.body, which later route tests share.
+  const host = document.createElement('div');
+  document.body.append(host);
+  multilingualTeardown.push(() => host.remove());
+  return host;
+}
+
 function renderRouter(
   router: ReturnType<typeof createTestRouter>,
   onCommit?: () => void,
@@ -565,6 +573,7 @@ test('R24 keeps the generated route tree equal to the complete expected path lis
       { id: '/settings/account', path: 'settings/account', fullPath: '/settings/account' },
       { id: '/orders/$orderId', path: 'orders/$orderId', fullPath: '/orders/$orderId' },
       { id: '/teach', path: 'teach', fullPath: '/teach' },
+      { id: '/teach/', path: '/', fullPath: '/teach/' },
       {
         id: '/teach/courses/$courseId',
         path: 'courses/$courseId',
@@ -750,6 +759,260 @@ test.each(['instructor', 'admin'] satisfies Role[])(
     expect(screen.queryByText('Сторінку не знайдено')).toBeNull();
   },
 );
+
+test.each(['instructor', 'admin'] satisfies Role[])(
+  'QA5 shows admin-only links according to the %s role',
+  async (role) => {
+    const viewer = user(role);
+    answerWith(viewer);
+    const router = createTestRouter('/admin', viewer);
+    await router.load();
+    renderRouter(router);
+
+    const navigation = within(screen.getByRole('navigation', { name: 'Адмінка' }));
+    for (const name of ['Учні', 'Скарги учасників', 'Повернення']) {
+      expect(navigation.queryAllByRole('link', { name })).toHaveLength(role === 'admin' ? 1 : 0);
+    }
+  },
+);
+
+test.each(['/admin/learners', '/admin/participant-reports', '/admin/refunds'])(
+  'QA5 refuses an instructor before the protected query for %s',
+  async (href) => {
+    const instructor = user('instructor');
+    answerWith(instructor);
+    const router = createTestRouter(href, instructor);
+    await router.load();
+    renderRouter(router);
+
+    expect(screen.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeTruthy();
+    const { enrollment, queryClient, teach } = router.options.context;
+    for (const { queryKey } of [
+      teach.learners('admin', {}),
+      enrollment.participantReports('open'),
+      enrollment.refundQueue('pending'),
+    ]) {
+      expect(queryClient.getQueryState(queryKey)).toBeUndefined();
+    }
+  },
+);
+
+function teachIndexCourse(index: number, instructorId: string): AdminCourse {
+  return {
+    id: asBrandedId(`10000000-0000-4000-8000-${String(index).padStart(12, '0')}`, 'course'),
+    slug: `owned-course-${index}`,
+    title: `Owned course ${index}`,
+    status: 'draft',
+    instructorId,
+    updatedAt: '2026-09-05T10:15:30.000000Z',
+    lessonCount: 0,
+    studentCount: 0,
+    price: null,
+  };
+}
+
+test('QA3 links the instructor’s courses across owner-scoped pages', async () => {
+  const viewer = user('instructor');
+  answerWith(viewer);
+  const courses = Array.from({ length: 51 }, (_, index) => teachIndexCourse(index, viewer.id));
+  const foreignCourses = [51, 52].map((index) => ({
+    ...teachIndexCourse(index, '40000000-0000-4000-8000-000000000004'),
+    title: `Other course ${index}`,
+  }));
+  const router = createTestRouter('/teach', viewer, 'en', [
+    ...foreignCourses.slice(0, 1),
+    ...courses,
+    ...foreignCourses.slice(1),
+  ]);
+  await router.load();
+  renderRouter(router);
+
+  expect(screen.getByRole('heading', { name: 'Your courses' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Owned course 50' }).getAttribute('href')).toBe(
+    `/teach/courses/${courses[50]?.id}`,
+  );
+  expect(screen.queryAllByRole('link', { name: /^Other course/ })).toHaveLength(0);
+  expect(observedAdminQueries.map((query) => query.offset)).toEqual([0, 50]);
+});
+
+test.each([500, 501])(
+  'QA3 stops at ten course requests when the instructor owns %i courses',
+  async (total) => {
+    const viewer = user('instructor');
+    answerWith(viewer);
+    const courses = Array.from({ length: total }, (_, index) => teachIndexCourse(index, viewer.id));
+    const router = createTestRouter('/teach', viewer, 'uk', courses);
+    await router.load();
+    renderRouter(router);
+
+    expect(observedAdminQueries.map((query) => query.offset)).toEqual([
+      0, 50, 100, 150, 200, 250, 300, 350, 400, 450,
+    ]);
+    expect(screen.getByText('Owned course 499', { selector: 'a' })).toBeTruthy();
+    expect(screen.queryByText('Owned course 500')).toBeNull();
+    const note = 'Показано перші 500 курсів.';
+    const courseListLink = 'Перейти до списку курсів';
+    if (total === 501) {
+      expect(screen.getByText(note)).toBeTruthy();
+      const fallback = screen.getByRole('link', { name: courseListLink });
+      expect(fallback.getAttribute('href')).toBe('/admin');
+      await userEvent.click(fallback);
+
+      const search = await screen.findByRole('textbox', { name: 'Пошук курсів' });
+      await userEvent.type(search, 'Owned course 500');
+      await userEvent.click(screen.getByRole('button', { name: 'Знайти' }));
+
+      const table = await screen.findByRole('table', { name: 'Курси' });
+      const row = await within(table).findByRole('row', { name: /Owned course 500/ });
+      const moderation = within(row).getByRole('link', { name: 'Модерація' });
+      const href = `/teach/courses/${courses[500]?.id}`;
+      expect(moderation.getAttribute('href')).toBe(href);
+      await userEvent.click(moderation);
+      expect(await screen.findByRole('heading', { name: 'Робоче місце інструктора' })).toBeTruthy();
+      expect(router.state.location.pathname).toBe(href);
+    } else {
+      expect(screen.queryByText(note)).toBeNull();
+      expect(screen.queryByRole('link', { name: courseListLink })).toBeNull();
+    }
+  },
+);
+
+test('QA3 sends admins to the course list without requesting courses from the teach index', async () => {
+  const viewer = user('admin');
+  answerWith(viewer);
+  const router = createTestRouter('/teach', viewer, 'en');
+  await router.load();
+  renderRouter(router);
+
+  expect(screen.getByRole('heading', { name: 'Course moderation' })).toBeTruthy();
+  expect(
+    screen.getByText('Open the admin course list and select Moderation next to a course.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Go to the course list' }).getAttribute('href')).toBe(
+    '/admin',
+  );
+  expect(observedAdminQueries).toEqual([]);
+});
+
+test.each(['admin', 'instructor'] satisfies Role[])(
+  'QA3 shows the course moderation entry according to the %s role',
+  async (role) => {
+    const viewer = user(role);
+    answerWith(viewer);
+    const course: AdminCourse = {
+      ...adminTree(user('instructor')),
+      title: 'Instructor-owned course',
+      lessonCount: 0,
+    };
+    const foreign = {
+      ...teachIndexCourse(2, '40000000-0000-4000-8000-000000000004'),
+      title: 'Other instructor’s course',
+    };
+    const router = createTestRouter(role === 'admin' ? '/teach' : '/admin', viewer, 'en', [
+      course,
+      foreign,
+    ]);
+    await router.load();
+    renderRouter(router);
+
+    if (role === 'admin') {
+      await userEvent.click(screen.getByRole('link', { name: 'Go to the course list' }));
+    }
+    const table = await screen.findByRole('table', { name: 'Courses' });
+    const foreignRow = within(table).getByRole('row', { name: /Other instructor’s course/ });
+    expect(within(foreignRow).queryAllByRole('link', { name: 'Moderation' })).toHaveLength(
+      role === 'admin' ? 1 : 0,
+    );
+    const row = within(table).getByRole('row', { name: /Instructor-owned course/ });
+    const moderation = within(row).getByRole('link', { name: 'Moderation' });
+    const href = `/teach/courses/${course.id}`;
+    expect(moderation.getAttribute('href')).toBe(href);
+    await userEvent.click(moderation);
+    expect(await screen.findByRole('heading', { name: 'Instructor workspace' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(href);
+  },
+);
+
+test('QA3 does not reuse a fresh admin course list after signing in as an instructor', async () => {
+  const admin = user('admin');
+  const instructor = user('instructor');
+  const owned = teachIndexCourse(1, instructor.id);
+  const foreign = {
+    ...teachIndexCourse(2, '40000000-0000-4000-8000-000000000004'),
+    title: 'Foreign course',
+  };
+  let current: AuthenticatedUser | null = admin;
+  server.use(
+    http.get(currentUserUrl, () =>
+      current === null
+        ? HttpResponse.json(authenticationRequired, { status: 401 })
+        : HttpResponse.json(current),
+    ),
+    http.post(logoutUrl, () => {
+      current = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${apiOrigin()}/api/v1/auth/login`, () => {
+      current = instructor;
+      return HttpResponse.json(instructor);
+    }),
+  );
+  const router = createTestRouter('/admin', admin, 'en', [], {
+    list: async (query) => {
+      observedAdminQueries.push(query);
+      const items = current?.role === 'admin' ? [owned, foreign] : [owned];
+      return {
+        ok: true,
+        value: {
+          items,
+          pagination: { limit: query.limit, offset: query.offset, total: items.length },
+          statusCounts: { total: items.length, draft: items.length, published: 0, archived: 0 },
+        },
+      };
+    },
+  });
+
+  await router.load();
+  renderRouter(router);
+  const adminRow = screen.getByRole('row', { name: /Foreign course/ });
+  const foreignHref = `/teach/courses/${foreign.id}`;
+  expect(within(adminRow).getByRole('link', { name: 'Moderation' }).getAttribute('href')).toBe(
+    foreignHref,
+  );
+  expect(observedAdminQueries).toHaveLength(1);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/courses'));
+  await act(() => router.navigate({ to: '/admin' }));
+  expect(router.state.location.href).toBe('/login?returnTo=%2Fadmin');
+  await userEvent.type(screen.getByLabelText('Email'), instructor.email);
+  await userEvent.type(screen.getByLabelText('Password'), 'fixture-password');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+  const instructorList = await screen.findByRole('table', { name: 'Courses' });
+  expect(router.state.location.pathname).toBe('/admin');
+  expect(within(instructorList).queryByRole('row', { name: /Foreign course/ })).toBeNull();
+  expect(
+    within(instructorList)
+      .getAllByRole('link', { name: 'Moderation' })
+      .map((link) => link.getAttribute('href')),
+  ).toEqual([`/teach/courses/${owned.id}`]);
+  expect(observedAdminQueries).toHaveLength(2);
+});
+
+test('QA3 gives an instructor with no courses a localized empty state', async () => {
+  const instructor = user('instructor');
+  answerWith(instructor);
+  const router = createTestRouter('/teach', instructor);
+  await router.load();
+  renderRouter(router);
+
+  expect(screen.getByRole('heading', { name: 'У вас ще немає курсів.' })).toBeTruthy();
+  const navigation = within(screen.getByRole('navigation', { name: 'Кабінет викладача' }));
+  expect(navigation.getByRole('link', { name: 'Учні' }).getAttribute('href')).toBe(
+    '/teach/learners',
+  );
+});
 
 test('P16 renders an owner-scoped course row through the guarded memory route', async () => {
   const instructor = user('instructor');
@@ -1642,7 +1905,7 @@ test.each([pendingOrder.id, 'invalid-id'])(
 );
 
 // Mount the actual guarded editor with real query adapters and controlled ports.
-async function multilingualEditor(ready = true) {
+async function multilingualEditor(ready = true, portalHost?: HTMLElement) {
   const actor = user('admin');
   answerWith(actor);
   const lessonId = '20000000-0000-4000-8000-000000000001';
@@ -1819,6 +2082,15 @@ async function multilingualEditor(ready = true) {
         <RouterProvider router={router} />
       </QueryClientProvider>
     </>,
+    portalHost === undefined
+      ? undefined
+      : {
+          wrapper: ({ children }) => (
+            <UNSAFE_PortalProvider getContainer={() => portalHost}>
+              {children}
+            </UNSAFE_PortalProvider>
+          ),
+        },
   );
   multilingualTeardown.push(() => {
     view.unmount();
@@ -1954,9 +2226,12 @@ test('failed guarded PUT does not invalidate settled inventory or any lesson tra
 });
 
 test('guarded single-editor fallback loads the first default draft while no Ready video exists', async () => {
-  await multilingualEditor(false);
+  await multilingualEditor(false, createRoutePortalHost());
   fireEvent.click(await screen.findByRole('button', { name: 'Load draft into editor' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load the draft' }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Load the draft' }),
+  );
   expect(screen.getByRole('textbox', { name: 'Line 1 text' })).toHaveProperty(
     'value',
     'First default draft',
@@ -2062,7 +2337,7 @@ test('guarded track switch forwards enabled multilingual mode through route comp
 });
 
 test('guarded sibling tab loads its own ASR draft and preserves default editor lines', async () => {
-  const f = await multilingualEditor();
+  const f = await multilingualEditor(true, createRoutePortalHost());
   f.context.admin.drafts.drafts.listDrafts = async () => ({
     ok: true,
     value: [
@@ -2102,6 +2377,9 @@ test('guarded sibling tab loads its own ASR draft and preserves default editor l
   await userEvent.click(screen.getByRole('tab', { name: 'en-gb' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Load draft into editor' }));
   await userEvent.click(screen.getByRole('button', { name: 'Load the draft' }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Load the draft' }),
+  );
   expect(screen.getByRole('textbox', { name: 'Line 1 text' })).toHaveProperty(
     'value',
     'British recognized',
@@ -2194,6 +2472,7 @@ async function captionRouteFixture({
   viewerRole = 'student',
   courseAccess,
   locale = 'en',
+  play,
 }: {
   videoState?: LearningCourse['modules'][number]['lessons'][number]['videoState'];
   locked?: boolean;
@@ -2214,6 +2493,7 @@ async function captionRouteFixture({
   viewerRole?: Role;
   courseAccess?: Pick<CourseAccessOverrides, 'membership' | 'readDetail'>;
   locale?: Locale;
+  play?: PlaybackRepository['play'];
 } = {}) {
   const lessonId = '30000000-0000-4000-8000-000000000001';
   const student = { ...user(viewerRole), emailVerified };
@@ -2312,16 +2592,18 @@ async function captionRouteFixture({
     {},
     {
       getCourse: async () => ({ ok: true, value: course }),
-      play: async () => ({
-        ok: true,
-        value: {
-          playbackId: '0123456789abcdef0123456789abcdef',
-          mediaPath: '/media/p/test/master.m3u8',
-          clientSeq: 0,
-          heartbeatSeconds: 30,
-          ownershipTtlSeconds: 180,
-        },
-      }),
+      play:
+        play ??
+        (async () => ({
+          ok: true,
+          value: {
+            playbackId: '0123456789abcdef0123456789abcdef',
+            mediaPath: '/media/p/test/master.m3u8',
+            clientSeq: 0,
+            heartbeatSeconds: 30,
+            ownershipTtlSeconds: 180,
+          },
+        })),
     },
     repository,
     discussion,
@@ -2345,6 +2627,177 @@ async function captionRouteFixture({
   await screen.findByRole('heading', { level: 1, name: 'Caption lesson' });
   return { requests, media, transcript, router };
 }
+
+test('QA10 a free lesson hides both write forms after denial and restores them in place', async () => {
+  let revoked = false;
+  let playRequests = 0;
+  const { router } = await captionRouteFixture({
+    play: async () => {
+      playRequests += 1;
+      revoked = true;
+      return { ok: false, error: { code: 'playback_forbidden' } };
+    },
+    courseAccess: {
+      membership: async () => ({ ok: true, value: { state: revoked ? 'revoked' : 'active' } }),
+    },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+    },
+  });
+  const { queryClient } = router.options.context;
+  const courseKey = learningCourseQueryKey('caption-course');
+  const initialReads = queryClient.getQueryState(courseKey)?.dataUpdateCount ?? 0;
+
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  const review = within(screen.getByRole('region', { name: 'Your review' }));
+  expect(await discussion.findByRole('textbox')).toBeTruthy();
+  expect(await review.findByRole('textbox')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+  await screen.findByText(
+    'Comments and reviews are unavailable because you no longer have access to this lesson.',
+  );
+  await waitFor(() =>
+    expect(queryClient.getQueryState(courseKey)?.dataUpdateCount).toBeGreaterThan(initialReads),
+  );
+  expect(screen.getByRole('heading', { level: 1, name: 'Caption lesson' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Your review' })).toBeNull();
+  expect(
+    (await screen.findByRole('link', { name: 'Read reviews on the course page' })).getAttribute(
+      'href',
+    ),
+  ).toBe('/courses/caption-course#reviews-heading');
+
+  revoked = false;
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  const restoredDiscussion = within(await screen.findByRole('region', { name: 'Discussion' }));
+  const restoredReview = within(await screen.findByRole('region', { name: 'Your review' }));
+  expect(await restoredDiscussion.findByRole('textbox')).toBeTruthy();
+  expect(await restoredReview.findByRole('textbox')).toBeTruthy();
+  expect(screen.queryByText(/no longer have access to this lesson/)).toBeNull();
+  expect(router.state.location.pathname).toBe(
+    '/learn/caption-course/30000000-0000-4000-8000-000000000001',
+  );
+  expect(playRequests).toBe(1);
+});
+
+test('QA10 a pending initial membership read cannot undo a playback denial', async () => {
+  let releaseInitialRead = () => {};
+  const initialRead = new Promise<void>((resolve) => {
+    releaseInitialRead = resolve;
+  });
+  let membershipReads = 0;
+  let revoked = false;
+  const { router } = await captionRouteFixture({
+    play: async () => {
+      revoked = true;
+      return { ok: false, error: { code: 'playback_forbidden' } };
+    },
+    courseAccess: {
+      membership: async () => {
+        const state = revoked ? 'revoked' : 'active';
+        membershipReads += 1;
+        if (membershipReads === 1) await initialRead;
+        return { ok: true, value: { state } };
+      },
+    },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+    },
+  });
+  const { enrollment, queryClient } = router.options.context;
+  const { queryKey } = enrollment.membership(
+    '10000000-0000-4000-8000-000000000001',
+    user('student').id,
+  );
+
+  try {
+    await waitFor(() => expect(membershipReads).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const refusal =
+      'Comments and reviews are unavailable because you no longer have access to this lesson.';
+    await screen.findByText(refusal);
+    await act(async () => releaseInitialRead());
+    await waitFor(() => expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('idle'));
+
+    expect(screen.getByText(refusal)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your review' })).toBeNull();
+    expect(queryClient.getQueryData(queryKey)).toEqual({ state: 'revoked' });
+    expect(membershipReads).toBe(2);
+  } finally {
+    releaseInitialRead();
+  }
+});
+
+test('QA10 known unverified identity gates contributions without mounting the player', async () => {
+  let playRequests = 0;
+  const { router } = await captionRouteFixture({
+    emailVerified: false,
+    play: async () => {
+      playRequests += 1;
+      return { ok: false, error: { code: 'email_not_verified' } };
+    },
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: null } }),
+    },
+  });
+
+  expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  expect(playRequests).toBe(0);
+  const { queryClient, learn } = router.options.context;
+  await act(async () => {
+    await queryClient.ensureQueryData(
+      learn.ownReview('10000000-0000-4000-8000-000000000001', user('student').id),
+    );
+  });
+  expect(screen.getByText(/Verify your email to comment or write a review/)).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Request a new verification email' }).getAttribute('href'),
+  ).toBe('/verify-email');
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  expect(await discussion.findByText('No comments yet.')).toBeTruthy();
+  expect(discussion.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Your review' })).toBeNull();
+  expect(screen.queryByText(/no longer have access to this lesson/)).toBeNull();
+});
+
+test('QA10 playback email refusal makes the contribution forms unavailable', async () => {
+  await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
+    play: async () => ({ ok: false, error: { code: 'email_not_verified' } }),
+    readDiscussion: async () => ({
+      ok: true,
+      value: { threads: [{ root: ldComment, replies: [] }], nextCursor: null },
+    }),
+    reviewRepository: {
+      ownReview: async () => ({ ok: true, value: { eligibility: 'ok', review: ldReview } }),
+    },
+  });
+  const discussion = within(screen.getByRole('region', { name: 'Discussion' }));
+  const review = within(screen.getByRole('region', { name: 'Your review' }));
+  expect(await discussion.findByRole('textbox')).toBeTruthy();
+  await userEvent.click(await review.findByRole('button', { name: 'Edit' }));
+  expect(await review.findByRole('textbox')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+  await screen.findByText(/Verify your email to comment or write a review/);
+  expect(discussion.getByText(ldComment.body)).toBeTruthy();
+  expect(discussion.queryByRole('textbox')).toBeNull();
+  expect(discussion.queryByRole('button', { name: 'Reply' })).toBeNull();
+  expect(review.queryByRole('textbox')).toBeNull();
+  expect(review.queryByRole('button', { name: 'Edit' })).toBeNull();
+  expect(review.getByRole('button', { name: 'Delete' })).toBeTruthy();
+
+  await userEvent.click(discussion.getByRole('button', { name: 'Edit' }));
+  expect(discussion.getByDisplayValue(ldComment.body)).toBeTruthy();
+  await userEvent.click(discussion.getByRole('button', { name: 'Delete' }));
+  expect(screen.getByRole('dialog', { name: 'Delete this comment?' })).toBeTruthy();
+});
 
 test.each([
   ['student', null, false],
@@ -2734,6 +3187,7 @@ test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () 
     release = resolve;
   });
   const { router } = await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     readDiscussion: async (lessonId) => ({
       ok: true,
       value: {
@@ -2771,13 +3225,13 @@ test('LD-12 a held PATCH keeps Delete pending across lesson remounts', async () 
     const deleteButton = await panel().findByRole('button', { name: 'Delete' });
     expect(deleteButton.getAttribute('aria-disabled')).toBe('true');
     await user.click(deleteButton);
-    expect(panel().queryByText('Delete this comment?')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Delete this comment?' })).toBeNull();
     expect(deletes).toBe(0);
     release();
     await panel().findByText('Held patch');
     await waitFor(() => expect(deleteButton.getAttribute('aria-disabled')).toBeNull());
     await user.click(deleteButton);
-    expect(panel().getByText('Delete this comment?')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Delete this comment?' })).toBeTruthy();
   } finally {
     release();
   }
@@ -2791,6 +3245,7 @@ test('LD-12 a held DELETE keeps Edit pending across lesson remounts', async () =
   let deletes = 0;
   let patches = 0;
   const { router } = await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     readDiscussion: async (lessonId) => ({
       ok: true,
       value: {
@@ -2819,7 +3274,8 @@ test('LD-12 a held DELETE keeps Edit pending across lesson remounts', async () =
   const panel = () => within(screen.getByRole('region', { name: 'Discussion' }));
   try {
     await human.click(await panel().findByRole('button', { name: 'Delete' }));
-    await human.click(panel().getByRole('button', { name: 'Delete' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete this comment?' }));
+    await human.click(dialog.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(deletes).toBe(1));
     await goTo(lessonB);
     await panel().findByText('No comments yet.');
@@ -2852,13 +3308,19 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
   };
   let removed = false;
   let refreshFails = true;
+  let releaseAfterDelete = () => {};
+  const afterDelete = new Promise<void>((resolve) => {
+    releaseAfterDelete = resolve;
+  });
   let release = () => {};
   const heldRefresh = new Promise<void>((resolve) => {
     release = resolve;
   });
   let hold = false;
   const { router } = await captionRouteFixture({
+    portalHost: createRoutePortalHost(),
     readDiscussion: async () => {
+      if (removed) await afterDelete;
       if (hold) await heldRefresh;
       if (removed && refreshFails) return { ok: false, error: { code: 'dependency_unavailable' } };
       return {
@@ -2881,9 +3343,18 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
   try {
     await panel().findByText(comment.body);
     await userAction.click(deleteButton());
-    await userAction.click(deleteButton());
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete this comment?' }));
+    const confirm = dialog.getByRole('button', { name: 'Delete' });
+    await userAction.click(confirm);
+    await screen.findByText('Comment removed');
+    expect(client.getQueryState(key)?.fetchStatus).toBe('fetching');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(confirm);
+    releaseAfterDelete();
     const refreshError = await panel().findByText('Discussion did not refresh.');
-    expect(document.activeElement).toBe(refreshError.closest('[role="alert"]'));
+    await waitFor(() =>
+      expect(document.activeElement === refreshError.closest('[role="alert"]')).toBe(true),
+    );
     expect(panel().getByText('Comment removed')).toBeTruthy();
 
     await act(async () => {
@@ -2907,6 +3378,7 @@ test('LD-O keeps an acknowledged deletion after sign-out and return until the vi
     await panel().findByText('No comments yet.');
     expect(panel().queryByText('Comment removed')).toBeNull();
   } finally {
+    releaseAfterDelete();
     release();
   }
 });
@@ -5272,16 +5744,12 @@ test.each([
     const lessonId = '30000000-0000-4000-8000-000000000001';
     const courseId = '10000000-0000-4000-8000-000000000001';
     const reviewDeletion = scenario.action === 'delete review';
+    const commentDeletion = scenario.action === 'delete comment';
     const comment =
       scenario.action === 'report' ? { ...ldComment, canEdit: false, canRemove: false } : ldComment;
     const discussionApi = createApiDiscussionRepository();
     if (discussionApi.report === undefined) throw new Error('Missing discussion report API');
-    const portalHost = reviewDeletion ? document.createElement('div') : undefined;
-    if (portalHost !== undefined) {
-      // Keep the modal's React event listeners off document.body, which later route tests share.
-      document.body.append(portalHost);
-      multilingualTeardown.push(() => portalHost.remove());
-    }
+    const portalHost = reviewDeletion || commentDeletion ? createRoutePortalHost() : undefined;
     const { router } = await captionRouteFixture({
       ...(portalHost === undefined ? {} : { portalHost }),
       readDiscussion: async () => ({
@@ -5311,9 +5779,13 @@ test.each([
     if (scenario.open !== null) {
       await human.click(card.getByRole('button', { name: scenario.open }));
     }
-    const form = reviewDeletion
-      ? within(await screen.findByRole('dialog', { name: 'Delete review?' }))
-      : card;
+    const dialog =
+      reviewDeletion || commentDeletion
+        ? await screen.findByRole('dialog', {
+            name: reviewDeletion ? 'Delete review?' : 'Delete this comment?',
+          })
+        : undefined;
+    const form = dialog === undefined ? card : within(dialog);
     const draft = 'Keep this offline draft';
     let expectedBody: unknown = null;
     let path = `/learn/comments/${comment.id}`;
@@ -5357,8 +5829,8 @@ test.each([
       if (scenario.action !== 'edit') {
         expect(card.getByText(originalBody).isConnected).toBe(true);
       }
-      if (scenario.action === 'delete comment')
-        expect(form.getByText('Delete this comment?')).toBeTruthy();
+      if (commentDeletion)
+        expect(screen.getByRole('dialog', { name: 'Delete this comment?' }) === dialog).toBe(true);
       expect(
         cache.getAll().map(({ state }) => ({ status: state.status, isPaused: state.isPaused })),
       ).toEqual([{ status: 'error', isPaused: false }]);

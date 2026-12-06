@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 type PageHeaderProps = {
   /** Small uppercase label above the title (e.g. "CONTENT MANAGEMENT"). */
@@ -6,6 +6,7 @@ type PageHeaderProps = {
   title: string;
   /** Optional id on the <h1>, so a surrounding region can be `aria-labelledby` it. */
   titleId?: string;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   description?: string;
   /** Primary actions rendered at the end of the header (e.g. "Create course"). */
   actions?: ReactNode;
@@ -15,12 +16,24 @@ type PageHeaderProps = {
  * The shared heading for every admin view: eyebrow, title, optional lede and a
  * trailing action cluster. One composition so all eight views read as one product.
  */
-export function PageHeader({ eyebrow, title, titleId, description, actions }: PageHeaderProps) {
+export function PageHeader({
+  eyebrow,
+  title,
+  titleId,
+  headingRef,
+  description,
+  actions,
+}: PageHeaderProps) {
   return (
     <header className="admin-page-header">
       <div className="admin-page-heading">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 {...(titleId === undefined ? {} : { id: titleId })}>{title}</h1>
+        <h1
+          {...(headingRef ? { ref: headingRef, tabIndex: -1 } : {})}
+          {...(titleId === undefined ? {} : { id: titleId })}
+        >
+          {title}
+        </h1>
         {description === undefined ? null : <p className="admin-page-description">{description}</p>}
       </div>
       {actions === undefined ? null : <div className="admin-page-actions">{actions}</div>}

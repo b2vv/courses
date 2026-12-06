@@ -56,6 +56,76 @@ export const en = {
       navGroupPeople: 'People',
       navAnalytics: 'Analytics',
     },
+    confirmAction: {
+      removeUnsavedCourseRowConsequence:
+        'This item and its unsaved contents will be removed from the course outline.',
+      removeTranscriptLine: 'Remove transcript line {{line}}?',
+      removeTranscriptLineConsequence:
+        'The text, timing and material links for this line will be removed from the editor.',
+      discardTranscriptSnapshot: 'Discard the transcript recovery snapshot?',
+      discardTranscriptSnapshotFailure:
+        'Could not discard the transcript recovery snapshot. Try again.',
+      discardOwnTranscriptSnapshotFailure:
+        'Could not discard the transcript recovery snapshot. Try again, or close this dialog to keep the snapshot and continue editing.',
+      discardTranscriptSnapshotConsequence:
+        'The offered unsaved transcript changes will be discarded. The saved transcript will stay as it is.',
+      restoreTranscriptSnapshot:
+        'Replace your unsaved transcript edits with the recovery snapshot?',
+      restoreTranscriptSnapshotConsequence:
+        'The snapshot will replace the unsaved lines in the editor. The saved transcript will change only when you save.',
+      loadTranscriptDraft: 'Replace the current transcript lines with the generated draft?',
+      loadTranscriptDraftConsequence:
+        'The generated draft will replace the lines in the editor. The saved transcript will change only when you save.',
+      regenerateTranscriptDraft: 'Replace the generated transcript draft?',
+      regenerateTranscriptDraftConsequence:
+        'A new recognition run will replace the existing generated draft for this audio track.',
+      abandonVideo: 'Abandon the video upload “{{name}}”?',
+      abandonAudio: 'Abandon the audio upload “{{name}}”?',
+      abandonUploadConsequence:
+        'The uploaded portion will be discarded. To use this file, start a new upload.',
+      dismissCommentReports: 'Dismiss reports on the comment by {{name}} in “{{lesson}}”?',
+      dismissReviewReports: 'Dismiss reports on the review by {{name}}?',
+      dismissModerationReportConsequence:
+        'The reports will close and leave the moderation queue. The reported content will stay as it is.',
+      resolveParticipantReport: 'Resolve participant report {{id}}?',
+      resolveParticipantReportConsequence:
+        'The report about {{name}} in “{{course}}” will leave the open queue. Course access will stay as it is.',
+      pending: 'Applying…',
+      failure: 'Could not complete the action. Try again.',
+      deleteUser: 'Delete account?',
+      deleteUserConsequence: '{{name}} ({{email}}) will lose access to this account.',
+      delete: 'Delete',
+      removeComment: 'Remove comment?',
+      removeCommentConsequence:
+        'The comment “{{excerpt}}” by {{name}} on “{{lesson}}” will be hidden from learners.',
+      removeReview: 'Remove review?',
+      removeReviewConsequence:
+        'The {{stars}}-star review by {{name}} will be hidden from the course.',
+      blockAuthor: 'Block {{name}} from course discussions?',
+      blockAuthorConsequence:
+        'This author cannot post comments or reviews for this course until unblocked.',
+      blockUser: 'Block the account for {{name}}?',
+      blockUserConsequence:
+        'The account ({{email}}) will be signed out and cannot sign in until restored.',
+      archiveCourse: 'Archive “{{title}}”?',
+      archiveCourseConsequence:
+        'The course will disappear from the public catalog. Enrolled learners keep access.',
+      removeColumn: 'Remove column {{number}} from section {{section}}?',
+      removeColumnConsequence: 'This column and its contents will be removed from the draft.',
+      blockParticipant: 'Block participant?',
+      blockParticipantConsequence:
+        '{{name}} ({{id}}) will be unable to participate in course discussions until unblocked.',
+      refund: 'Mark order as refunded?',
+      refundConsequence: 'Order {{id}} will be marked as refunded and leave the pending queue.',
+      recordRefund: 'Mark as refunded',
+      decline: 'Decline refund?',
+      declineConsequence: 'Order {{id}} will leave the pending queue without a refund.',
+      removeSection: 'Delete section?',
+      removeSectionConsequence:
+        'Section {{number}} ({{type}}) and its contents will be removed from this draft.',
+      removeMaterial: 'Delete material?',
+      removeMaterialConsequence: '“{{label}}” will be removed from the course materials.',
+    },
     home: {
       label: 'Practical learning for developers',
       verifyEmailNotice: 'We sent an email. Confirm your email address to secure your account.',
@@ -122,6 +192,7 @@ export const en = {
       program: 'Course program',
       preview: 'Free',
       previewLesson: '{{title}} — free lesson',
+      lessonLocked: 'Locked',
       learningTitle: 'Ready to begin?',
       learningHint: 'We will open the first unfinished lesson in the course program.',
       startLearning: 'Start learning',
@@ -139,7 +210,7 @@ export const en = {
       member: 'You are enrolled',
       blocked: 'Discussion restricted',
       startLearning: 'Start learning',
-      blockedNote: 'Content access remains open, but discussion participation is restricted',
+      blockedNote: 'Course materials are available. Commenting and reviews are not.',
       progress: '{{percent}}% complete',
       progressLabel: 'Course progress',
       myLearning: {
@@ -261,7 +332,8 @@ export const en = {
         enrollment_forbidden: 'You cannot enroll in this course.',
         course_already_owned: 'You already have access to this course.',
         course_not_found: 'Course not found.',
-        email_not_verified: 'Confirm your email to enroll in this course.',
+        email_not_verified:
+          'Confirm your email to enroll in this course. Use the link in the verification email.',
         admin_not_learner: 'Administrators are not learners and cannot enroll in courses.',
         invalid_request: 'Could not complete the action. Please try again.',
         authentication_required: 'Sign in to continue.',
@@ -333,6 +405,9 @@ export const en = {
       lessons_other: '{{count}} lessons',
     },
     learn: {
+      contributionsNeedVerifiedEmail: 'Verify your email to comment or write a review.',
+      contributionsUnavailable:
+        'Comments and reviews are unavailable because you no longer have access to this lesson.',
       previewRecovery: {
         changed: 'The course program has changed',
         unavailable: 'This course is no longer available',
@@ -379,7 +454,8 @@ export const en = {
           notPurchasable: 'This course cannot be bought right now.',
           notFound: 'Order not found.',
           checkoutAlreadyOpened: 'This payment attempt is already open. Starting a new attempt…',
-          emailNotVerified: 'Confirm your email to buy the course.',
+          emailNotVerified:
+            'Confirm your email to buy the course. Use the link in the verification email.',
           adminNotLearner: 'Administrators cannot buy courses.',
         },
       },
@@ -416,6 +492,7 @@ export const en = {
         edit: 'Edit',
         remove: 'Delete',
         confirmRemove: 'Delete this comment?',
+        removeConsequence: 'This comment will be removed from the discussion.',
         refreshError: 'Discussion did not refresh.',
         nextPageError: 'Could not load more comments.',
         seek: 'Go to {{time}}',
@@ -504,6 +581,43 @@ export const en = {
       },
     },
     teach: {
+      index: {
+        title: 'Your courses',
+        empty: 'You have no courses yet.',
+        truncated_one: 'Showing the first {{count}} course.',
+        truncated_other: 'Showing the first {{count}} courses.',
+        adminTitle: 'Course moderation',
+        adminDescription: 'Open the admin course list and select Moderation next to a course.',
+        adminCourses: 'Go to the course list',
+      },
+      workspace: {
+        loadError: 'Could not load the instructor workspace',
+        commentsTitle: 'Course comments',
+        commentsLoading: 'Loading comments…',
+        commentsEmpty: 'This course has no comments yet.',
+        moderationTitle: 'Moderation queue',
+        moderationLoading: 'Loading the moderation queue…',
+        moderationEmpty: 'There are no open reports.',
+        dismissCommentReports: 'Dismiss reports',
+        removeComment: 'Remove comment',
+        commentLabel: '{{author}}: {{body}}',
+        errors: {
+          load: 'Reload the page or try again.',
+          comments: 'Could not load comments. Try again.',
+          queue: 'Could not load the moderation queue. Try again.',
+          action: 'Could not complete the moderation action. Try again.',
+          authentication_required: 'Your session ended. Sign in again.',
+          course_forbidden: 'You do not have access to this course workspace.',
+          course_not_found: 'Course not found.',
+          comment_forbidden: 'You cannot moderate this comment.',
+          comment_not_found: 'Comment not found.',
+          review_moderation_forbidden: 'You cannot moderate this review.',
+          review_not_found: 'Review not found.',
+          request_timeout: 'The request timed out. Try again.',
+          request_cancelled: 'The request was cancelled. Try again.',
+          dependency_unavailable: 'The service is temporarily unavailable. Try again.',
+        },
+      },
       lessons: {
         empty: 'No lessons yet.',
         loadError: 'Could not load the lessons.',
@@ -682,6 +796,10 @@ export const en = {
         documents: 'Line {{line}} materials',
         recovery: {
           resolveFirst: 'Restore or discard the unsaved changes first',
+          resolveOrKeep: 'Restore or discard the snapshot, or keep it and continue editing.',
+          keepAndEdit: 'Keep snapshot and continue editing',
+          keptDescription:
+            'The snapshot is still on this device. The next automatic recovery copy can replace it with your new edits.',
           detachedLanguage: 'Unsaved lines from another tab (language: {{language}})',
           detachedUnknown: 'Unsaved lines from another tab (language unknown)',
           legacyLanguage: 'Unsaved lines from before tabs (language: {{language}})',
@@ -1279,9 +1397,9 @@ export const en = {
       },
     },
     login: {
-      label: 'Student area',
-      title: 'Sign in',
-      description: 'Enter your email and password to continue learning.',
+      label: 'Sign-in',
+      title: 'Sign in to CourseForge',
+      description: 'Enter your email and password to continue.',
       email: 'Email',
       emailPlaceholder: 'you@example.com',
       password: 'Password',
@@ -1310,6 +1428,17 @@ export const en = {
         submitting: 'Checking…',
       },
       error: {
+        email_taken: 'This email is already in use.',
+        email_not_verified: 'Confirm your email first.',
+        weak_password: 'The password is too weak.',
+        password_unchanged: 'The new password must be different.',
+        invalid_account_token: 'The link is invalid or has already been used.',
+        token_used: 'The link is invalid or has already been used.',
+        twofactor_already_enabled: 'Two-factor authentication is already enabled.',
+        twofactor_not_enabled: 'Two-factor authentication is not enabled.',
+        invalid_email: 'Enter a valid email address.',
+        invalid_display_name: 'Check the name you entered.',
+        rate_limited: 'Too many sign-in attempts. Try again in a minute.',
         invalid_credentials: 'That email or password is not correct.',
         invalid_request: 'The request could not be processed. Check what you entered.',
         origin_forbidden: 'The request was refused for security reasons. Reload the page.',
@@ -1354,6 +1483,7 @@ export const en = {
       successTitle: 'Email verified',
       success: 'Thank you. Your account is verified.',
       expired: 'This link is invalid or has already been used.',
+      resendLink: 'Request a new verification email',
       resend: 'Send another email',
       resending: 'Sending…',
       resendAccepted:

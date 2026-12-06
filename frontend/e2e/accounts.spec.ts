@@ -290,6 +290,26 @@ test('Acc01–Acc08 register, gate unverified playback and mutation, verify, res
 
   await page.goto(`/courses/${course.slug}`);
   await expect(page.getByText('A course visible before email verification.')).toBeVisible();
+  await page
+    .getByRole('complementary', { name: 'Підтвердження пошти' })
+    .getByRole('button', { name: 'Закрити', exact: true })
+    .click();
+  const enrollment = page
+    .getByRole('main')
+    .getByRole('complementary')
+    .filter({
+      has: page.getByRole('button', { name: 'Записатися' }),
+    });
+  await enrollment.getByRole('button', { name: 'Записатися' }).click();
+  const verificationLink = enrollment.getByRole('alert').getByRole('link');
+  await expect(verificationLink).toHaveAttribute('href', '/verify-email');
+  await verificationLink.click();
+  await expect(page).toHaveURL(/\/verify-email$/);
+  const verificationPage = page.getByRole('main');
+  const resend = verificationPage.getByRole('button', { name: 'Надіслати лист знову' });
+  await expect(resend).toBeVisible();
+  await expect(resend).toBeEnabled();
+  await expect(verificationPage.getByRole('textbox', { name: 'Електронна пошта' })).toHaveCount(0);
   await page.goto(`/learn/${course.slug}/${course.lessonId}`);
   await expect(
     page.getByRole('heading', { name: 'Підтвердіть пошту, щоб дивитися' }),

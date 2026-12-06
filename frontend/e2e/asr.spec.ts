@@ -263,7 +263,9 @@ async function waitForRegeneratedDraft(page: Page, panel: Locator) {
   const response = page.waitForResponse(
     (r) => /\/drafts\/[^/]+\/regenerate$/.test(r.url()) && r.request().method() === 'POST',
   );
-  await panel.getByRole('button', { name: 'Перегенерувати транскрипт', exact: true }).click();
+  const regenerate = 'Перегенерувати транскрипт';
+  await panel.getByRole('button', { name: regenerate, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: regenerate, exact: true }).click();
   const value = await response;
   expect(value.status()).toBe(202);
   expect(value.request().postData()).toBeNull();
@@ -272,9 +274,25 @@ async function waitForRegeneratedDraft(page: Page, panel: Locator) {
   ).toBeVisible({ timeout: 30_000 });
   await waitForDraft(panel, 'ready');
 }
+async function acceptDraftOffer(panel: Locator) {
+  const replacesLines =
+    (await panel.getByRole('textbox', { name: /^(Текст репліки 1|Line 1 text)$/ }).count()) > 0;
+  const name = /^(Завантажити чернетку|Load the draft)$/;
+  await panel.getByRole('button', { name }).click();
+  if (replacesLines) await panel.page().getByRole('dialog').getByRole('button', { name }).click();
+}
+
 async function loadDraft(panel: Locator) {
-  await panel.getByRole('button', { name: 'Завантажити чернетку в редактор', exact: true }).click();
-  await panel.getByRole('button', { name: 'Завантажити чернетку', exact: true }).click();
+  await panel
+    .getByRole('button', { name: /^(Завантажити чернетку в редактор|Load draft into editor)$/ })
+    .click();
+  await acceptDraftOffer(panel);
+}
+
+async function discardRecovery(panel: Locator) {
+  const name = /^(Не відновлювати|Discard)$/;
+  await panel.getByRole('button', { name }).click();
+  await panel.page().getByRole('dialog').getByRole('button', { name }).click();
 }
 async function confirmEnglish(page: Page) {
   const before = network.length;
@@ -551,16 +569,14 @@ test.describe('ASR acceptance with a stored admin session', () => {
     await waitForDraft(selectedPanel(page), 'ready');
     await expect(text).toHaveValue('Незбережений текст автора');
     const discard = selectedPanel(page).getByRole('button', { name: /Не відновлювати|Discard/ });
-    if (await discard.isVisible()) await discard.click();
+    if (await discard.isVisible()) await discardRecovery(selectedPanel(page));
     await selectedPanel(page)
       .getByRole('button', { name: /Завантажити чернетку в редактор|Load draft into editor/ })
       .click();
     await expect(
       selectedPanel(page).getByText(/Чернетка розпізнавання готова|A recognized draft is ready/),
     ).toBeVisible();
-    await selectedPanel(page)
-      .getByRole('button', { name: /^(Завантажити чернетку|Load the draft)$/ })
-      .click();
+    await acceptDraftOffer(selectedPanel(page));
     await expect(selectedPanel(page).getByRole('textbox', { name: 'Текст репліки 1' })).toHaveValue(
       /.+/,
     );
@@ -583,9 +599,7 @@ test.describe('ASR acceptance with a stored admin session', () => {
     await selectedPanel(page)
       .getByRole('button', { name: /Завантажити чернетку в редактор|Load draft into editor/ })
       .click();
-    await selectedPanel(page)
-      .getByRole('button', { name: /^(Завантажити чернетку|Load the draft)$/ })
-      .click();
+    await acceptDraftOffer(selectedPanel(page));
     const text = selectedPanel(page).getByRole('textbox', { name: 'Текст репліки 1' });
     await text.fill('Незбережений варіант після чернетки');
     await text.blur();
@@ -799,7 +813,7 @@ test.describe('ASR acceptance with a stored admin session', () => {
     ).not.toHaveValue(own);
     await openEditor(page, course.id);
     panel = await selectTab(page, 'en-gb');
-    await panel.getByRole('button', { name: 'Не відновлювати' }).click();
+    await discardRecovery(panel);
     await expect.poll(() => snapshotKeys(page)).toEqual([ownKey]);
     await openEditor(page, course.id);
     panel = await selectTab(page, 'en-gb');

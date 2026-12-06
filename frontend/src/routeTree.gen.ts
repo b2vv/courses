@@ -29,6 +29,7 @@ import { Route as OrdersOrderIdRouteImport } from './routes/orders.$orderId'
 import { Route as PasswordForgotRouteImport } from './routes/password.forgot'
 import { Route as PasswordResetRouteImport } from './routes/password.reset'
 import { Route as SettingsAccountRouteImport } from './routes/settings.account'
+import { Route as TeachIndexRouteImport } from './routes/teach.index'
 import { Route as TeachLearnersRouteImport } from './routes/teach.learners'
 import { Route as AdminCoursesCourseIdRouteImport } from './routes/admin.courses.$courseId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
@@ -137,6 +138,11 @@ const SettingsAccountRoute = SettingsAccountRouteImport.update({
   path: '/settings/account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeachIndexRoute = TeachIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TeachRoute,
+} as any)
 const TeachLearnersRoute = TeachLearnersRouteImport.update({
   id: '/learners',
   path: '/learners',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/teach/learners': typeof TeachLearnersRoute
   '/admin/': typeof AdminIndexRoute
   '/courses/': typeof CoursesIndexRoute
+  '/teach/': typeof TeachIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/email/change/confirm': typeof EmailChangeConfirmRoute
   '/teach/courses/$courseId': typeof TeachCoursesCourseIdRoute
@@ -209,7 +216,6 @@ export interface FileRoutesByTo {
   '/learn': typeof LearnRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/teach': typeof TeachRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -225,6 +231,7 @@ export interface FileRoutesByTo {
   '/teach/learners': typeof TeachLearnersRoute
   '/admin': typeof AdminIndexRoute
   '/courses': typeof CoursesIndexRoute
+  '/teach': typeof TeachIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/email/change/confirm': typeof EmailChangeConfirmRoute
   '/teach/courses/$courseId': typeof TeachCoursesCourseIdRoute
@@ -255,6 +262,7 @@ export interface FileRoutesById {
   '/teach/learners': typeof TeachLearnersRoute
   '/admin/': typeof AdminIndexRoute
   '/courses/': typeof CoursesIndexRoute
+  '/teach/': typeof TeachIndexRoute
   '/admin/courses/$courseId': typeof AdminCoursesCourseIdRoute
   '/email/change/confirm': typeof EmailChangeConfirmRoute
   '/teach/courses/$courseId': typeof TeachCoursesCourseIdRoute
@@ -286,6 +294,7 @@ export interface FileRouteTypes {
     | '/teach/learners'
     | '/admin/'
     | '/courses/'
+    | '/teach/'
     | '/admin/courses/$courseId'
     | '/email/change/confirm'
     | '/teach/courses/$courseId'
@@ -298,7 +307,6 @@ export interface FileRouteTypes {
     | '/learn'
     | '/login'
     | '/register'
-    | '/teach'
     | '/verify-email'
     | '/admin/$'
     | '/admin/analytics'
@@ -314,6 +322,7 @@ export interface FileRouteTypes {
     | '/teach/learners'
     | '/admin'
     | '/courses'
+    | '/teach'
     | '/admin/courses/$courseId'
     | '/email/change/confirm'
     | '/teach/courses/$courseId'
@@ -343,6 +352,7 @@ export interface FileRouteTypes {
     | '/teach/learners'
     | '/admin/'
     | '/courses/'
+    | '/teach/'
     | '/admin/courses/$courseId'
     | '/email/change/confirm'
     | '/teach/courses/$courseId'
@@ -510,6 +520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teach/': {
+      id: '/teach/'
+      path: '/'
+      fullPath: '/teach/'
+      preLoaderRoute: typeof TeachIndexRouteImport
+      parentRoute: typeof TeachRoute
+    }
     '/teach/learners': {
       id: '/teach/learners'
       path: '/learners'
@@ -601,12 +618,14 @@ const LearnRouteWithChildren = LearnRoute._addFileChildren(LearnRouteChildren)
 
 interface TeachRouteChildren {
   TeachLearnersRoute: typeof TeachLearnersRoute
+  TeachIndexRoute: typeof TeachIndexRoute
   TeachCoursesCourseIdRoute: typeof TeachCoursesCourseIdRoute
   TeachCoursesCourseIdLessonsLessonIdRoute: typeof TeachCoursesCourseIdLessonsLessonIdRoute
 }
 
 const TeachRouteChildren: TeachRouteChildren = {
   TeachLearnersRoute: TeachLearnersRoute,
+  TeachIndexRoute: TeachIndexRoute,
   TeachCoursesCourseIdRoute: TeachCoursesCourseIdRoute,
   TeachCoursesCourseIdLessonsLessonIdRoute:
     TeachCoursesCourseIdLessonsLessonIdRoute,
