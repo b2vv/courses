@@ -318,3 +318,12 @@ Review logs (untracked): `docs/design-pass/_wip-review-qa-s4d.md`, `-r2.md` … 
 ### Ordered `make check` after S4 (2026-12-06)
 
 Owner: «make check після s4» (S4 now includes S4b, S4c, S4d by later owner decisions). Kiri, `COMPOSE_FILE=docker-compose.yml:<kiri local-runtime override>`. Attempt 1 on `09cdb288`: **GATE_EXIT=0**, frontend unit 1,842 passed / 0 failed / 0 skipped, e2e **209 passed** (28.3 min), whole gate 35 min (10:43–11:18 UTC). The new and updated confirmation e2e scenarios (refund decline, material deletion, admin users, moderation block/unblock, LD-11/12, ASR) ran green in it. Log kept outside the repo (author scratchpad). Not yet done: browser design-pass checks of the dialog surfaces, PR.
+
+### Browser design-pass check of the confirmation dialog (2026-12-06)
+
+Author, in-app browser against the e2e stack on `localhost:8080` (HEAD `796a2bea`, same build as the green gate), admin test account from `frontend/e2e/auth.ts`, surface `/admin/users` → «Block» on the longest-name row (`Owner e2e-te-…`), dark theme. Opened only; every dialog was cancelled — no data changed.
+- 1440×900, 1024×768, 768×1024, 390×844: dialog inside the viewport, no page horizontal overflow; focus enters on Cancel; Escape closes and returns focus to the row's Block trigger. PASS.
+- 390: Cancel 80×44, Block 69×44 CSS px (≥44 px). PASS.
+- 320×700 at 200 % root text: dialog 292 px wide inside 320; content taller than the viewport scrolls inside `.ui-modal` (`overflow-y:auto`), Tab reaches Block and scrolls it into view; Tab/Shift-Tab stay inside the dialog; title and consequence `scrollWidth == clientWidth` (260/260), words break only at hyphens and the email's dot, no ordinary word split. PASS.
+- Keyboard open with Enter on the focused trigger: PASS.
+NOT_TESTED in the browser: light theme (contrast measured by the S4 reviewer: danger text 6.70:1 light, 9.64:1 dark), the other 20+ dialog call sites (same shared component; covered by unit tests and the green e2e run), confirm-path success focus (unit + e2e only).
