@@ -135,9 +135,14 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
   - NOT_TESTED: admin role, a real screen reader, Safari, the empty last page in the browser.
 - **S1 recheck (author, 2026-12-06, after two Codex fixes, second commit on the branch): V1–V5 PASS.** Same route, widths and fixtures. V1: row buttons keep whole words at 390 and 320 with 200% text; row and button inline padding is 12 px at 100% and falls to 3–4 px only with enlarged text (the first fix made it 4 px at 100% too and was sent back). V2–V5 match mockup A at 1440 and 390. Focus, pagination and axe were repeated after the first fix; the second fix changed CSS only, and geometry was repeated after it. Codex reports 1850/1850 unit tests, no test removed. Accepted as is: at 200% text a long surname in a heading can still break without a hyphen, and the progress bar is about 25 px wide at 320.
 - **Readiness: S1 browser gate passed. S2 READY**, split into S2a (tabs, default tab, write outcomes, pending guard in the report dialog, ID on blocked rows) and S2b (header, counts, navigation, comments, programme). S2b, S3 and S4 follow in order. Independent code review covers the whole branch after S4.
+- **S2a (Codex, third commit on the branch, 2026-12-06).** Codex reports format, typecheck and lint exit 0 and 1871/1871 unit tests; no test removed.
+- **S2a browser check (author, 2026-12-07, same stack and fixtures, instructor, Chromium).**
+  - PASS: no value, an unknown value and a repeated value → reports; explicit values win; empty queue → participants; failed queue → reports with retry; a selection before the queue settles wins; switches add no history entry; reload and Forward restore the tab, Back leaves the workspace. A held unblock with a tab switch shows its success or failure above the panels, focus stays on the selected tab. A pending report ignores Cancel, Escape and outside press, sends once, keeps the reason after a failure. History with an unsubmitted dialog closes it and focuses the selected tab. A pending report with a switch away and back shows success or failure. Blocked rows show the ID while more pages exist. Focus after Block and after a dismissed row as in S1. All four tabs at 1440/768/390/320 and 390/320 with 200% text: no document or workspace overflow, controls ≥44 px, axe 0.
+  - Findings, passed to S2b: S2a-1 an outcome after a switch does not name its action or person; S2a-2 outcomes pile up; S2a-3 focus can stay on an unselected tab after Back/Forward; S2a-4 tabs wrap loosely at 390.
+  - NOT_TESTED: admin role, a real screen reader, Safari, e2e.
 
 ## Next action
-T1: S2a by Codex on branch `design-pass-t1`, browser check by this session, then S2b.
+T1: S2b by Codex on branch `design-pass-t1` (header, counts, navigation, comments, programme, S2a-1…4), browser check by this session, then S3.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
