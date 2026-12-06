@@ -20,3 +20,4 @@ export { TeachLessonList } from './ui/TeachLessonList';
 export { workspaceErrorKey } from './ui/workspace-error-key';
 
 export { CommentLabel, CommentModerationRow } from './ui/CommentModerationRow';
+export { TeachListPagination } from './ui/TeachListPagination';

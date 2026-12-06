@@ -600,6 +600,7 @@ export const en = {
         moderationEmpty: 'There are no open reports.',
         dismissCommentReports: 'Dismiss reports',
         removeComment: 'Remove comment',
+        openLesson: 'Open lesson “{{lesson}}”',
         commentLabel: '{{author}}: {{body}}',
         errors: {
           load: 'Reload the page or try again.',

@@ -607,6 +607,7 @@ export const uk = {
         moderationEmpty: 'Відкритих скарг немає.',
         dismissCommentReports: 'Відхилити скарги',
         removeComment: 'Прибрати коментар',
+        openLesson: 'Відкрити урок «{{lesson}}»',
         commentLabel: '{{author}}: {{body}}',
         errors: {
           load: 'Оновіть сторінку або спробуйте ще раз.',

@@ -7,6 +7,7 @@ export function AuthorModerationAction({
   blocked,
   pending,
   name,
+  rowName,
   onBlock,
   onUnblock,
   fallbackFocus,
@@ -15,23 +16,15 @@ export function AuthorModerationAction({
   readonly blocked: boolean;
   readonly pending: boolean;
   readonly name: string;
+  readonly rowName: string;
   readonly onBlock: () => Promise<unknown>;
   readonly onUnblock: () => void;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
 }) {
   const { t } = useTranslation();
-  const blockButton = useRef<HTMLButtonElement>(null);
-  const attachUnblock = useCallback((button: HTMLButtonElement | null) => {
-    if (!button) return;
-    return () => {
-      // Check before React removes the focused node and wait for the replacement to mount.
-      if (document.activeElement !== button) return;
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body) blockButton.current?.focus();
-      });
-    };
-  }, []);
+  const { replacementButton: blockButton, attachPreviousButton: attachUnblock } =
+    useReplacementButtonFocus();
 
   return (
     <>
@@ -41,6 +34,7 @@ export function AuthorModerationAction({
             <Button
               ref={blockButton}
               variant="danger"
+              aria-label={`${t('teach.blockAuthor')} · ${rowName}`}
               {...(pending ? { 'aria-disabled': true } : {})}
             >
               {t('teach.blockAuthor')}
@@ -56,10 +50,32 @@ export function AuthorModerationAction({
         {...(formatError ? { formatError } : {})}
       />
       {blocked && (
-        <Button ref={attachUnblock} variant="secondary" isPending={pending} onPress={onUnblock}>
+        <Button
+          ref={attachUnblock}
+          variant="secondary"
+          aria-label={`${t('teach.unblockAuthor')} · ${rowName}`}
+          isPending={pending}
+          onPress={onUnblock}
+        >
           {t('teach.unblockAuthor')}
         </Button>
       )}
     </>
   );
+}
+
+export function useReplacementButtonFocus() {
+  const replacementButton = useRef<HTMLButtonElement>(null);
+  const attachPreviousButton = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      // Check before React removes the focused node and wait for the replacement to mount.
+      if (document.activeElement !== button) return;
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) replacementButton.current?.focus();
+      });
+    };
+  }, []);
+
+  return { replacementButton, attachPreviousButton };
 }

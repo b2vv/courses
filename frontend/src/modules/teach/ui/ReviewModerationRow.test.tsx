@@ -80,8 +80,10 @@ describe('teach queue review row', () => {
   it('shows the author, stars for assistive tech, the text and the report count', () => {
     renderRow(false);
     expect(screen.getByText(/Студентка/)).toBeTruthy();
-    expect(screen.getByText('★★').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByText('★ 2/5').getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText('2 з 5')).toBeTruthy();
+    expect(screen.getByRole('listitem').tagName).toBe('LI');
+    expect(screen.getByText('Скарг: 2')).toBeTruthy();
     expect(screen.getByText('Лекції зачитані з папірця, практики немає.')).toBeTruthy();
   });
 
@@ -100,9 +102,9 @@ describe('teach queue review row', () => {
       }
     });
     const owner = renderRow(false, {}, { onDismiss });
-    expect(screen.queryByRole('button', { name: 'Зняти' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Зняти · Студентка/ })).toBeNull();
     const label = 'Відхилити скаргу';
-    const trigger = screen.getByRole('button', { name: label });
+    const trigger = screen.getByRole('button', { name: new RegExp(`^${label} · Студентка`) });
     await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -127,7 +129,7 @@ describe('teach queue review row', () => {
 
   it('lets an admin remove the review', async () => {
     const admin = renderRow(true);
-    const trigger = screen.getByRole('button', { name: 'Зняти' });
+    const trigger = screen.getByRole('button', { name: /^Зняти · Студентка/ });
     const dialog = () => screen.getByRole('dialog', { name: 'Зняти відгук?' });
     await userEvent.click(trigger);
     expect(dialog().textContent).toContain('Студентка');
@@ -144,9 +146,9 @@ describe('teach queue review row', () => {
       owner.refresh(true);
     });
     const owner = renderRow(false, { authorBlocked: false }, { onBlockAuthor });
-    expect(screen.queryByRole('button', { name: 'Розблокувати автора' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Розблокувати автора · Студентка/ })).toBeNull();
     const browser = userEvent.setup();
-    const trigger = screen.getByRole('button', { name: 'Заблокувати автора' });
+    const trigger = screen.getByRole('button', { name: /^Заблокувати автора · Студентка/ });
     await browser.tab();
     await browser.tab();
     expect(document.activeElement).toBe(trigger);
@@ -159,7 +161,9 @@ describe('teach queue review row', () => {
     expect(document.activeElement).toBe(confirm);
     await browser.keyboard('{Enter}');
     expect(owner.onBlockAuthor).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: /^Розблокувати автора · Студентка/ }),
+    ).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(owner.heading.current));
   });
 
@@ -169,7 +173,7 @@ describe('teach queue review row', () => {
     });
     renderRow(false, {}, { onBlockAuthor });
     const browser = userEvent.setup();
-    const trigger = screen.getByRole('button', { name: 'Заблокувати автора' });
+    const trigger = screen.getByRole('button', { name: /^Заблокувати автора · Студентка/ });
     const dialog = () =>
       screen.getByRole('dialog', { name: 'Заблокувати автора «Студентка» в обговореннях курсу?' });
 
@@ -190,15 +194,15 @@ describe('teach queue review row', () => {
 
   it('offers unblock when the author is already blocked', () => {
     renderRow(false, { authorBlocked: true });
-    expect(screen.getByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Заблокувати автора' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Розблокувати автора · Студентка/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Заблокувати автора · Студентка/ })).toBeNull();
   });
 
   it('keeps keyboard focus on the review author action after Unblock refreshes the row', async () => {
     const browser = userEvent.setup();
     const onUnblockAuthor = rs.fn();
     const { refresh } = renderRow(false, { authorBlocked: true }, { onUnblockAuthor });
-    const trigger = screen.getByRole('button', { name: 'Розблокувати автора' });
+    const trigger = screen.getByRole('button', { name: /^Розблокувати автора · Студентка/ });
     await browser.tab();
     await browser.tab();
     expect(document.activeElement).toBe(trigger);
@@ -208,7 +212,7 @@ describe('teach queue review row', () => {
     expect(document.activeElement).toBe(trigger);
 
     refresh(false);
-    const block = screen.getByRole('button', { name: 'Заблокувати автора' });
+    const block = screen.getByRole('button', { name: /^Заблокувати автора · Студентка/ });
     await waitFor(() => expect(document.activeElement).toBe(block));
   });
 });

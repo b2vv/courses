@@ -1,14 +1,24 @@
 import { useTranslation } from 'react-i18next';
 import type { RosterEntry } from '../../enrollment';
-import { Button, ConfirmActionDialog, EmptyState, ProgressBar } from '../../../presentation/ui';
+import {
+  Button,
+  ConfirmActionDialog,
+  EmptyState,
+  ListView,
+  ProgressBar,
+} from '../../../presentation/ui';
 import { ReportDialog } from '../../enrollment';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { useReplacementButtonFocus } from './AuthorModerationAction';
+import { TeachListPagination } from './TeachListPagination';
 
 type CourseRosterProps = {
   readonly entries: readonly RosterEntry[];
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly hasNextPage: boolean;
+  readonly isFetchNextPageError?: boolean;
   readonly isFetchingNextPage: boolean;
   readonly isPending: boolean;
   readonly actionError?: string | undefined;
@@ -41,6 +51,7 @@ export function CourseRoster({
   error,
   hasNextPage,
   isFetchingNextPage,
+  isFetchNextPageError = false,
   isPending,
   actionError,
   onRetry,
@@ -58,25 +69,21 @@ export function CourseRoster({
   // list-wide flag would disable every row and lose the user's place (B-L7b.1). No reset needed:
   // `isPending && actedUserId === entry.userId` falls to false on its own when the request settles.
   const [actedUserId, setActedUserId] = useState<string>();
-  // Load-more focus: after the final page arrives, move focus to the first newly-loaded row
-  // (mirrors the reviews list / Rt14) so keyboard users are not dropped to the top.
-  const priorCount = useRef(entries.length);
-  const addedRow = useRef<HTMLLIElement>(null);
-  const [firstAddedIndex, setFirstAddedIndex] = useState<number>();
-  useEffect(() => {
-    if (entries.length - priorCount.current > 0) setFirstAddedIndex(priorCount.current);
-    priorCount.current = entries.length;
-  }, [entries.length]);
-  useEffect(() => {
-    if (!hasNextPage && firstAddedIndex !== undefined) addedRow.current?.focus();
-  }, [firstAddedIndex, hasNextPage]);
+  const list = useRef<HTMLUListElement>(null);
+  const rowNames = entries.map((entry) =>
+    [
+      entry.displayName || t('ratings.formerAuthor'),
+      new Date(entry.enrolledAt).toLocaleString(i18n.resolvedLanguage),
+      t('enrollment.progress', { percent: entry.progressPercent }),
+    ].join(' · '),
+  );
   return (
     <section aria-labelledby="teach-roster-heading" className="teach-section">
       <h2 id="teach-roster-heading" ref={heading} tabIndex={-1}>
         {t('enrollment.roster.title')}
       </h2>
       {isLoading ? <output>{t('common.loading')}</output> : null}
-      {error ? (
+      {error && !isFetchNextPageError ? (
         <div role="alert">
           <p>{t(`enrollment.errors.${errorCode}`)}</p>
           <Button onPress={onRetry}>{t('common.retry')}</Button>
@@ -89,74 +96,134 @@ export function CourseRoster({
         <p role="alert">{t(`enrollment.errors.${enrollmentErrorKey(actionError)}`)}</p>
       ) : null}
       {entries.length > 0 ? (
-        <ul aria-label={t('enrollment.roster.title')}>
+        <ListView labelledBy="teach-roster-heading" ref={list}>
           {entries.map((entry, index) => (
-            <li
+            <RosterRow
               key={entry.userId}
-              {...(index === firstAddedIndex ? { ref: addedRow, tabIndex: -1 } : {})}
-            >
-              <article>
-                <h3>{entry.displayName || t('ratings.formerAuthor')}</h3>
-                <p>{t(`enrollment.roster.state.${entry.state}`)}</p>
-                <p>
-                  {t('enrollment.roster.enrolledAt')}{' '}
-                  <time dateTime={entry.enrolledAt}>
-                    {new Date(entry.enrolledAt).toLocaleString(i18n.resolvedLanguage)}
-                  </time>
-                </p>
-                <ProgressBar
-                  label={t('enrollment.progress', { percent: entry.progressPercent })}
-                  value={entry.progressPercent}
-                  minValue={0}
-                  maxValue={100}
-                />
-                {entry.state === 'active' ? (
-                  <ConfirmActionDialog
-                    trigger={<Button variant="danger">{t('enrollment.roster.block')}</Button>}
-                    title={t('confirmAction.blockParticipant')}
-                    consequence={t('confirmAction.blockParticipantConsequence', {
-                      name: entry.displayName || t('ratings.formerAuthor'),
-                      id: entry.userId,
-                    })}
-                    confirmLabel={t('enrollment.roster.block')}
-                    onConfirm={() => onBlock(entry.userId)}
-                    formatError={(failure) => t(`enrollment.errors.${enrollmentErrorKey(failure)}`)}
-                    fallbackFocus={heading}
-                  />
-                ) : (
-                  <Button
-                    variant="secondary"
-                    isPending={isPending && actedUserId === entry.userId}
-                    onPress={() => {
-                      setActedUserId(entry.userId);
-                      onUnblock(entry.userId);
-                    }}
-                  >
-                    {t('enrollment.roster.unblock')}
-                  </Button>
-                )}
-                <ReportDialog
-                  triggerLabel={t('enrollment.report.student')}
-                  onReport={(reason) => onReportStudent(entry.userId, reason)}
-                  onSent={() => setReportSent(true)}
-                />
-              </article>
-            </li>
+              entry={entry}
+              rowName={rowNames[index] ?? entry.displayName}
+              hasDuplicate={rowNames.some(
+                (name, otherIndex) => otherIndex !== index && name === rowNames[index],
+              )}
+              pending={isPending && actedUserId === entry.userId}
+              heading={heading}
+              onBlock={() => onBlock(entry.userId)}
+              onUnblock={() => {
+                setActedUserId(entry.userId);
+                onUnblock(entry.userId);
+              }}
+              onReport={(reason) => onReportStudent(entry.userId, reason)}
+              onSent={() => setReportSent(true)}
+            />
           ))}
-        </ul>
+        </ListView>
       ) : null}
       {reportSent ? <output>{t('enrollment.report.sent')}</output> : null}
-      {hasNextPage ? (
-        <Button
-          variant="secondary"
-          // isPending, not isDisabled: a native disabled on the focused button drops focus to <body>
-          // while the next page loads (B-L7b.1).
-          isPending={isFetchingNextPage}
-          onPress={onLoadMore}
-        >
-          {t('enrollment.roster.more')}
-        </Button>
-      ) : null}
+      <TeachListPagination
+        list={list}
+        heading={heading}
+        label={t('enrollment.roster.more')}
+        error={isFetchNextPageError ? t(`enrollment.errors.${errorCode}`) : undefined}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        onLoadMore={onLoadMore}
+      />
     </section>
+  );
+}
+
+function RosterRow({
+  entry,
+  rowName,
+  hasDuplicate,
+  pending,
+  heading,
+  onBlock,
+  onUnblock,
+  onReport,
+  onSent,
+}: {
+  readonly entry: RosterEntry;
+  readonly rowName: string;
+  readonly hasDuplicate: boolean;
+  readonly pending: boolean;
+  readonly heading: RefObject<HTMLHeadingElement | null>;
+  readonly onBlock: () => Promise<unknown>;
+  readonly onUnblock: () => void;
+  readonly onReport: (reason: string) => Promise<void>;
+  readonly onSent: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { replacementButton, attachPreviousButton } = useReplacementButtonFocus();
+  const name = entry.displayName || t('ratings.formerAuthor');
+  const enrollmentDate = new Date(entry.enrolledAt).toLocaleString(i18n.resolvedLanguage);
+  const progressLabel = t('enrollment.progress', { percent: entry.progressPercent });
+  const actionContext = hasDuplicate ? `${rowName} · ${entry.userId}` : rowName;
+  const blockLabel = t('enrollment.roster.block');
+  const unblockLabel = t('enrollment.roster.unblock');
+  const reportLabel = t('enrollment.report.student');
+  return (
+    <li className="ui-list-view-row" tabIndex={-1}>
+      <article className="ui-list-view-layout">
+        <div className="ui-list-view-main">
+          <h3>{name}</h3>
+          <div className="ui-list-view-meta">
+            <span
+              className={
+                entry.state === 'active' ? 'ui-pill ui-pill--success' : 'ui-pill ui-pill--danger'
+              }
+            >
+              {t(`enrollment.roster.state.${entry.state}`)}
+            </span>
+            <span>
+              {t('enrollment.roster.enrolledAt')}{' '}
+              <time dateTime={entry.enrolledAt}>{enrollmentDate}</time>
+            </span>
+            {hasDuplicate && <span>{entry.userId}</span>}
+          </div>
+          <ProgressBar label={progressLabel} value={entry.progressPercent} showValue={false} />
+        </div>
+        <div className="ui-list-view-actions">
+          {entry.state === 'active' ? (
+            <ConfirmActionDialog
+              trigger={
+                <Button
+                  ref={replacementButton}
+                  variant="danger"
+                  aria-label={`${blockLabel} · ${actionContext}`}
+                >
+                  {blockLabel}
+                </Button>
+              }
+              title={t('confirmAction.blockParticipant')}
+              consequence={t('confirmAction.blockParticipantConsequence', {
+                name,
+                id: entry.userId,
+              })}
+              confirmLabel={blockLabel}
+              onConfirm={onBlock}
+              formatError={(failure) => t(`enrollment.errors.${enrollmentErrorKey(failure)}`)}
+              fallbackFocus={heading}
+            />
+          ) : (
+            <Button
+              ref={attachPreviousButton}
+              variant="secondary"
+              aria-label={`${unblockLabel} · ${actionContext}`}
+              isPending={pending}
+              onPress={onUnblock}
+            >
+              {unblockLabel}
+            </Button>
+          )}
+          <ReportDialog
+            triggerLabel={reportLabel}
+            triggerAriaLabel={`${reportLabel} · ${actionContext}`}
+            onReport={onReport}
+            onSent={onSent}
+          />
+        </div>
+      </article>
+    </li>
   );
 }

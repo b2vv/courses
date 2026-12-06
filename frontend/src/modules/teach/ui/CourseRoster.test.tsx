@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import type { RosterEntry } from '../../enrollment';
 import { CourseRoster } from './CourseRoster';
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 
 const active = {
   userId: '10000000-0000-4000-8000-000000000001',
@@ -28,15 +32,26 @@ function renderRoster(overrides: Partial<ComponentProps<typeof CourseRoster>> = 
     onReportStudent: rs.fn(async () => {}),
     ...overrides,
   };
-  render(<CourseRoster {...props} />);
-  return props;
+  const { rerender } = render(<CourseRoster {...props} />);
+  return {
+    ...props,
+    update: (updates: Partial<ComponentProps<typeof CourseRoster>>) =>
+      rerender(<CourseRoster {...props} {...updates} />),
+  };
 }
 
 describe('CourseRoster', () => {
   it('renders an accessible 0% progress row and blocks an active participant', async () => {
     const roster = renderRoster();
-    expect(screen.getByRole('progressbar', { name: '0% пройдено' })).toBeTruthy();
-    const trigger = screen.getByRole('button', { name: 'Заблокувати' });
+    const progress = screen.getByRole('progressbar', { name: '0% пройдено' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('0');
+    expect(progress.textContent).toBe('0% пройдено');
+    const list = screen.getByRole('list', { name: 'Учасники' });
+    expect(list.tagName).toBe('UL');
+    const row = within(list).getByRole('listitem');
+    expect(row.tagName).toBe('LI');
+    expect(row.querySelector('.ui-pill')?.textContent).toBe('Активний');
+    const trigger = screen.getByRole('button', { name: /^Заблокувати · Марія/ });
     const dialog = () => screen.getByRole('dialog', { name: 'Заблокувати учасника?' });
     await userEvent.click(trigger);
     expect(dialog().textContent).toContain(active.displayName);
@@ -55,8 +70,80 @@ describe('CourseRoster', () => {
     });
     expect(screen.getByText('Колишній учасник')).toBeTruthy();
     expect(screen.getByText('Заблокований')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Розблокувати' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Розблокувати · Колишній учасник/ }));
     expect(roster.onUnblock).toHaveBeenCalledWith(active.userId);
+  });
+
+  it('focuses the heading after Block and the replacement button after Unblock', async () => {
+    const roster = renderRoster({
+      onBlock: async () => roster.update({ entries: [{ ...active, state: 'blocked' }] }),
+      onUnblock: () => roster.update({ entries: [active] }),
+    });
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: /^Заблокувати · Марія/ });
+    await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+    await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Заблокувати' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Учасники' })),
+    );
+    await user.click(screen.getByRole('button', { name: /^Розблокувати · Марія/ }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /^Заблокувати · Марія/ }),
+      ),
+    );
+  });
+
+  it('preserves loaded rows and focus on a failed next page, then focuses the first final-page row', async () => {
+    const roster = renderRoster({ hasNextPage: true });
+    const user = userEvent.setup();
+    const more = screen.getByRole('button', { name: 'Показати ще' });
+    await user.click(more);
+    roster.update({ isFetchingNextPage: true });
+    expect(document.activeElement).toBe(more);
+    expect(more.hasAttribute('disabled')).toBe(false);
+    await user.keyboard('{Enter}');
+    expect(roster.onLoadMore).toHaveBeenCalledTimes(1);
+
+    roster.update({ error: new Error('dependency_unavailable'), isFetchNextPageError: true });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(more.parentElement?.querySelector('[role="alert"]')).toBeTruthy();
+    expect(document.activeElement).toBe(more);
+    expect(screen.queryByRole('button', { name: 'Спробувати ще раз' })).toBeNull();
+    await user.click(more);
+    expect(roster.onLoadMore).toHaveBeenCalledTimes(2);
+    expect(roster.onRetry).not.toHaveBeenCalled();
+
+    roster.update({
+      hasNextPage: false,
+      entries: [
+        active,
+        { ...active, userId: 'second', displayName: 'Олена' },
+        { ...active, userId: 'third', displayName: 'Іван' },
+      ],
+    });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('Олена');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('listitem')[1]));
+  });
+
+  it('distinguishes repeated actions for participants with identical displayed details', () => {
+    const duplicate = { ...active, userId: '10000000-0000-4000-8000-000000000002' };
+    renderRoster({ entries: [active, duplicate] });
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first?.textContent).toContain(active.userId);
+    expect(second?.textContent).toContain(duplicate.userId);
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^Поскаржитися · Марія.*${active.userId}$`) }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: new RegExp(`^Поскаржитися · Марія.*${duplicate.userId}$`),
+      }),
+    ).toBeTruthy();
   });
 
   it('names an invalid membership transition instead of a generic failure', () => {
@@ -83,7 +170,7 @@ describe('CourseRoster', () => {
 
   it('sends a report for the selected participant and announces success', async () => {
     const roster = renderRoster();
-    await userEvent.click(screen.getByRole('button', { name: 'Поскаржитися' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Поскаржитися · Марія/ }));
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Причина скарги' }),
       'Образливе повідомлення',

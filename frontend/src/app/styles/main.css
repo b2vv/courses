@@ -4293,3 +4293,7 @@ button.transcript-line-body:hover {
   border-color: transparent;
   background: transparent;
 }
+
+.teach-list-pagination {
+  margin-block-start: var(--space-3);
+}

@@ -34,21 +34,34 @@ export function ReviewModerationRow({
   readonly onUnblockAuthor: () => void;
   readonly formatAuthorError?: (error: unknown) => string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const name = item.review.authorDisplayName ?? t('ratings.formerAuthor');
+  const excerpt = Array.from(item.review.body).slice(0, 120).join('');
+  const rowName = `${name} · ${excerpt}`;
   return (
-    <li>
-      <article>
-        <p>
-          {item.review.authorDisplayName ?? t('ratings.formerAuthor')}:{' '}
-          <span aria-hidden="true">{'★'.repeat(item.review.stars)}</span>
-          <span className="sr-only">{t('ratings.stars', { count: item.review.stars })}</span>
-        </p>
-        <p>{item.review.body}</p>
-        <p>{t('teach.reviewReports', { count: item.openReports })}</p>
-        <div className="discussion-actions">
+    <li className="ui-list-view-row" tabIndex={-1}>
+      <article className="ui-list-view-layout">
+        <div className="ui-list-view-main">
+          <p>
+            <strong>{name}</strong> <span aria-hidden="true">★ {item.review.stars}/5</span>
+            <span className="sr-only">{t('ratings.stars', { count: item.review.stars })}</span>
+          </p>
+          <p className="ui-list-view-body">{item.review.body}</p>
+          <div className="ui-list-view-meta">
+            <time dateTime={item.review.createdAt}>
+              {new Date(item.review.createdAt).toLocaleString(i18n.resolvedLanguage)}
+            </time>
+            <span>{t('teach.reviewReports', { count: item.openReports })}</span>
+          </div>
+        </div>
+        <div className="ui-list-view-actions">
           <ConfirmActionDialog
             trigger={
-              <Button variant="secondary" {...(busy ? { 'aria-disabled': true } : {})}>
+              <Button
+                variant="secondary"
+                aria-label={`${t('teach.dismissReviewReport')} · ${rowName}`}
+                {...(busy ? { 'aria-disabled': true } : {})}
+              >
                 {t('teach.dismissReviewReport')}
               </Button>
             }
@@ -65,7 +78,11 @@ export function ReviewModerationRow({
           {admin ? (
             <ConfirmActionDialog
               trigger={
-                <Button variant="danger" {...(busy ? { 'aria-disabled': true } : {})}>
+                <Button
+                  variant="danger"
+                  aria-label={`${t('teach.removeReview')} · ${rowName}`}
+                  {...(busy ? { 'aria-disabled': true } : {})}
+                >
                   {t('teach.removeReview')}
                 </Button>
               }
@@ -84,7 +101,8 @@ export function ReviewModerationRow({
           <AuthorModerationAction
             blocked={item.authorBlocked}
             pending={authorPending}
-            name={item.review.authorDisplayName ?? t('ratings.formerAuthor')}
+            name={name}
+            rowName={rowName}
             onBlock={onBlockAuthor}
             onUnblock={onUnblockAuthor}
             {...(fallbackFocus ? { fallbackFocus } : {})}

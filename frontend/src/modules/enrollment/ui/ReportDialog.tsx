@@ -45,11 +45,13 @@ function reportFailureCode(failure: unknown): EnrollmentErrorCode {
 
 export function ReportDialog({
   triggerLabel,
+  triggerAriaLabel,
   onReport,
   onSent,
   quiet = false,
 }: {
   readonly triggerLabel: string;
+  readonly triggerAriaLabel?: string;
   readonly onReport: (reason: string) => Promise<void>;
   readonly onSent: () => void;
   /** A secondary action next to a primary one: drawn as a text button, not an outlined one. */
@@ -65,10 +67,15 @@ export function ReportDialog({
   return (
     <Dialog
       triggerLabel={triggerLabel}
+      {...(triggerAriaLabel ? { triggerAriaLabel } : {})}
       {...(quiet
         ? {
             trigger: (
-              <Button variant="secondary" className="ui-button--quiet">
+              <Button
+                variant="secondary"
+                className="ui-button--quiet"
+                aria-label={triggerAriaLabel ?? triggerLabel}
+              >
                 {triggerLabel}
               </Button>
             ),

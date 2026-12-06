@@ -2,14 +2,22 @@ import { useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, notFound, type ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { TeachQueryError } from '../app/composition/teach-queries';
-import { EnrollmentQueryError } from '../app/composition/enrollment-queries';
+import { TeachQueryError, teachModerationQueueQueryKey } from '../app/composition/teach-queries';
+import {
+  EnrollmentQueryError,
+  enrollmentRosterQueryKey,
+} from '../app/composition/enrollment-queries';
 import { asBrandedId, validEntityId } from '../contracts/course';
 import type { ModerationQueueItem, TeachComment, TeachErrorCode } from '../modules/teach';
 import { formatTimestamp } from '../presentation/format-timestamp';
 import { CommentLabel, CommentModerationRow, ReviewModerationRow } from '../modules/teach';
-import { CourseRoster, TeachLessonList, workspaceErrorKey } from '../modules/teach';
-import { Button } from '../presentation/ui';
+import {
+  CourseRoster,
+  TeachLessonList,
+  TeachListPagination,
+  workspaceErrorKey,
+} from '../modules/teach';
+import { Button, ListView } from '../presentation/ui';
 import { ErrorState, Skeleton } from '../presentation/ui/states';
 import { pageTitleHead } from '../app/composition/page-title';
 
@@ -83,6 +91,7 @@ function TeachCourseRoute() {
   const { courseId: id } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const moderationHeading = useRef<HTMLHeadingElement>(null);
+  const moderationList = useRef<HTMLUListElement>(null);
   const tree = useQuery(teach.detail(asBrandedId(id, 'course')));
   const comments = useInfiniteQuery(teach.courseComments(id));
   const queue = useInfiniteQuery(teach.moderationQueue(id));
@@ -91,27 +100,45 @@ function TeachCourseRoute() {
   const remove = useMutation(teach.remove(queryClient));
   const dismissReview = useMutation(teach.dismissReview(queryClient));
   const removeReview = useMutation(teach.removeReview(queryClient));
-  const blockAuthor = useMutation(teach.blockAuthor(queryClient));
-  const unblockAuthor = useMutation(teach.unblockAuthor(queryClient));
-  const block = useMutation(enrollment.block(queryClient));
-  const unblock = useMutation(enrollment.unblock(queryClient));
+  const refreshRoster = (_data: unknown, error: unknown) => {
+    if (error === null || teachErrorCode(error) === 'membership_conflict') {
+      return queryClient.invalidateQueries({ queryKey: enrollmentRosterQueryKey(id) });
+    }
+    return undefined;
+  };
+  const refreshQueue = (_data: unknown, error: unknown) => {
+    if (
+      error === null ||
+      (error instanceof EnrollmentQueryError && error.code === 'membership_conflict')
+    ) {
+      return queryClient.invalidateQueries({ queryKey: teachModerationQueueQueryKey(id) });
+    }
+    return undefined;
+  };
+  const blockAuthor = useMutation({ ...teach.blockAuthor(queryClient), onSettled: refreshRoster });
+  const unblockAuthor = useMutation({
+    ...teach.unblockAuthor(queryClient),
+    onSettled: refreshRoster,
+  });
+  const block = useMutation({ ...enrollment.block(queryClient), onSettled: refreshQueue });
+  const unblock = useMutation({ ...enrollment.unblock(queryClient), onSettled: refreshQueue });
   const reportStudent = useMutation(enrollment.reportStudent());
   const [rosterActionError, setRosterActionError] = useState<string>();
   const [authorError, setAuthorError] = useState<string>();
   // Per-row pending: authorActing only SCOPES the spinner to the acted row (keyed by the item id —
-  // the comment or review id, never the author's id, Lo14). The busy state itself comes from the
+  // the kind and target id, never the author's id, Lo14). The busy state itself comes from the
   // mutation's isPending (see authorPending below), which falls back to false when the request
   // settles — so authorActing needs no reset, exactly as CourseRoster's actedUserId. Dropping that
   // multiplier left the flipped button stuck pending and unclickable (Courses 2 review, LR5).
   const [authorActing, setAuthorActing] = useState<string>();
   const confirmBlockAuthor = (kind: 'comment' | 'review', itemId: string) => {
     setAuthorError(undefined);
-    setAuthorActing(itemId);
+    setAuthorActing(`${kind}:${itemId}`);
     return blockAuthor.mutateAsync({ kind, id: itemId });
   };
   const runUnblockAuthor = async (kind: 'comment' | 'review', itemId: string) => {
     setAuthorError(undefined);
-    setAuthorActing(itemId);
+    setAuthorActing(`${kind}:${itemId}`);
     try {
       await unblockAuthor.mutateAsync({ kind, id: itemId });
     } catch (error) {
@@ -126,6 +153,7 @@ function TeachCourseRoute() {
     () => queue.data?.pages.flatMap((page) => page.items) ?? [],
     [queue.data],
   );
+  const queueError = t(workspaceErrorKey(teachErrorCode(queue.error), 'queue'));
   const rosterEntries = useMemo(
     () => roster.data?.pages.flatMap((page) => page.entries) ?? [],
     [roster.data],
@@ -208,9 +236,9 @@ function TeachCourseRoute() {
           {t('teach.workspace.moderationTitle')}
         </h2>
         {queue.isLoading ? <output>{t('teach.workspace.moderationLoading')}</output> : null}
-        {queue.error ? (
+        {queue.error && !queue.isFetchNextPageError ? (
           <div role="alert">
-            <p>{t(workspaceErrorKey(teachErrorCode(queue.error), 'queue'))}</p>
+            <p>{queueError}</p>
             <Button onPress={() => void queue.refetch()}>{t('common.retry')}</Button>
           </div>
         ) : null}
@@ -221,16 +249,17 @@ function TeachCourseRoute() {
           <p role="alert">{t(`teach.authorBlock.errors.${authorErrorKey(authorError)}`)}</p>
         ) : null}
         {queueItems.length > 0 ? (
-          <ul aria-label={t('teach.workspace.moderationTitle')}>
+          <ListView labelledBy="teach-moderation-heading" ref={moderationList}>
             {queueItems.map((item) =>
               isCommentQueueItem(item) ? (
                 <CommentModerationRow
-                  key={item.comment.id}
+                  key={`comment:${item.comment.id}`}
                   item={item}
+                  {...(tree.data ? { courseSlug: tree.data.slug } : {})}
                   busy={dismiss.isPending || remove.isPending}
                   authorPending={
                     (blockAuthor.isPending || unblockAuthor.isPending) &&
-                    authorActing === item.comment.id
+                    authorActing === `comment:${item.comment.id}`
                   }
                   onDismiss={() =>
                     dismiss.mutateAsync({
@@ -252,13 +281,13 @@ function TeachCourseRoute() {
                 />
               ) : isReviewQueueItem(item) ? (
                 <ReviewModerationRow
-                  key={item.review.id}
+                  key={`review:${item.review.id}`}
                   item={item}
                   busy={dismissReview.isPending || removeReview.isPending}
                   admin={identity.status === 'signed-in' && identity.user.role === 'admin'}
                   authorPending={
                     (blockAuthor.isPending || unblockAuthor.isPending) &&
-                    authorActing === item.review.id
+                    authorActing === `review:${item.review.id}`
                   }
                   onBlockAuthor={() => confirmBlockAuthor('review', item.review.id)}
                   onUnblockAuthor={() => void runUnblockAuthor('review', item.review.id)}
@@ -280,17 +309,17 @@ function TeachCourseRoute() {
                 />
               ) : null,
             )}
-          </ul>
+          </ListView>
         ) : null}
-        {queue.hasNextPage ? (
-          <Button
-            variant="secondary"
-            isDisabled={queue.isFetchingNextPage}
-            onPress={() => void queue.fetchNextPage()}
-          >
-            {t('learn.discussion.showMore')}
-          </Button>
-        ) : null}
+        <TeachListPagination
+          list={moderationList}
+          heading={moderationHeading}
+          label={t('learn.discussion.showMore')}
+          error={queue.isFetchNextPageError ? queueError : undefined}
+          hasNextPage={queue.hasNextPage}
+          isFetchingNextPage={queue.isFetchingNextPage}
+          onLoadMore={() => void queue.fetchNextPage()}
+        />
       </section>
       <CourseRoster
         entries={rosterEntries}
@@ -298,6 +327,7 @@ function TeachCourseRoute() {
         error={roster.error}
         hasNextPage={roster.hasNextPage}
         isFetchingNextPage={roster.isFetchingNextPage}
+        isFetchNextPageError={roster.isFetchNextPageError}
         isPending={block.isPending || unblock.isPending}
         actionError={rosterActionError}
         onRetry={() => void roster.refetch()}
