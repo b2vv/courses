@@ -133,10 +133,11 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
   - PASS: confirmation opens on Cancel; Cancel and Escape return to the trigger; removed row and Block → section heading; Unblock → replacement Block; Space and arrows in the report textarea, Escape back to its trigger; a failed next page keeps the rows, the error is beside the button and the button keeps focus; the last page focuses the first added row (index 20 and 50); two equal blocked participants across the page border show their IDs once both are loaded; no horizontal overflow in the document or workspace and controls ≥44 px at 1440/1024/768/390/320 and at 390/320 with 200% text; axe 0 violations at 1440.
   - FAIL (visual, against mockup A): S1-V1 buttons break words at 200% text («Поскаржитис/я» at 390, «Заблокув/ати» at 320); S1-V2 the progress bar fills the row instead of the short bar beside its percentage; S1-V3 participant names are not bold and the action order differs; S1-V4 queue rows lack the item type, the report-count pill and the blocked-author pill, and dates show seconds; S1-V5 the lesson link's target height leaves empty bands in the row.
   - NOT_TESTED: admin role, a real screen reader, Safari, the empty last page in the browser.
-- **Readiness: S1 not closed** until V1–V5 are fixed and rechecked. **S2–S4 wait for that recheck only.**
+- **S1 recheck (author, 2026-12-06, after two Codex fixes, second commit on the branch): V1–V5 PASS.** Same route, widths and fixtures. V1: row buttons keep whole words at 390 and 320 with 200% text; row and button inline padding is 12 px at 100% and falls to 3–4 px only with enlarged text (the first fix made it 4 px at 100% too and was sent back). V2–V5 match mockup A at 1440 and 390. Focus, pagination and axe were repeated after the first fix; the second fix changed CSS only, and geometry was repeated after it. Codex reports 1850/1850 unit tests, no test removed. Accepted as is: at 200% text a long surname in a heading can still break without a hyphen, and the progress bar is about 25 px wide at 320.
+- **Readiness: S1 browser gate passed. S2 READY**, split into S2a (tabs, default tab, write outcomes, pending guard in the report dialog, ID on blocked rows) and S2b (header, counts, navigation, comments, programme). S2b, S3 and S4 follow in order. Independent code review covers the whole branch after S4.
 
 ## Next action
-T1: Codex fixes S1-V1…V5 on branch `design-pass-t1`; this session rechecks them in the browser; then S2 (tabs) by Codex.
+T1: S2a by Codex on branch `design-pass-t1`, browser check by this session, then S2b.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
