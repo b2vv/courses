@@ -96,7 +96,6 @@ function TeachCourseRoute() {
   const block = useMutation(enrollment.block(queryClient));
   const unblock = useMutation(enrollment.unblock(queryClient));
   const reportStudent = useMutation(enrollment.reportStudent());
-  const [actionError, setActionError] = useState<ReturnType<typeof workspaceErrorKey>>();
   const [rosterActionError, setRosterActionError] = useState<string>();
   const [authorError, setAuthorError] = useState<string>();
   // Per-row pending: authorActing only SCOPES the spinner to the acted row (keyed by the item id —
@@ -137,14 +136,6 @@ function TeachCourseRoute() {
     );
   const formatModerationError = (error: unknown) =>
     t(workspaceErrorKey(teachErrorCode(error), 'action'));
-  const run = async (action: () => Promise<unknown>) => {
-    setActionError(undefined);
-    try {
-      await action();
-    } catch (error) {
-      setActionError(workspaceErrorKey(teachErrorCode(error), 'action'));
-    }
-  };
   const runRosterAction = async (action: () => Promise<unknown>) => {
     setRosterActionError(undefined);
     try {
@@ -226,7 +217,6 @@ function TeachCourseRoute() {
         {!queue.isLoading && queue.error === null && queueItems.length === 0 ? (
           <p>{t('teach.workspace.moderationEmpty')}</p>
         ) : null}
-        {actionError ? <p role="alert">{t(actionError)}</p> : null}
         {authorError ? (
           <p role="alert">{t(`teach.authorBlock.errors.${authorErrorKey(authorError)}`)}</p>
         ) : null}
@@ -243,15 +233,12 @@ function TeachCourseRoute() {
                     authorActing === item.comment.id
                   }
                   onDismiss={() =>
-                    void run(() =>
-                      dismiss.mutateAsync({
-                        commentId: item.comment.id,
-                        input: { reason: moderationReason },
-                      }),
-                    )
+                    dismiss.mutateAsync({
+                      commentId: item.comment.id,
+                      input: { reason: moderationReason },
+                    })
                   }
                   onRemove={() => {
-                    setActionError(undefined);
                     return remove.mutateAsync({
                       lessonId: item.comment.lessonId,
                       commentId: item.comment.id,
@@ -277,15 +264,12 @@ function TeachCourseRoute() {
                   onUnblockAuthor={() => void runUnblockAuthor('review', item.review.id)}
                   formatAuthorError={formatAuthorError}
                   onDismiss={() =>
-                    void run(() =>
-                      dismissReview.mutateAsync({
-                        reviewId: item.review.id,
-                        input: { reason: moderationReason },
-                      }),
-                    )
+                    dismissReview.mutateAsync({
+                      reviewId: item.review.id,
+                      input: { reason: moderationReason },
+                    })
                   }
                   onRemove={() => {
-                    setActionError(undefined);
                     return removeReview.mutateAsync({
                       reviewId: item.review.id,
                       input: { reason: moderationReason },

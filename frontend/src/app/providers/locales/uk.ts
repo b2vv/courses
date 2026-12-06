@@ -57,6 +57,31 @@ export const uk = {
       navAnalytics: 'Аналітика',
     },
     confirmAction: {
+      removeUnsavedCourseRowConsequence:
+        'Цей елемент і його незбережений вміст буде видалено з програми курсу.',
+      removeTranscriptLine: 'Видалити репліку {{line}} з транскрипту?',
+      removeTranscriptLineConsequence:
+        'Текст, часові позначки й посилання на матеріали цієї репліки буде видалено з редактора.',
+      discardTranscriptSnapshot: 'Відкинути копію транскрипту для відновлення?',
+      discardTranscriptSnapshotConsequence:
+        'Запропоновані незбережені зміни буде відкинуто. Збережений транскрипт залишиться без змін.',
+      loadTranscriptDraft: 'Замінити поточні репліки транскрипту згенерованою чернеткою?',
+      loadTranscriptDraftConsequence:
+        'Згенерована чернетка замінить репліки в редакторі. Збережений транскрипт зміниться лише після збереження.',
+      regenerateTranscriptDraft: 'Замінити згенеровану чернетку транскрипту?',
+      regenerateTranscriptDraftConsequence:
+        'Повторне розпізнавання замінить наявну згенеровану чернетку для цієї аудіодоріжки.',
+      abandonVideo: 'Скасувати завантаження відео «{{name}}»?',
+      abandonAudio: 'Скасувати завантаження аудіо «{{name}}»?',
+      abandonUploadConsequence:
+        'Уже завантажену частину буде видалено. Щоб використати цей файл, почніть нове завантаження.',
+      dismissCommentReports: 'Відхилити скарги на коментар від {{name}} в уроці «{{lesson}}»?',
+      dismissReviewReports: 'Відхилити скарги на відгук від {{name}}?',
+      dismissModerationReportConsequence:
+        'Скарги буде закрито й прибрано з черги модерації. Вміст, на який поскаржилися, залишиться без змін.',
+      resolveParticipantReport: 'Вирішити скаргу на учасника №{{id}}?',
+      resolveParticipantReportConsequence:
+        'Скарга щодо {{name}} у курсі «{{course}}» зникне з черги відкритих скарг. Доступ до курсу залишиться без змін.',
       pending: 'Виконуємо дію…',
       failure: 'Не вдалося виконати дію. Спробуйте ще раз.',
       deleteUser: 'Видалити обліковий запис?',

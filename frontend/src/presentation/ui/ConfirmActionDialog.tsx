@@ -12,7 +12,8 @@ type Props = {
   readonly onConfirm: () => Promise<unknown>;
   readonly formatError?: (error: unknown) => string;
   readonly triggerDisabled?: boolean;
-  readonly fallbackFocus?: RefObject<HTMLElement | null>;
+  readonly confirmDisabled?: boolean;
+  readonly fallbackFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 };
 
 export function ConfirmActionDialog({
@@ -23,6 +24,7 @@ export function ConfirmActionDialog({
   onConfirm,
   formatError,
   triggerDisabled = false,
+  confirmDisabled = false,
   fallbackFocus,
 }: Props) {
   const { t } = useTranslation();
@@ -33,7 +35,7 @@ export function ConfirmActionDialog({
   const inFlight = useRef(false);
 
   async function confirm(close: () => void) {
-    if (inFlight.current) return;
+    if (inFlight.current || confirmDisabled) return;
     inFlight.current = true;
     setPending(true);
     setError(undefined);
@@ -80,7 +82,7 @@ export function ConfirmActionDialog({
                   />
                   <Button
                     variant="danger"
-                    {...(pending ? { 'aria-disabled': true } : {})}
+                    {...(pending || confirmDisabled ? { 'aria-disabled': true } : {})}
                     onPress={() => void confirm(close)}
                   >
                     {confirmLabel}
@@ -123,12 +125,15 @@ function CancelButton({
   );
 }
 
-function RestoreMissingTriggerFocus({ target }: { target: RefObject<HTMLElement | null> }) {
+function RestoreMissingTriggerFocus({ target }: { target: NonNullable<Props['fallbackFocus']> }) {
   // Give React Aria's FocusScope the first chance to restore focus to the trigger.
   useEffect(
     () => () => {
       requestAnimationFrame(() => {
-        if (document.activeElement === document.body) target.current?.focus();
+        if (document.activeElement === document.body) {
+          const element = typeof target === 'function' ? target() : target.current;
+          element?.focus();
+        }
       });
     },
     [target],

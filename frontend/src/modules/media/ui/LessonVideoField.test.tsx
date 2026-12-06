@@ -1,5 +1,9 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
@@ -164,11 +168,18 @@ describe('lesson video field', () => {
   it('R25 offers resume and cancel after interruption, then frees the field immediately', async () => {
     const user = userEvent.setup();
     let cancelled = '';
+    let attempts = 0;
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const { container } = renderField(
       [video('uploading')],
       actions({
         cancel: async (row) => {
+          attempts++;
           cancelled = row.videoId;
+          await pending;
           return null;
         },
       }),
@@ -176,10 +187,27 @@ describe('lesson video field', () => {
 
     expect(screen.getByText(/upload was interrupted/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose file to resume' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    const trigger = screen.getByRole('button', { name: 'Cancel upload' });
+    await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await user.keyboard('{Enter}');
+    expect(cancelled).toBe('');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    const confirm = dialog.getByRole('button', { name: 'Cancel upload' });
+    await pressConfirmWithKeyboard(user, confirm);
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(confirm.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}{Escape}');
+    expect(attempts).toBe(1);
+    expect(document.activeElement).toBe(confirm);
+    await act(async () => release());
     expect(cancelled).toBe(videoId);
     expect(await screen.findByRole('button', { name: 'Upload video' })).toBeTruthy();
     expect(container.querySelector('[data-video-state="uploading"]')).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Lesson video' })),
+    );
   });
 
   it('refuses an unattested resume and keeps cancel-and-restart available', async () => {

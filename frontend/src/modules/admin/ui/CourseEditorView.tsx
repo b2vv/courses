@@ -379,9 +379,17 @@ function DeleteRowButton({
   const { t } = useTranslation();
   if (!isSaved)
     return (
-      <Button type="button" variant="danger" onPress={onRemove}>
-        {label}
-      </Button>
+      <ConfirmActionDialog
+        trigger={
+          <Button type="button" variant="danger">
+            {label}
+          </Button>
+        }
+        title={`${label}?`}
+        consequence={t('confirmAction.removeUnsavedCourseRowConsequence')}
+        confirmLabel={confirmLabel}
+        onConfirm={async () => onRemove()}
+      />
     );
   return (
     <Dialog
@@ -458,10 +466,14 @@ function LessonFields({
   }
   function remove(index: number) {
     flushSync(() => lessons.remove(index));
-    const count = form.getValues(`modules.${moduleIndex}.lessons`).length;
-    if (count > 0)
-      form.setFocus(`modules.${moduleIndex}.lessons.${Math.min(index, count - 1)}.title`);
-    else rows.current?.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    // Wait for the dialog focus scope to release the editor after the trigger is removed.
+    requestAnimationFrame(() => {
+      if (rows.current === null) return;
+      const count = form.getValues(`modules.${moduleIndex}.lessons`).length;
+      if (count > 0)
+        form.setFocus(`modules.${moduleIndex}.lessons.${Math.min(index, count - 1)}.title`);
+      else rows.current.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    });
   }
   const lessonCount = form
     .watch('modules')
@@ -653,9 +665,13 @@ function ModuleFields({
   }
   function remove(index: number) {
     flushSync(() => modules.remove(index));
-    const count = form.getValues('modules').length;
-    if (count > 0) form.setFocus(`modules.${Math.min(index, count - 1)}.title`);
-    else rows.current?.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    // Wait for the dialog focus scope to release the editor after the trigger is removed.
+    requestAnimationFrame(() => {
+      if (rows.current === null) return;
+      const count = form.getValues('modules').length;
+      if (count > 0) form.setFocus(`modules.${Math.min(index, count - 1)}.title`);
+      else rows.current.querySelector<HTMLButtonElement>(':scope > [data-add-row]')?.focus();
+    });
   }
 
   const [expanded, updateExpanded] = useState<Record<string, boolean>>(() => {

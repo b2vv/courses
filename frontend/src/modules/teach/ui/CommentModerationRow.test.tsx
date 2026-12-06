@@ -1,3 +1,7 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { expect, rs, test } from '@rstest/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -76,44 +80,70 @@ function renderRow(
   block = rs.fn(async () => {}),
   initiallyBlocked = false,
   unblock = rs.fn(),
+  onDismiss = rs.fn(async () => {}),
 ) {
   const heading = createRef<HTMLHeadingElement>();
-  const view = (authorBlocked: boolean) => (
+  const view = (authorBlocked: boolean, dismissed = false) => (
     <>
       <h2 ref={heading} tabIndex={-1}>
         Черга модерації
       </h2>
       <ul>
-        <CommentModerationRow
-          item={{
-            kind: 'comment',
-            openReports: 1,
-            authorBlocked,
-            review: null,
-            comment: {
-              id: 'c1',
-              lessonId: 'l1',
-              lessonTitle: 'Основи',
-              parentId: null,
-              author: { displayName: 'Марія' },
-              body: 'Коментар до уроку',
-              positionMs: null,
-              createdAt: '2026-12-01T00:00:00Z',
-              editedAt: null,
-              removed: false,
-            },
-          }}
-          busy={false}
-          authorPending={false}
-          onDismiss={rs.fn()}
-          onRemove={remove}
-          onBlockAuthor={block}
-          onUnblockAuthor={unblock}
-          fallbackFocus={heading}
-        />
+        {!dismissed && (
+          <CommentModerationRow
+            item={{
+              kind: 'comment',
+              openReports: 1,
+              authorBlocked,
+              review: null,
+              comment: {
+                id: 'c1',
+                lessonId: 'l1',
+                lessonTitle: 'Основи',
+                parentId: null,
+                author: { displayName: 'Марія' },
+                body: 'Коментар до уроку',
+                positionMs: null,
+                createdAt: '2026-12-01T00:00:00Z',
+                editedAt: null,
+                removed: false,
+              },
+            }}
+            busy={false}
+            authorPending={false}
+            onDismiss={onDismiss}
+            onRemove={remove}
+            onBlockAuthor={block}
+            onUnblockAuthor={unblock}
+            fallbackFocus={heading}
+          />
+        )}
       </ul>
     </>
   );
   const { rerender } = render(view(initiallyBlocked));
-  return { heading, refresh: (blocked: boolean) => rerender(view(blocked)) };
+  return {
+    heading,
+    dismiss: () => rerender(view(initiallyBlocked, true)),
+    refresh: (blocked: boolean) => rerender(view(blocked)),
+  };
 }
+
+test('S4d dismisses a comment report from the keyboard and focuses the refreshed queue', async () => {
+  const user = userEvent.setup();
+  const onDismiss = rs.fn(async () => {
+    row.dismiss();
+  });
+  const row = renderRow(undefined, undefined, false, undefined, onDismiss);
+  const label = 'Відхилити скарги';
+  const trigger = screen.getByRole('button', { name: label });
+  await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(onDismiss).not.toHaveBeenCalled();
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: label }));
+  expect(onDismiss).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Коментар до уроку')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(row.heading.current));
+});

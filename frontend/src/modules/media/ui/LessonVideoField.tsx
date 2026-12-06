@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { acceptedVideoFileTypes } from '../domain/video';
 import type {
@@ -7,7 +7,13 @@ import type {
   VideoFailureReason,
   VideoTransferProgress,
 } from '../domain/video';
-import { Button, FileUpload, LessonSectionHeader, ProgressBar } from '../../../presentation/ui';
+import {
+  Button,
+  ConfirmActionDialog,
+  FileUpload,
+  LessonSectionHeader,
+  ProgressBar,
+} from '../../../presentation/ui';
 import { LessonAudioTracksField } from './LessonAudioTracksField';
 import type { CourseEditorAudio } from './LessonAudioTracksField';
 
@@ -148,6 +154,7 @@ export function LessonVideoField({
   onStatusKnown,
 }: LessonVideoFieldProps) {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [progress, setProgress] = useState<VideoTransferProgress>();
   const [isBusy, setIsBusy] = useState(false);
   const [cancelledVideoId, setCancelledVideoId] = useState<string>();
@@ -191,8 +198,10 @@ export function LessonVideoField({
   }
 
   async function cancel(video: LessonVideo) {
-    const code = await run(() => actions.cancel(video));
-    if (code === null) setCancelledVideoId(video.videoId);
+    setActionFailure(undefined);
+    const code = await actions.cancel(video).catch(() => 'dependency_unavailable' as const);
+    if (code !== null) throw new Error(errorMessage(code, t));
+    setCancelledVideoId(video.videoId);
   }
 
   const actionError =
@@ -228,6 +237,7 @@ export function LessonVideoField({
   return (
     <section className="admin-video-field ui-card" aria-busy={isBusy}>
       <LessonSectionHeader
+        headingRef={heading}
         title={t('administration.video.title')}
         status={t('administration.savedImmediately')}
       />
@@ -282,14 +292,23 @@ export function LessonVideoField({
                   isDisabled={isBusy}
                   onSelect={(files) => void transfer(files, current)}
                 />
-                <Button
-                  type="button"
-                  variant="danger"
-                  isDisabled={isBusy}
-                  onPress={() => void cancel(current)}
-                >
-                  {t('administration.video.cancel')}
-                </Button>
+                <ConfirmActionDialog
+                  trigger={
+                    <Button type="button" variant="danger" isDisabled={isBusy}>
+                      {t('administration.video.cancel')}
+                    </Button>
+                  }
+                  title={t('confirmAction.abandonVideo', {
+                    name: current.originalName || t('administration.video.title'),
+                  })}
+                  consequence={t('confirmAction.abandonUploadConsequence')}
+                  confirmLabel={t('administration.video.cancel')}
+                  onConfirm={() => cancel(current)}
+                  formatError={(error) =>
+                    error instanceof Error ? error.message : t('confirmAction.failure')
+                  }
+                  fallbackFocus={heading}
+                />
               </div>
             </>
           )}

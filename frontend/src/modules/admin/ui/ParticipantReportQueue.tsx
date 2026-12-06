@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EnrollmentQueryError } from '../../../app/composition/enrollment-queries';
 import type { ParticipantReportQueueItem, ParticipantReportStateFilter } from '../../enrollment';
-import { Button, Dialog, PageHeader, SegmentedControl } from '../../../presentation/ui';
+import {
+  Button,
+  ConfirmActionDialog,
+  Dialog,
+  PageHeader,
+  SegmentedControl,
+} from '../../../presentation/ui';
 
 const stateFilters: readonly ParticipantReportStateFilter[] = ['all', 'open', 'resolved'];
 
@@ -62,6 +68,7 @@ export function ParticipantReportQueue({
   const { t, i18n } = useTranslation();
   const [actedReportId, setActedReportId] = useState<string>();
   const [actionError, setActionError] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
   const priorCount = useRef(items.length);
   const firstAdded = useRef<HTMLLIElement>(null);
   const [firstAddedIndex, setFirstAddedIndex] = useState<number>();
@@ -77,11 +84,7 @@ export function ParticipantReportQueue({
   async function resolve(item: ParticipantReportQueueItem) {
     setActedReportId(item.id);
     setActionError(undefined);
-    try {
-      await onResolve(item.id);
-    } catch (actionFailure) {
-      setActionError(errorKey(actionFailure));
-    }
+    await onResolve(item.id);
   }
   async function revoke(item: ParticipantReportQueueItem, close: () => void) {
     setActedReportId(item.id);
@@ -97,6 +100,7 @@ export function ParticipantReportQueue({
   return (
     <section className="admin-user-list" data-surface="admin">
       <PageHeader
+        headingRef={heading}
         eyebrow={t('enrollment.reports.eyebrow')}
         title={t('enrollment.reports.title')}
         description={t('enrollment.reports.lede')}
@@ -214,9 +218,23 @@ export function ParticipantReportQueue({
                       can be resolved, and only an open on_student report can be revoked. */}
                   {item.state === 'open' ? (
                     <div className="admin-queue-actions">
-                      <Button isPending={isPending} onPress={() => void resolve(item)}>
-                        {t('enrollment.reports.resolve')}
-                      </Button>
+                      <ConfirmActionDialog
+                        trigger={
+                          <Button aria-disabled={resolvePending || revokePending}>
+                            {t('enrollment.reports.resolve')}
+                          </Button>
+                        }
+                        triggerDisabled={resolvePending || revokePending}
+                        title={t('confirmAction.resolveParticipantReport', { id: item.id })}
+                        consequence={t('confirmAction.resolveParticipantReportConsequence', {
+                          name: item.targetName ?? t('ratings.formerAuthor'),
+                          course: item.courseTitle,
+                        })}
+                        confirmLabel={t('enrollment.reports.resolve')}
+                        onConfirm={() => resolve(item)}
+                        formatError={(failure) => t(`enrollment.errors.${errorKey(failure)}`)}
+                        fallbackFocus={heading}
+                      />
                       {/* Revoke only applies to a reported student; on a lecturer report the target is
                           the course owner, who has no membership — revoke would just fail grant_invalid,
                           a dead action. So the control is gated to on_student reports. */}

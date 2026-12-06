@@ -1,5 +1,10 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
+import { useState } from 'react';
 import { describe, expect, it } from '@rstest/core';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
@@ -64,6 +69,13 @@ function renderField(
       </main>
     </I18nProvider>,
   );
+}
+
+async function confirmRegenerate(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Regenerate transcript' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.click(dialog.getByRole('button', { name: 'Regenerate transcript' }));
+  return dialog;
 }
 
 describe('lesson draft field', () => {
@@ -196,7 +208,7 @@ describe('lesson draft field', () => {
     );
     expect(screen.queryByRole('button', { name: /Recognition language/i })).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Regenerate transcript' }));
+    await confirmRegenerate(user);
     await waitFor(() => expect(calls).toEqual([[lessonId, shown.trackId]]));
   });
 
@@ -229,14 +241,16 @@ describe('lesson draft field', () => {
       }),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Regenerate transcript' }));
+    await confirmRegenerate(user);
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
         'Recognition is already running for this lesson.',
       ),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Regenerate transcript' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Regenerate transcript' }),
+    );
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
@@ -251,7 +265,7 @@ describe('lesson draft field', () => {
       }),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Regenerate transcript' }));
+    await confirmRegenerate(user);
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
         'Recognition service is temporarily unavailable. Try again later.',
@@ -268,8 +282,107 @@ describe('lesson draft field', () => {
 
 it('GAP a missing shown track reports not found after Regenerate', async () => {
   renderField(draft('ready'), draftActions({ regenerate: async () => 'track_not_found' }));
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Regenerate transcript' }));
+  await confirmRegenerate(userEvent.setup());
   expect((await screen.findByRole('alert')).textContent).toBe(
     'Save the course and upload a video before generating.',
   );
+});
+
+it('S4d cancels replacement and focuses the draft heading when recognition begins', async () => {
+  const user = userEvent.setup();
+  let calls = 0;
+  function DraftField() {
+    const [current, setDraft] = useState(draft('ready'));
+    return (
+      <LessonDraftField
+        lessonId={lessonId}
+        useLessonDraft={() => ({ data: current, isLoading: false })}
+        actions={draftActions({
+          regenerate: async () => {
+            calls++;
+            setDraft(draft('pending'));
+            return null;
+          },
+        })}
+      />
+    );
+  }
+  render(
+    <I18nProvider instance={createI18n('en')}>
+      <DraftField />
+    </I18nProvider>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Regenerate transcript' });
+  await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(calls).toBe(0);
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+  await pressConfirmWithKeyboard(
+    user,
+    dialog.getByRole('button', { name: 'Regenerate transcript' }),
+  );
+  expect(calls).toBe(1);
+  expect(screen.getByText('Queued for recognition')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Regenerate transcript' })).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading')));
+});
+
+it('S4d first generation for a known track starts directly', async () => {
+  const user = userEvent.setup();
+  const calls: string[] = [];
+  renderField(
+    draft(null, { trackId: 'known-track' }),
+    draftActions({
+      regenerate: async (_lesson, trackId) => {
+        calls.push(trackId);
+        return null;
+      },
+    }),
+  );
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Generate transcript' }));
+  await user.keyboard('{Enter}');
+  expect(calls).toEqual(['known-track']);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('S4d keeps an already-running error inside the dialog after the query shows pending', async () => {
+  const user = userEvent.setup();
+  let calls = 0;
+  function DraftField() {
+    const [current, setDraft] = useState(draft('ready'));
+    return (
+      <LessonDraftField
+        lessonId={lessonId}
+        useLessonDraft={() => ({ data: current, isLoading: false })}
+        actions={draftActions({
+          regenerate: async () => {
+            calls++;
+            setDraft(draft('pending'));
+            return 'already_running';
+          },
+        })}
+      />
+    );
+  }
+  render(
+    <I18nProvider instance={createI18n('en')}>
+      <DraftField />
+    </I18nProvider>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Regenerate transcript' });
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+  const confirm = dialog.getByRole('button', { name: 'Regenerate transcript' });
+  await pressConfirmWithKeyboard(user, confirm);
+  expect((await dialog.findByRole('alert')).textContent).toContain(
+    'Recognition is already running for this lesson.',
+  );
+  expect(trigger.isConnected).toBe(false);
+  expect(confirm.getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(confirm);
+  await user.keyboard('{Enter}');
+  expect(calls).toBe(1);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading')));
 });

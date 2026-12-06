@@ -356,6 +356,7 @@ test.describe('instructor workspace', () => {
         );
       });
       await queued.getByRole('button', { name: 'Відхилити скарги' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Відхилити скарги' }).click();
       const response = await dismissed;
       expect(response.status()).toBe(204);
       expect(response.request().postData()).toContain('"reason":"moderation_reviewed"');

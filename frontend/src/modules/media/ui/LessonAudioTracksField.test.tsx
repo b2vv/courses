@@ -1,3 +1,8 @@
+import { useState } from 'react';
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { describe, expect, it } from '@rstest/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -254,7 +259,29 @@ describe('lesson audio tracks field', () => {
     const user = userEvent.setup();
     const recorded = actions();
     const interrupted = track(dubId, 'uploading');
-    const { container } = renderView([embedded, interrupted], recorded.value);
+    function AudioField() {
+      const [tracks, setTracks] = useState([embedded, interrupted]);
+      return (
+        <LessonAudioTracksView
+          videoId={videoId}
+          assetState="ready"
+          state={{ data: tracks, isLoading: false }}
+          actions={{
+            ...recorded.value,
+            cancel: async (row) => {
+              const result = await recorded.value.cancel(row);
+              setTracks([embedded]);
+              return result;
+            },
+          }}
+        />
+      );
+    }
+    const { container } = render(
+      <I18nProvider instance={createI18n('en')}>
+        <AudioField />
+      </I18nProvider>,
+    );
 
     expect(screen.getByText(/upload was interrupted/i)).toBeTruthy();
     const file = new File(['abc'], 'dub.m4a');
@@ -262,9 +289,19 @@ describe('lesson audio tracks field', () => {
     await user.upload(fileInput(container, 0), file);
     await waitFor(() => expect(recorded.calls.resume).toHaveLength(1));
     expect(recorded.calls.resume[0]?.[0]).toEqual(interrupted);
-    await user.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    const trigger = screen.getByRole('button', { name: 'Cancel upload' });
+    await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(recorded.calls.cancel).toHaveLength(0);
+    const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Cancel upload' }));
     await waitFor(() => expect(recorded.calls.cancel).toHaveLength(1));
     expect(recorded.calls.cancel[0]?.[0]).toEqual(interrupted);
+    expect(screen.queryByRole('button', { name: 'Cancel upload' })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Audio tracks' })),
+    );
   });
 
   it('D-L2-4 offers default only on a Ready track that is not already the default', async () => {

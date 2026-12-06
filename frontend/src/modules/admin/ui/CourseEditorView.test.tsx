@@ -1,3 +1,7 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, rstest } from '@rstest/core';
 import { QueryClient } from '@tanstack/react-query';
@@ -203,6 +207,9 @@ describe('course editor', () => {
     expect(within(summary).queryByRole('link', { name: 'Title' })).toBeNull();
     await browser.click(screen.getByRole('tab', { name: 'Lessons' }));
     await browser.click(screen.getByRole('button', { name: 'Delete module 1' }));
+    await browser.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm module deletion' }),
+    );
     expect(within(summary).getAllByRole('link')).toHaveLength(1);
     expect(saves).toBe(0);
   });
@@ -455,6 +462,9 @@ describe('course editor', () => {
     expect(secondEditor.queryByText('A recognized draft is ready')).toBeNull();
 
     await browser.click(firstEditor.getByRole('button', { name: 'Load the draft' }));
+    await browser.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Load the draft' }),
+    );
     expect(firstEditor.getByDisplayValue('Loaded')).toBeTruthy();
     expect(secondEditor.getByDisplayValue('Second old')).toBeTruthy();
     expect(firstEditor.queryByDisplayValue('First old')).toBeNull();
@@ -1635,20 +1645,29 @@ describe('U4 row actions', () => {
   );
 
   it.each(['lesson', 'module'] as const)('Ux10 unsaved %s removes immediately', async (kind) => {
-    const { user } = await fixture(1, 0);
+    const { user } = await fixture(0, 0);
+    await user.click(screen.getByRole('button', { name: 'Add module' }));
     if (kind === 'lesson')
       await user.click(screen.getByRole('button', { name: 'Add lesson to module 1' }));
-    await user.click(
-      screen.getByRole('button', {
-        name: kind === 'lesson' ? 'Delete lesson 1 in module 1' : 'Delete module 1',
-      }),
+    const noun = kind === 'lesson' ? 'lesson' : 'module';
+    const label = kind === 'lesson' ? 'Delete lesson 1 in module 1' : 'Delete module 1';
+    const field = kind === 'lesson' ? 'Lesson 1 title in module 1' : 'Module 1 title';
+    const trigger = screen.getByRole('button', { name: label });
+    await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(screen.getByRole('textbox', { name: field })).toBeTruthy();
+    const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
+    await pressConfirmWithKeyboard(
+      user,
+      dialog.getByRole('button', { name: `Confirm ${noun} deletion` }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.queryByRole('textbox', {
-        name: kind === 'lesson' ? 'Lesson 1 title in module 1' : 'Module 1 title',
-      }),
-    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: field })).toBeNull();
+    const add = screen.getByRole('button', {
+      name: kind === 'lesson' ? 'Add lesson to module 1' : 'Add module',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
   it('Ux10 Ukrainian saved lesson confirmation keeps the row on cancel', async () => {
@@ -1682,6 +1701,13 @@ describe('U4 row actions', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm lesson deletion' }),
     );
     await user.click(screen.getByRole('button', { name: 'Delete module 1' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete module 1?' }));
+    expect(
+      dialog.getByText(
+        'This item and its unsaved contents will be removed from the course outline.',
+      ),
+    ).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Confirm module deletion' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Module 1 title' })).toBeNull();
   });

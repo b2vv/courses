@@ -26,7 +26,7 @@ export function ReviewModerationRow({
   readonly busy: boolean;
   readonly admin: boolean;
   readonly authorPending: boolean;
-  readonly onDismiss: () => void;
+  readonly onDismiss: () => Promise<unknown>;
   readonly onRemove: () => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
@@ -46,11 +46,22 @@ export function ReviewModerationRow({
         <p>{item.review.body}</p>
         <p>{t('teach.reviewReports', { count: item.openReports })}</p>
         <div className="discussion-actions">
-          {/* isPending (not isDisabled): a native disabled drops focus to <body> while the
-              request runs (B-L7b.1), as on the author-block button below. */}
-          <Button variant="secondary" isPending={busy} onPress={onDismiss}>
-            {t('teach.dismissReviewReport')}
-          </Button>
+          <ConfirmActionDialog
+            trigger={
+              <Button variant="secondary" {...(busy ? { 'aria-disabled': true } : {})}>
+                {t('teach.dismissReviewReport')}
+              </Button>
+            }
+            triggerDisabled={busy}
+            title={t('confirmAction.dismissReviewReports', {
+              name: item.review.authorDisplayName ?? t('ratings.formerAuthor'),
+            })}
+            consequence={t('confirmAction.dismissModerationReportConsequence')}
+            confirmLabel={t('teach.dismissReviewReport')}
+            onConfirm={onDismiss}
+            {...(fallbackFocus ? { fallbackFocus } : {})}
+            {...(formatError ? { formatError } : {})}
+          />
           {admin ? (
             <ConfirmActionDialog
               trigger={

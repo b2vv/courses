@@ -31,7 +31,7 @@ export function CommentModerationRow({
   readonly item: ModerationQueueItem & { readonly kind: 'comment'; readonly comment: TeachComment };
   readonly busy: boolean;
   readonly authorPending: boolean;
-  readonly onDismiss: () => void;
+  readonly onDismiss: () => Promise<unknown>;
   readonly onRemove: () => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
@@ -48,11 +48,23 @@ export function CommentModerationRow({
         <CommentLabel comment={item.comment} />
         <p>{t('teach.reviewReports', { count: item.openReports })}</p>
         <div className="discussion-actions">
-          {/* isPending (not isDisabled) for the in-flight state: a native disabled drops focus to
-              <body> while the request runs (B-L7b.1), as on the author-block button below. */}
-          <Button variant="secondary" isPending={busy} onPress={onDismiss}>
-            {t('teach.workspace.dismissCommentReports')}
-          </Button>
+          <ConfirmActionDialog
+            trigger={
+              <Button variant="secondary" {...(busy ? { 'aria-disabled': true } : {})}>
+                {t('teach.workspace.dismissCommentReports')}
+              </Button>
+            }
+            triggerDisabled={busy}
+            title={t('confirmAction.dismissCommentReports', {
+              name: item.comment.author.displayName ?? t('learn.discussion.formerParticipant'),
+              lesson: item.comment.lessonTitle,
+            })}
+            consequence={t('confirmAction.dismissModerationReportConsequence')}
+            confirmLabel={t('teach.workspace.dismissCommentReports')}
+            onConfirm={onDismiss}
+            {...(fallbackFocus ? { fallbackFocus } : {})}
+            {...(formatError ? { formatError } : {})}
+          />
           <ConfirmActionDialog
             trigger={
               <Button

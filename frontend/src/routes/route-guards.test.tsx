@@ -1905,7 +1905,7 @@ test.each([pendingOrder.id, 'invalid-id'])(
 );
 
 // Mount the actual guarded editor with real query adapters and controlled ports.
-async function multilingualEditor(ready = true) {
+async function multilingualEditor(ready = true, portalHost?: HTMLElement) {
   const actor = user('admin');
   answerWith(actor);
   const lessonId = '20000000-0000-4000-8000-000000000001';
@@ -2082,6 +2082,15 @@ async function multilingualEditor(ready = true) {
         <RouterProvider router={router} />
       </QueryClientProvider>
     </>,
+    portalHost === undefined
+      ? undefined
+      : {
+          wrapper: ({ children }) => (
+            <UNSAFE_PortalProvider getContainer={() => portalHost}>
+              {children}
+            </UNSAFE_PortalProvider>
+          ),
+        },
   );
   multilingualTeardown.push(() => {
     view.unmount();
@@ -2217,9 +2226,12 @@ test('failed guarded PUT does not invalidate settled inventory or any lesson tra
 });
 
 test('guarded single-editor fallback loads the first default draft while no Ready video exists', async () => {
-  await multilingualEditor(false);
+  await multilingualEditor(false, createRoutePortalHost());
   fireEvent.click(await screen.findByRole('button', { name: 'Load draft into editor' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load the draft' }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Load the draft' }),
+  );
   expect(screen.getByRole('textbox', { name: 'Line 1 text' })).toHaveProperty(
     'value',
     'First default draft',
@@ -2325,7 +2337,7 @@ test('guarded track switch forwards enabled multilingual mode through route comp
 });
 
 test('guarded sibling tab loads its own ASR draft and preserves default editor lines', async () => {
-  const f = await multilingualEditor();
+  const f = await multilingualEditor(true, createRoutePortalHost());
   f.context.admin.drafts.drafts.listDrafts = async () => ({
     ok: true,
     value: [
@@ -2365,6 +2377,9 @@ test('guarded sibling tab loads its own ASR draft and preserves default editor l
   await userEvent.click(screen.getByRole('tab', { name: 'en-gb' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Load draft into editor' }));
   await userEvent.click(screen.getByRole('button', { name: 'Load the draft' }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Load the draft' }),
+  );
   expect(screen.getByRole('textbox', { name: 'Line 1 text' })).toHaveProperty(
     'value',
     'British recognized',

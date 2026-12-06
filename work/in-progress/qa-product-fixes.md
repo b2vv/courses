@@ -234,3 +234,24 @@ Independent review by a separate Codex runtime (`codex exec`, fresh context), fo
 
 Review logs (untracked): `docs/design-pass/_wip-review-qa-s4.md`, `-r2.md`, `-r3.md`, `-r4.md`. Not checked: Docker, Playwright e2e (the updated and new e2e scenarios have not run yet; they run in the ordered `make check` after S4), browser design-pass checks.
 Open for the owner: the r2 report lists remaining one-press controls outside QA2/S4c (unsaved module/lesson removal, transcript line removal and snapshot discard, loading or regenerating a transcript draft over current lines, abandoning an interrupted upload, dismissing moderation and participant reports).
+
+### S4d — owner decision (2026-12-06)
+
+The author asked whether to add the dialog to the remaining one-press controls listed in the S4 r2 review (`docs/design-pass/_wip-review-qa-s4-r2.md`). The owner answered «Так, і для них». S4d gates: unsaved module/lesson removal in the course editor; transcript line removal and recovery-snapshot discard; loading a generated draft over current transcript lines; requesting replacement of an existing generated transcript draft; abandoning an interrupted video or audio upload; dismissing a moderation report (comment and review queues) and resolving an admin participant report. Inverse or non-destructive actions stay direct.
+
+#### S4d pre-code checkpoint (2026-12-06)
+
+READY on `qa-fixes` at `68077f20` in the primary Courses repository. The owner approved the exact S4 review list («Так, і для них»), and Claude supplied the implementation brief. The task record was already modified for that decision, and the untracked files at entry were design and review artifacts. The existing shared dialog and S4c focus tests are the predecessor evidence. Direct inspection of the eight components, the teach and participant report route handlers, and frontend test entry points establishes the scope for this local change. Keep first generation, loading into an empty transcript, restoring recovery, resuming uploads and inverse actions direct. Verify keyboard cancel and post-mutation focus in component tests, preserve existing assertions, and update affected browser tests for the next ordered gate. The brief authorizes the frontend checks and excludes Docker and browser execution. No further product decision is needed to implement the listed controls.
+
+### S4d implementation evidence
+
+Implemented the owner's «Так, і для них» on `qa-fixes` at `68077f20`. The shared confirmation dialog now covers all 11 approved controls. Unsaved course rows focus the adjacent title or Add after deletion. Transcript line removal focuses Add Line, recovery discard focuses the next offer or the editor, and loading replacement lines focuses the editor. Regeneration and upload abandonment return focus to their section headings. Comment/review dismissal and participant report resolution return focus to the queue heading when the action disappears. UK and EN dialogs identify the affected object and explain the consequence.
+
+The unit journeys use Tab and Enter through the state change and verify Cancel or Escape restores the trigger. Pending Confirm stays focused and uses `aria-disabled`; repeated confirmation is blocked. The regeneration dialog remains open if the server reports that recognition is already running and the query changes the job state before the error arrives. Detached recovery retains the existing best-effort storage policy: a refused clear dismisses the offer for the open visit and leaves the durable copy available. A failed read of a competing revision stays in the dialog for retry. First generation, loading into an empty editor, restoring recovery and resuming an upload stay direct.
+
+From `frontend/`, `npm run format`, `npm run typecheck`, `npm run lint`, and `npm run test` with loopback all exited **0** on the final worktree. Rstest passed **1,837 of 1,837** tests across **125** files, with zero failures, skips or todos. The 28-file frontend scope digest is `7fb3e81a42e1ebb9418b1bb8f283f4358089bf5b85a1b59feb829473ccd4dc4f`. `git diff --check` passed. The removed-declaration audit of `git diff -- '*.test.ts*' '*.spec.ts'` found no removed `test(`, `it(` or `test.each(` lines. Affected Playwright flows in `asr.spec.ts`, `instructor.spec.ts` and `enrollment.spec.ts` now confirm inside the modal. Docker and Playwright were not run. [Working log and test decisions](../../docs/design-pass/_wip-qa-s4d.md)
+
+New source files to include in the author's commit:
+
+- `frontend/src/modules/admin/ui/ParticipantReportQueue.test.tsx`
+- `frontend/src/test/confirm-action.ts`

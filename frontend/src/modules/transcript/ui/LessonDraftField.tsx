@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DraftErrorCode, DraftSegment, LessonDraft } from '../domain/draft';
 import { draftLoadable } from '../domain/draft';
-import { Button, ProgressBar } from '../../../presentation/ui';
+import { Button, ConfirmActionDialog, ProgressBar } from '../../../presentation/ui';
 
 export type LessonDraftFieldActions = {
   regenerate(lessonId: string, trackId: string): Promise<DraftErrorCode | null>;
@@ -83,6 +83,7 @@ export function LessonDraftField({
 }: LessonDraftFieldProps) {
   const { t } = useTranslation();
   const { data: draft, isLoading } = useLessonDraft(lessonId, track?.trackId);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState<DraftErrorCode>();
 
@@ -96,8 +97,9 @@ export function LessonDraftField({
     onDraftTokenChange?.(draft?.updatedAt ?? undefined);
   }, [draft?.updatedAt, onDraftTokenChange]);
 
-  async function regenerate() {
-    const trackId = track?.trackId ?? draft?.trackId;
+  const trackId = track?.trackId ?? draft?.trackId;
+
+  async function generate(trigger: Element) {
     if (trackId == null) return;
     setIsBusy(true);
     setActionError(undefined);
@@ -108,6 +110,10 @@ export function LessonDraftField({
       setActionError('dependency_unavailable');
     } finally {
       setIsBusy(false);
+      requestAnimationFrame(() => {
+        if (!trigger.isConnected && document.activeElement === document.body)
+          heading.current?.focus();
+      });
     }
   }
 
@@ -125,7 +131,9 @@ export function LessonDraftField({
       aria-busy={isBusy || isRunning}
       aria-labelledby={`lesson-draft-${identity}`}
     >
-      <h4 id={`lesson-draft-${identity}`}>{t('administration.asr.title')}</h4>
+      <h4 id={`lesson-draft-${identity}`} ref={heading} tabIndex={-1}>
+        {t('administration.asr.title')}
+      </h4>
       {actionError !== undefined && (
         <p className="admin-draft-error" role="alert">
           {errorMessage(actionError, t)}
@@ -151,18 +159,44 @@ export function LessonDraftField({
           {t('administration.asr.loadDraft')}
         </Button>
       )}
-      {!isRunning && (
-        <div className="admin-draft-regenerate">
+      <div className="admin-draft-regenerate">
+        <ConfirmActionDialog
+          trigger={
+            !isRunning && hasDraft ? (
+              <Button type="button" variant="secondary" isDisabled={trackId == null}>
+                {t('administration.asr.regenerate')}
+              </Button>
+            ) : null
+          }
+          confirmDisabled={isRunning || trackId == null}
+          title={t('confirmAction.regenerateTranscriptDraft')}
+          consequence={t('confirmAction.regenerateTranscriptDraftConsequence')}
+          confirmLabel={t('administration.asr.regenerate')}
+          onConfirm={async () => {
+            if (trackId == null) return;
+            setActionError(undefined);
+            const code = await actions
+              .regenerate(lessonId, trackId)
+              .catch(() => 'dependency_unavailable' as const);
+            if (code !== null) throw new Error(errorMessage(code, t));
+          }}
+          formatError={(error) =>
+            error instanceof Error ? error.message : t('confirmAction.failure')
+          }
+          fallbackFocus={heading}
+        />
+        {!isRunning && !hasDraft && (
           <Button
             type="button"
             variant="secondary"
-            isDisabled={isBusy || (track?.trackId ?? draft?.trackId) == null}
-            onPress={() => void regenerate()}
+            isPending={isBusy}
+            isDisabled={trackId == null}
+            onPress={(event) => void generate(event.target)}
           >
-            {hasDraft ? t('administration.asr.regenerate') : t('administration.asr.generate')}
+            {t('administration.asr.generate')}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

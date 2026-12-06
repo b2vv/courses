@@ -1,3 +1,7 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { describe, expect, it, rs } from '@rstest/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,33 +30,35 @@ function renderRow(
   admin: boolean,
   overrides: Partial<Pick<ModerationQueueItem, 'authorBlocked'>> = {},
   handlers: {
-    onDismiss?: () => void;
+    onDismiss?: () => Promise<unknown>;
     onRemove?: () => Promise<unknown>;
     onBlockAuthor?: () => Promise<unknown>;
     onUnblockAuthor?: () => void;
   } = {},
 ) {
-  const onDismiss = handlers.onDismiss ?? rs.fn();
+  const onDismiss = handlers.onDismiss ?? rs.fn(async () => {});
   const onRemove = handlers.onRemove ?? rs.fn(async () => {});
   const onBlockAuthor = handlers.onBlockAuthor ?? rs.fn(async () => {});
   const heading = createRef<HTMLHeadingElement>();
-  const view = (authorBlocked: boolean) => (
+  const view = (authorBlocked: boolean, dismissed = false) => (
     <>
       <h2 ref={heading} tabIndex={-1}>
         Черга модерації
       </h2>
       <ul>
-        <ReviewModerationRow
-          item={{ ...item, authorBlocked }}
-          busy={false}
-          admin={admin}
-          authorPending={false}
-          onDismiss={onDismiss}
-          onRemove={onRemove}
-          onBlockAuthor={onBlockAuthor}
-          onUnblockAuthor={handlers.onUnblockAuthor ?? (() => {})}
-          fallbackFocus={heading}
-        />
+        {!dismissed && (
+          <ReviewModerationRow
+            item={{ ...item, authorBlocked }}
+            busy={false}
+            admin={admin}
+            authorPending={false}
+            onDismiss={onDismiss}
+            onRemove={onRemove}
+            onBlockAuthor={onBlockAuthor}
+            onUnblockAuthor={handlers.onUnblockAuthor ?? (() => {})}
+            fallbackFocus={heading}
+          />
+        )}
       </ul>
     </>
   );
@@ -62,6 +68,7 @@ function renderRow(
     onRemove,
     onBlockAuthor,
     heading,
+    dismiss: () => rerender(view(false, true)),
     refresh: (blocked: boolean) => rerender(view(blocked)),
   };
 }
@@ -76,10 +83,23 @@ describe('teach queue review row', () => {
   });
 
   it('offers removal only to an admin (G9); the owner can only dismiss (Rt21)', async () => {
-    const owner = renderRow(false);
+    const user = userEvent.setup();
+    const onDismiss = rs.fn(async () => {
+      owner.dismiss();
+    });
+    const owner = renderRow(false, {}, { onDismiss });
     expect(screen.queryByRole('button', { name: 'Зняти' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Відхилити/ }));
+    const label = 'Відхилити скаргу';
+    const trigger = screen.getByRole('button', { name: label });
+    await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(owner.onDismiss).not.toHaveBeenCalled();
+    const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+    await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: label }));
     expect(owner.onDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(item.review.body)).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(owner.heading.current));
   });
 
   it('lets an admin remove the review', async () => {

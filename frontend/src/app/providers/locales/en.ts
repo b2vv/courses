@@ -57,6 +57,31 @@ export const en = {
       navAnalytics: 'Analytics',
     },
     confirmAction: {
+      removeUnsavedCourseRowConsequence:
+        'This item and its unsaved contents will be removed from the course outline.',
+      removeTranscriptLine: 'Remove transcript line {{line}}?',
+      removeTranscriptLineConsequence:
+        'The text, timing and material links for this line will be removed from the editor.',
+      discardTranscriptSnapshot: 'Discard the transcript recovery snapshot?',
+      discardTranscriptSnapshotConsequence:
+        'The offered unsaved transcript changes will be discarded. The saved transcript will stay as it is.',
+      loadTranscriptDraft: 'Replace the current transcript lines with the generated draft?',
+      loadTranscriptDraftConsequence:
+        'The generated draft will replace the lines in the editor. The saved transcript will change only when you save.',
+      regenerateTranscriptDraft: 'Replace the generated transcript draft?',
+      regenerateTranscriptDraftConsequence:
+        'A new recognition run will replace the existing generated draft for this audio track.',
+      abandonVideo: 'Abandon the video upload “{{name}}”?',
+      abandonAudio: 'Abandon the audio upload “{{name}}”?',
+      abandonUploadConsequence:
+        'The uploaded portion will be discarded. To use this file, start a new upload.',
+      dismissCommentReports: 'Dismiss reports on the comment by {{name}} in “{{lesson}}”?',
+      dismissReviewReports: 'Dismiss reports on the review by {{name}}?',
+      dismissModerationReportConsequence:
+        'The reports will close and leave the moderation queue. The reported content will stay as it is.',
+      resolveParticipantReport: 'Resolve participant report {{id}}?',
+      resolveParticipantReportConsequence:
+        'The report about {{name}} in “{{course}}” will leave the open queue. Course access will stay as it is.',
       pending: 'Applying…',
       failure: 'Could not complete the action. Try again.',
       deleteUser: 'Delete account?',

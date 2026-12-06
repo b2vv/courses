@@ -674,6 +674,7 @@ test('En07 En14 participant reports resolve in the admin queue and an instructor
     await expect(report).toBeVisible();
     expect(await wcagViolations(queue)).toEqual([]);
     await report.getByRole('button', { name: 'Вирішити' }).click();
+    await queue.getByRole('dialog').getByRole('button', { name: 'Вирішити' }).click();
     await expect(report).toHaveCount(0);
     // The resolved report leaves the default (open) view but is retrievable under the
     // Resolved filter, where it carries the resolved pill and no live Resolve control.

@@ -1,5 +1,9 @@
+import {
+  openConfirmationWithKeyboard,
+  pressConfirmWithKeyboard,
+} from '../../../test/confirm-action';
 import { setImmediate } from 'node:timers/promises';
-import { Profiler } from 'react';
+import { Profiler, useState } from 'react';
 import { expect, test, rstest } from '@rstest/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,6 +47,12 @@ async function editor(
   );
   await act(async () => {});
   return view;
+}
+
+async function confirmTranscriptAction(label: string, confirmation = label) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirmation }));
 }
 
 type TranscriptEditorActionsSave = (
@@ -187,7 +197,17 @@ test('a line can be added and removed, and a document attached', async () => {
   const firstLine = screen.getAllByRole('listitem')[0];
   if (firstLine === undefined) throw new Error('the editor rendered no lines');
   fireEvent.click(within(firstLine).getByRole('checkbox', { name: 'Довідка' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Видалити репліку 2' }));
+  const user = userEvent.setup();
+  const trigger = screen.getByRole('button', { name: 'Видалити репліку 2' });
+  await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Видалити' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Додати репліку' })),
+  );
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Зберегти транскрипт' }));
@@ -499,18 +519,50 @@ test('a draft language is accepted when there is no saved transcript', async () 
 });
 
 test('accepting the draft offer replaces the lines and reports the offer as handled', async () => {
-  let handled = false;
-  await editor(async () => null, {
-    draftOffer: { segments: draftSegments, language: 'uk', updatedAt: '2026-09-24T00:00:00Z' },
-    onDraftOfferHandled: () => {
-      handled = true;
-    },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Завантажити чернетку' }));
+  const user = userEvent.setup();
+  const handled = rstest.fn();
+  const history = { key: 's4d-load-draft', store: createMemoryTranscriptHistory() };
+  function EditorWithDraftOffer() {
+    const [offered, setOffered] = useState(true);
+    return (
+      <TranscriptEditor
+        lessonId={lessonId}
+        language="uk"
+        history={history}
+        segments={segments}
+        documents={[]}
+        actions={{ save: async () => null }}
+        {...(offered
+          ? { draftOffer: { segments: draftSegments, language: 'uk', updatedAt: 'T1' } }
+          : {})}
+        onDraftOfferHandled={() => {
+          handled();
+          setOffered(false);
+        }}
+      />
+    );
+  }
+  render(<EditorWithDraftOffer />);
+  await act(async () => {});
+  const trigger = screen.getByRole('button', { name: 'Завантажити чернетку' });
+  await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await user.keyboard('{Enter}');
+  expect(handled).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox', { name: 'Текст репліки 1' })).toHaveProperty('value', 'Перша');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
+  await pressConfirmWithKeyboard(
+    user,
+    dialog.getByRole('button', { name: 'Завантажити чернетку' }),
+  );
   expect((screen.getByLabelText('Текст репліки 1') as HTMLTextAreaElement).value).toBe(
     'Розпізнаний текст',
   );
-  expect(handled).toBe(true);
+  expect(handled).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Завантажити чернетку' })).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText('Текст репліки 1')),
+  );
 });
 
 test('a loaded draft snapshot keeps the loaded generation after regeneration', async () => {
@@ -531,7 +583,7 @@ test('a loaded draft snapshot keeps the loaded generation after regeneration', a
   );
 
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Завантажити чернетку' }));
+  await confirmTranscriptAction('Завантажити чернетку');
   fireEvent.change(screen.getByLabelText('Текст репліки 1'), {
     target: { value: 'Ручна правка після завантаження' },
   });
@@ -632,7 +684,7 @@ for (const legacy of [true, false]) {
         ? 'Незбережені рядки до появи вкладок (мова невідома)'
         : 'Незбережені рядки з іншої вкладки (мова невідома)',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
+    await confirmTranscriptAction('Не відновлювати');
     await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: fr)' });
     expect(clear).toHaveBeenCalledExactlyOnceWith(key, snapshot.revision);
   });
@@ -848,11 +900,9 @@ for (const resolution of ['restore', 'discard'] as const) {
       expect(write).not.toHaveBeenCalled();
       expect(clear).not.toHaveBeenCalled();
       expect(await store.read(key)).toEqual(snapshot);
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: resolution === 'restore' ? 'Відновити зміни' : 'Не відновлювати',
-        }),
-      );
+      if (resolution === 'restore')
+        fireEvent.click(screen.getByRole('button', { name: 'Відновити зміни' }));
+      else await confirmTranscriptAction('Не відновлювати');
       const text = screen.getByLabelText('Текст репліки 1');
       expect(text).toHaveProperty('readOnly', false);
       expect(text).toHaveProperty('value', resolution === 'restore' ? storedLine.text : 'Перша');
@@ -918,11 +968,11 @@ for (const outcome of ['snapshot', 'none', 'reject'] as const) {
     if (outcome === 'snapshot') {
       await expectRecoveryLocked(save);
       expect(await store.read(key)).toEqual(snapshot);
-      fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
+      await confirmTranscriptAction('Не відновлювати');
     }
     expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('readOnly', false);
     expect(screen.queryByText(recoveryLockHint)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Завантажити чернетку' }));
+    await confirmTranscriptAction('Завантажити чернетку');
     expect(handled).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty(
       'value',
@@ -1013,7 +1063,8 @@ test('MS3b fix2 / M3-R6 Discard without new edits retires only the discarded ver
   const write = rstest.spyOn(store, 'write');
   const props = { history: { key, store } };
   const view = await editor(async () => null, props);
-  fireEvent.click(await screen.findByRole('button', { name: 'Не відновлювати' }));
+  await screen.findByRole('button', { name: 'Не відновлювати' });
+  await confirmTranscriptAction('Не відновлювати');
   view.unmount();
   await editor(async () => null, props);
   expect(screen.queryByRole('button', { name: 'Відновити зміни' })).toBeNull();
@@ -1047,17 +1098,31 @@ for (const source of ['own', 'detached'] as const) {
         const button = await screen.findByRole('button', {
           name: action === 'Restore changes' ? 'Відновити зміни' : 'Не відновлювати',
         });
-        act(() => button.focus());
-        await userEvent.setup().keyboard('{Enter}');
+        const user = userEvent.setup();
+        if (action === 'Discard') {
+          await openConfirmationWithKeyboard(user, button, 'Скасувати');
+          await user.keyboard('{Escape}');
+          await waitFor(() => expect(document.activeElement).toBe(button));
+          const dialog = await openConfirmationWithKeyboard(user, button, 'Скасувати');
+          await pressConfirmWithKeyboard(
+            user,
+            dialog.getByRole('button', { name: 'Не відновлювати' }),
+          );
+        } else {
+          act(() => button.focus());
+          await user.keyboard('{Enter}');
+        }
         expect(
           screen.queryByRole('button', {
             name: action === 'Restore changes' ? 'Відновити зміни' : 'Не відновлювати',
           }),
         ).toBeNull();
-        expect(document.activeElement).toBe(
-          empty
-            ? screen.getByRole('button', { name: 'Додати репліку' })
-            : screen.getByRole('textbox', { name: 'Текст репліки 1' }),
+        await waitFor(() =>
+          expect(document.activeElement).toBe(
+            empty
+              ? screen.getByRole('button', { name: 'Додати репліку' })
+              : screen.getByRole('textbox', { name: 'Текст репліки 1' }),
+          ),
         );
       });
     }
@@ -1094,9 +1159,16 @@ for (const source of ['own', 'detached'] as const) {
       const button = await screen.findByRole('button', {
         name: action === 'Restore changes' ? 'Відновити зміни' : 'Не відновлювати',
       });
-      act(() => button.focus());
-      await userEvent.setup().keyboard('{Enter}');
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Відновити зміни' }));
+      if (action === 'Discard') await confirmTranscriptAction('Не відновлювати');
+      else {
+        act(() => button.focus());
+        await userEvent.setup().keyboard('{Enter}');
+      }
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', { name: 'Відновити зміни' }),
+        ),
+      );
     });
   }
 }
@@ -1206,12 +1278,15 @@ for (const newer of [false, true]) {
     }
     old.unmount();
     const fields = within(receiver.container);
+    const user = userEvent.setup();
     const discard = fields.getByRole('button', { name: 'Не відновлювати' });
-    act(() => discard.focus());
-    await userEvent.setup().keyboard('{Enter}');
+    await user.click(discard);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Не відновлювати' }),
+    );
     await waitFor(async () => expect(await store.read(oldKey)).toEqual(newer ? capturedC : null));
     const restore = fields.getByRole('button', { name: 'Відновити зміни' });
-    expect(document.activeElement).toBe(restore);
+    await waitFor(() => expect(document.activeElement).toBe(restore));
     expect(
       fields.getByRole('heading', {
         name: newer
@@ -1244,7 +1319,7 @@ test('MS3b fix6 two windows own Discard through clean blur and remount preserves
   clock.mockRestore();
   const c = await store.read(key);
   b.unmount();
-  fireEvent.click(fields.getByRole('button', { name: 'Не відновлювати' }));
+  await confirmTranscriptAction('Не відновлювати');
   await act(async () => {});
   fireEvent.focusOut(fields.getByLabelText('Текст репліки 1'));
   await act(async () => {});
@@ -1404,11 +1479,13 @@ test('MS3b fix5 Discard mismatch with refused refresh leaves the key unresolved 
   };
   await store.write(c);
   const read = rstest.spyOn(store, 'read').mockRejectedValueOnce(new Error('read refused'));
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' })));
+  await confirmTranscriptAction('Не відновлювати');
   expect(read).toHaveBeenCalledExactlyOnceWith(source.key);
   expect(await store.read(source.key)).toEqual(c);
-  fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
-  await act(async () => {});
+  const dialog = within(screen.getByRole('dialog'));
+  expect(await dialog.findByRole('alert')).toBeTruthy();
+  await userEvent.click(dialog.getByRole('button', { name: 'Не відновлювати' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Відновити зміни' }));
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'C after read refusal');
 });
@@ -1425,7 +1502,7 @@ for (const newer of [false, true]) {
       lines: [storedLine],
     };
     await store.write(source);
-    await editor(async () => null, {
+    const currentEditor = await editor(async () => null, {
       history: { key: `${source.key}:own`, store },
       detachedSnapshots: [{ instanceId: '', legacy: false, snapshot: source }],
     });
@@ -1439,14 +1516,22 @@ for (const newer of [false, true]) {
       await pending;
       return clear(key, version);
     });
+    const browser = userEvent.setup();
     const discard = screen.getByRole('button', { name: 'Не відновлювати' });
-    act(() => discard.focus());
-    await userEvent.setup().keyboard('{Enter}');
+    const dialog = await openConfirmationWithKeyboard(browser, discard, 'Скасувати');
+    await pressConfirmWithKeyboard(
+      browser,
+      dialog.getByRole('button', { name: 'Не відновлювати' }),
+    );
+    // Leaving the editor releases the modal focus scope while storage settlement is still pending.
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    currentEditor.unmount();
     const elsewhere = within(other.container).getByRole('button', { name: 'Elsewhere' });
     act(() => elsewhere.focus());
     const replacement = { ...source, revision: crypto.randomUUID(), capturedAt: 2 };
     if (newer) await store.write(replacement);
     await act(async () => complete());
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     expect(document.activeElement).toBe(elsewhere);
     expect(await store.read(source.key)).toEqual(newer ? replacement : null);
   });
@@ -1795,8 +1880,7 @@ test('GAP loading ASR after a detached restore releases and reoffers the old sou
   );
   await act(async () => {});
   clickRestore();
-  const load = screen.getByRole('button', { name: 'Завантажити чернетку' });
-  fireEvent.click(load);
+  await confirmTranscriptAction('Завантажити чернетку');
   expect(screen.getByLabelText('Текст репліки 1')).toHaveProperty('value', 'ASR replacement');
   expect(screen.getByRole('button', { name: 'Відновити зміни' })).toBeTruthy();
   clickSave();
@@ -1963,7 +2047,7 @@ test('GAP Discard of a refreshed own offer releases an earlier detached restorat
   fireEvent.focusOut(text);
   await act(async () => {});
   expect(screen.getByText(recoveryLockHint)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Не відновлювати' }));
+  await confirmTranscriptAction('Не відновлювати');
   await act(async () => {});
   expect(screen.getByRole('button', { name: 'Відновити зміни' })).toBeTruthy();
   clickSave();
