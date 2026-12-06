@@ -63,6 +63,8 @@ export const uk = {
       removeTranscriptLineConsequence:
         'Текст, часові позначки й посилання на матеріали цієї репліки буде видалено з редактора.',
       discardTranscriptSnapshot: 'Відкинути копію транскрипту для відновлення?',
+      discardTranscriptSnapshotFailure:
+        'Не вдалося відкинути копію транскрипту для відновлення. Спробуйте ще раз.',
       discardTranscriptSnapshotConsequence:
         'Запропоновані незбережені зміни буде відкинуто. Збережений транскрипт залишиться без змін.',
       loadTranscriptDraft: 'Замінити поточні репліки транскрипту згенерованою чернеткою?',

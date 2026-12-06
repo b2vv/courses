@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import {
+  deferredConfirmation,
   openConfirmationWithKeyboard,
   pressConfirmWithKeyboard,
 } from '../../../test/confirm-action';
 import { describe, expect, it } from '@rstest/core';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
@@ -258,6 +259,7 @@ describe('lesson audio tracks field', () => {
   it('D-L2-2 an interrupted track offers resume and cancel from the list alone', async () => {
     const user = userEvent.setup();
     const recorded = actions();
+    const pending = deferredConfirmation();
     const interrupted = track(dubId, 'uploading');
     function AudioField() {
       const [tracks, setTracks] = useState([embedded, interrupted]);
@@ -270,6 +272,7 @@ describe('lesson audio tracks field', () => {
             ...recorded.value,
             cancel: async (row) => {
               const result = await recorded.value.cancel(row);
+              if (recorded.calls.cancel.length === 1) await pending.promise;
               setTracks([embedded]);
               return result;
             },
@@ -295,9 +298,19 @@ describe('lesson audio tracks field', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(recorded.calls.cancel).toHaveLength(0);
     const dialog = await openConfirmationWithKeyboard(user, trigger, 'Cancel');
-    await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: 'Cancel upload' }));
+    const confirm = dialog.getByRole('button', { name: 'Cancel upload' });
+    await pressConfirmWithKeyboard(user, confirm);
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(recorded.calls.cancel).toHaveLength(1));
+    expect(document.activeElement).toBe(confirm);
     expect(recorded.calls.cancel[0]?.[0]).toEqual(interrupted);
+    await act(async () => pending.reject(new Error('unavailable')));
+    expect(await dialog.findByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}');
+    expect(recorded.calls.cancel).toEqual([[interrupted], [interrupted]]);
     expect(screen.queryByRole('button', { name: 'Cancel upload' })).toBeNull();
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Audio tracks' })),

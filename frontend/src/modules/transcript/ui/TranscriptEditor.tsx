@@ -285,11 +285,8 @@ export function TranscriptEditor({
         )
         .slice(0, maximumAcceptedTranscriptSources);
     } else {
-      // Dismiss the offered copy for this visit even if storage refuses retirement.
-      const cleared = await history.store
-        .clearIfVersion(key, detached.snapshot.revision)
-        .catch(() => undefined);
-      if (cleared === false) {
+      const cleared = await history.store.clearIfVersion(key, detached.snapshot.revision);
+      if (!cleared) {
         const latest = await history.store.read(key);
         if (latest !== null) {
           setRefreshedDetached((current) => new Map(current).set(key, latest));
@@ -425,10 +422,11 @@ export function TranscriptEditor({
             title={t('confirmAction.discardTranscriptSnapshot')}
             consequence={t('confirmAction.discardTranscriptSnapshotConsequence')}
             confirmLabel={t('administration.transcriptEditor.recovery.discard')}
+            formatError={() => t('confirmAction.discardTranscriptSnapshotFailure')}
             onConfirm={async () => {
               if (detached === undefined) {
+                await recovery.dismiss();
                 releaseAcceptedDetached();
-                recovery.dismiss();
               } else await handleDetached(false);
             }}
             fallbackFocus={recoveryFocus}

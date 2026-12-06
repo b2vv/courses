@@ -63,6 +63,8 @@ export const en = {
       removeTranscriptLineConsequence:
         'The text, timing and material links for this line will be removed from the editor.',
       discardTranscriptSnapshot: 'Discard the transcript recovery snapshot?',
+      discardTranscriptSnapshotFailure:
+        'Could not discard the transcript recovery snapshot. Try again.',
       discardTranscriptSnapshotConsequence:
         'The offered unsaved transcript changes will be discarded. The saved transcript will stay as it is.',
       loadTranscriptDraft: 'Replace the current transcript lines with the generated draft?',

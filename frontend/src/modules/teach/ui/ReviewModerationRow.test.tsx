@@ -1,9 +1,10 @@
 import {
+  deferredConfirmation,
   openConfirmationWithKeyboard,
   pressConfirmWithKeyboard,
 } from '../../../test/confirm-action';
 import { describe, expect, it, rs } from '@rstest/core';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import type { ModerationQueueItem } from '../domain/teach';
@@ -40,7 +41,7 @@ function renderRow(
   const onRemove = handlers.onRemove ?? rs.fn(async () => {});
   const onBlockAuthor = handlers.onBlockAuthor ?? rs.fn(async () => {});
   const heading = createRef<HTMLHeadingElement>();
-  const view = (authorBlocked: boolean, dismissed = false) => (
+  const view = (authorBlocked: boolean, dismissed = false, busy = false) => (
     <>
       <h2 ref={heading} tabIndex={-1}>
         Черга модерації
@@ -49,7 +50,7 @@ function renderRow(
         {!dismissed && (
           <ReviewModerationRow
             item={{ ...item, authorBlocked }}
-            busy={false}
+            busy={busy}
             admin={admin}
             authorPending={false}
             onDismiss={onDismiss}
@@ -69,6 +70,8 @@ function renderRow(
     onBlockAuthor,
     heading,
     dismiss: () => rerender(view(false, true)),
+    setDismissPending: (busy: boolean) =>
+      rerender(view(overrides.authorBlocked ?? item.authorBlocked, false, busy)),
     refresh: (blocked: boolean) => rerender(view(blocked)),
   };
 }
@@ -84,8 +87,17 @@ describe('teach queue review row', () => {
 
   it('offers removal only to an admin (G9); the owner can only dismiss (Rt21)', async () => {
     const user = userEvent.setup();
+    const pending = deferredConfirmation();
     const onDismiss = rs.fn(async () => {
       owner.dismiss();
+    });
+    onDismiss.mockImplementationOnce(async () => {
+      owner.setDismissPending(true);
+      try {
+        await pending.promise;
+      } finally {
+        owner.setDismissPending(false);
+      }
     });
     const owner = renderRow(false, {}, { onDismiss });
     expect(screen.queryByRole('button', { name: 'Зняти' })).toBeNull();
@@ -96,8 +108,19 @@ describe('teach queue review row', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(owner.onDismiss).not.toHaveBeenCalled();
     const dialog = await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
-    await pressConfirmWithKeyboard(user, dialog.getByRole('button', { name: label }));
+    const confirm = dialog.getByRole('button', { name: label });
+    await pressConfirmWithKeyboard(user, confirm);
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}');
     expect(owner.onDismiss).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(confirm);
+    await act(async () => pending.reject(new Error('unavailable')));
+    expect(await dialog.findByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}');
+    expect(owner.onDismiss).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(item.review.body)).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(owner.heading.current));
   });

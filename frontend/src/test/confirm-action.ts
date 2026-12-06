@@ -4,6 +4,16 @@ import userEvent from '@testing-library/user-event';
 
 type User = ReturnType<typeof userEvent.setup>;
 
+export function deferredConfirmation() {
+  let reject: (reason: Error) => void = () => {
+    throw new Error('Confirmation promise not initialized');
+  };
+  const promise = new Promise<never>((_resolve, rejectPromise) => {
+    reject = rejectPromise;
+  });
+  return { promise, reject };
+}
+
 export async function openConfirmationWithKeyboard(
   user: User,
   trigger: HTMLElement,

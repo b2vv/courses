@@ -255,3 +255,15 @@ New source files to include in the author's commit:
 
 - `frontend/src/modules/admin/ui/ParticipantReportQueue.test.tsx`
 - `frontend/src/test/confirm-action.ts`
+
+### S4d review fix 1 pre-code checkpoint (2026-12-06)
+
+READY on `qa-fixes` at `0e60acb7` in the primary Courses checkout. Claude, the implementation author, requested findings 1–2 of the S4d review. The tracked tree was clean and the review logs were already untracked. The small fix uses the existing confirmation and version-checked storage paths. A refused operation leaves the offer available in the dialog, and a competing revision is re-offered for a fresh confirmation. The caller tests hold the existing mutations pending through their busy transitions. The brief specifies the outcome and limits verification to the four frontend commands with loopback for unit tests.
+
+### S4d review fix 1 evidence
+
+Claude, the implementation author, requested findings 1–2 on `qa-fixes` at `0e60acb7`. Confirmed discard of an own or detached transcript snapshot awaits version-checked storage. A refused delete or refresh keeps the dialog and recovery offer in place, shows a localized EN or UK error, and allows keyboard retry. When storage has a competing revision, the editor offers that revision for a fresh confirmation. Keyboard tests cover refusal, durable deletion after retry, focus return, and competing revision preservation.
+
+Audio upload abandonment, comment and review report dismissal, and participant report resolution each have a deferred caller test. Each checks that Confirm stays focused with `aria-disabled`, repeat Enter submits once while the request is pending, and a failed request can be retried before focus moves to the refreshed section heading. The moderation and participant fixtures exercise their caller pending props. Per-test decisions are recorded in the [working log](../../docs/design-pass/_wip-qa-s4d-fix1.md).
+
+The final checks from `frontend/` were `npm run format` (0), `npm run typecheck` (0), `npm run lint` (0), and `npm run test` with loopback (0). Rstest passed 1,838 of 1,838 tests across 125 files with zero failures, skips or todos. Docker and e2e were outside this run. Removed `test(`, `it(` and `test.each(` lines in `git diff -- '*.test.ts*' '*.spec.ts'` were none. Untracked source files created were none. `git diff --check` passed.

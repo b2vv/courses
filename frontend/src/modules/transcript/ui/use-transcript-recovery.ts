@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  forgetDismissal,
-  rememberDismissal,
-  wasDismissed,
-} from '../../../adapters/storage/recovery-dismissal';
+import { forgetDismissal, wasDismissed } from '../../../adapters/storage/recovery-dismissal';
 import {
   captureDirective,
   recoveryOffer,
@@ -29,8 +25,8 @@ export type TranscriptRecovery = {
   readonly captureNow: (lines: readonly TranscriptDraftLine[]) => void;
   /** Close the prompt for this mount, after the snapshot has been applied. */
   readonly accept: () => void;
-  /** Close it and remember, so a remount does not ask again in this tab. */
-  readonly dismiss: () => void;
+  /** Retire the offered revision, or refresh the offer when storage has a newer copy. */
+  readonly dismiss: () => Promise<void>;
   /** Only after a save the server accepted: drop the local copy and the dismissal with it. */
   readonly finalize: () => void;
   /** Flush pending author edits, then suspend capture during a save/dialog. */
@@ -49,8 +45,8 @@ export type TranscriptRecoveryOptions = {
  * the store it reads may have been evicted, and because restoring silently over text the author
  * deliberately cleared would be worse than losing it.
  *
- * Every store call is caught. A refused or full store costs the author a recovery offer; it may
- * never cost them the save they were actually making.
+ * Background storage failures never interrupt editing or a server save. Explicit discard reports
+ * storage failures to the caller so the author can retry.
  */
 export function useTranscriptRecovery(options: TranscriptRecoveryOptions): TranscriptRecovery {
   const { historyKey, store, baseline } = options;
@@ -228,12 +224,17 @@ export function useTranscriptRecovery(options: TranscriptRecoveryOptions): Trans
     setOffer({ kind: 'none' });
   }, []);
 
-  const dismiss = useCallback(() => {
+  const dismiss = useCallback(async () => {
+    if (offer.kind === 'none') return;
     const owner = ownership.current;
-    rememberDismissal(owner.historyKey);
-    setOffer({ kind: 'none' });
-    void retire(owner, owner.seen, true);
-  }, [retire]);
+    const cleared = await owner.store.clearIfVersion(owner.historyKey, offer.snapshot.revision);
+    const stored = cleared ? null : await owner.store.read(owner.historyKey);
+    if (ownership.current !== owner) return;
+    forgetDismissal(owner.historyKey);
+    if (stored === null) delete owner.seen;
+    else owner.seen = { revision: stored.revision, ready: Promise.resolve() };
+    setOffer(recoveryOffer(stored, latest.current.baseline, false));
+  }, [offer]);
 
   const finalize = useCallback(() => {
     if (!hasRead.current) return;
