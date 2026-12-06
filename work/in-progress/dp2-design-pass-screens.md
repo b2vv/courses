@@ -103,10 +103,19 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
 - **Reason (R2-m2).** One normalisation for counter, validation and submission, matching Go `strings.TrimSpace` (U+0085 is trimmed, U+FEFF is not). Cases: whitespace only, 500/501, a non-BMP character.
 - **Next page (R2-m3).** A failed next page shows its error beside «Показати ще» and retries with `fetchNextPage`; the button keeps focus while pending; after the last page focus goes to the first added row.
 - **S1 proof (R2-M3).** Fixtures with more than 20 participants and more than 50 reported items. Expected focus: Cancel on opening the confirmation; the trigger after Cancel or Escape; the section heading after a removed row and after Block; the replacement Block button after Unblock.
-- **Readiness: S1 READY** (writer: Codex on `design-pass-t1`; browser proof: this session). **S2–S4 BLOCKED** on the S1 proof and on a review of revision 3.
+- **S1 spike result (Codex, 2026-12-06; rerun by the author with the same outcome): GridList does not meet the focus contract.** Isolated Chromium page with stock react-aria-components 1.21.0, `selectionMode="none"`, `keyboardNavigationBehavior="tab"`, a row with two buttons, the second opening a dialog:
+
+  | | Cancel / Escape | Row removed |
+  |---|---|---|
+  | No GridList | the button that opened the dialog | `body` (the product's `fallbackFocus` covers this) |
+  | `focusMode="row"` | the whole row | the next row |
+  | `focusMode="child"` | the **first** button of the row, not the one pressed | the next row |
+
+  The spike code was discarded; the tree equals `main` (Codex: 1842/1842 unit tests on the restored tree). Patch and test page are kept outside the repository. Not checked: the real route, 320 px, 200% text, a screen reader.
+- **Readiness: BLOCKED** on the owner: (1) `ul`/`li` rows with the same look and React Aria buttons, dialogs and tabs (author's recommendation: today's focus behaviour stays), or (2) GridList with a changed contract: focus goes to the row after Cancel and to the next row after removal.
 
 ## Next action
-T1: S1 on branch `design-pass-t1` (Codex), then the browser proof by this session; then review of revision 3 before S2.
+T1: the owner chooses the list semantics after the failed GridList spike (`ul`/`li` or GridList with a changed focus contract); then S1 on branch `design-pass-t1`.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
