@@ -61,10 +61,11 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 ## T1 — instructor course workspace (owner 2026-12-06: «Так, T1», from the rebuilt `work/AGENDA.md` `66118611`)
 - ui-audit on `main` @ `6421096a` (live stack from `09cdb288`, same tree): [`docs/design-pass/evidence/T1-audit.md`](../../docs/design-pass/evidence/T1-audit.md). Findings: 8 sure (#1–#8: no section styling, h1 without the course name, Block/Report glued, «Модерація» label and no way back, tab «Редактор курсу», інструктор/викладач, three empty-state looks, duplicated progress), 3 suspect (#9 report dialog layout, #10 raw ID in the block confirmation, #11 shell header at 320/200%), 1 taste.
 - Rechecks: T0-1 closed (QA3 #131); T1-2 partly closed (list exists, label and way back remain = #4); D3-1 not looked (no lessons in the seed).
-- Readiness: **BLOCKED** on the owner's answers by number and on fixtures for the «many items» state (lessons, comments, reports); no code yet. Pre-code checkpoint is written after the answers.
+- 2026-12-06, owner: «Так, фікстури». Local SQL fixtures (ids `7e1…`) on the «Go» course; pass 2 added #12–#17 and moved #10 to probably intended. D3-1 rechecked: still open (`/teach` lesson editor, 46 px over at 320).
+- Readiness: **BLOCKED** on the owner's answers by number; no code yet. Pre-code checkpoint is written after the answers. Fixtures are removed after T1 is rechecked.
 
 ## Next action
-T1: the owner answers the T1-audit findings by number and decides on fixtures for the «many items» state; then the pre-code checkpoint for T1 here. (DP4 and §19 are done: `work/archive/dp4-client-redesign.md`, PR #130.)
+T1: the owner answers the T1-audit findings (#1–#17) by number; then the pre-code checkpoint for T1 here. (DP4 and §19 are done: `work/archive/dp4-client-redesign.md`, PR #130.)
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.

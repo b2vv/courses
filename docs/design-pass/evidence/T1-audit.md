@@ -7,7 +7,7 @@
 | Role · task | Instructor (`instructor@courseforge.local`, e2e fixture). Task (**inferred**, confirm): **"see what is happening on my course and act on it: open a lesson to edit, answer reports, block or report a participant"**. |
 | States | `/teach/courses/10000000-0000-4000-8000-000000000001` with data as seeded: 0 lessons, 0 comments, 0 reports, 1 active participant. Report dialog opened and dismissed; block confirmation opened and dismissed. EN and UA. `/teach` index for the T0-1/T1-2 recheck. |
 | Viewports | 1440×900, 1024×768, 768×1024, 390×844, 320×700 and 320 with 200% text (root `font-size: 200%`, simulated). No horizontal overflow at any of them (`scrollWidth = clientWidth`). |
-| Data | Live seed after the last e2e reset. Read-only: no report was sent, no one was blocked. |
+| Data | Pass 1: live seed after the last e2e reset. Pass 2 (owner 2026-12-06 «Так, фікстури»): local audit fixtures on the «Go» course, inserted by SQL with ids starting `7e1` — 2 modules, 5 lessons (long titles), 5 extra participants (one blocked, two with the same name, one very long name), progress, 6 comments (one long, one reply, two with a video time), 2 reviews, 3 comment reports and 1 review report. The fixture and cleanup scripts are in the session scratchpad and are not committed; the fixtures are removed after T1 is rechecked. Read-only in the UI: no report was sent, no one was blocked. |
 
 Boxes are CSS px, `x y w×h` from the top of the document, at 1440×900 unless stated. The captures are in the session's tool results and are not committed.
 
@@ -104,6 +104,59 @@ Boxes are CSS px, `x y w×h` from the top of the document, at 1440×900 unless s
 **Taste**
 - «Записався: 06.12.2026» for a female participant. The word is gendered, and «Дата запису:» would be neutral. Minor.
 
+
+## Problems with data (pass 2, fixtures)
+
+**#12 · Squint/Task · the moderation queue is buried under the comment feed**
+- sees: the page shows the whole comment feed first and the moderation queue after it. At 390 px the queue heading is 1828 px down a 3627 px page.
+- costs: the section that asks the instructor to act (reports) is the one they reach last, after scrolling past every comment on the course.
+- proof: 390×844, `#teach-moderation-heading` top 1828, `scrollHeight` 3627; six comments, one 750 characters long.
+- rule: [law] Serial position / [cog] Priority of actionable items.
+- fix: the queue first (it is short and needs action), the comment feed after it and collapsed to a few recent items with «Показати ще».
+- sure: yes.
+
+**#13 · Groups · the queue's buttons do not show which report they act on**
+- sees: each reported comment or review is a line of text, a «Скарг: N» line and two or three buttons. Nothing separates one item from the next, so the buttons of one item sit right above the text of the next. At 390 px the three buttons stack into a column of their own.
+- costs: «Прибрати коментар» and «Заблокувати автора» are destructive (the dialog confirms them, but it is the wrong item that gets confirmed if the instructor misreads the grouping).
+- proof: the queue `ul[aria-label]` items have no border or background; 390 px capture of three items with seven buttons.
+- rule: [law] Common Region / [form] Actions next to their object.
+- fix: each queue item is a card holding its text, its report count and its actions in one row (wrapping at narrow widths).
+- sure: yes.
+
+**#14 · Groups/Lines · the comment feed runs together and the times are glued**
+- sees: lesson title, «Автор: текст» and the time follow each other with no separation between comments. A comment with a video time shows «01:0503.12.2026, 16:43:10»: the video time 01:05 and the date are printed together.
+- costs: the instructor cannot tell where one comment ends and the next starts, and the glued time is unreadable.
+- proof: `section[aria-labelledby=teach-comments-heading] li article`, two `time` elements with no gap (`routes/teach.courses.$courseId.tsx:180–188`).
+- rule: [law] Common Region / [copy] Formats readable.
+- fix: one row per comment with the lesson as a link, author, text and a meta line «01:05 у відео · 03.12.2026, 16:43».
+- sure: yes.
+
+**#15 · Twins · the lesson list looks like a stack of buttons**
+- sees: the course title is repeated as a small line, the module titles are plain text, and each lesson is a separate grey button.
+- costs: the programme reads as a column of actions, not as a structure. Modules and lessons do not look related.
+- proof: `TeachLessonList` renders lessons as `ui-button ui-button--secondary` links.
+- rule: [consistency] Same role, same treatment.
+- fix: the same programme list as the admin course editor and the learner outline (modules as group headings, lessons as rows with an «Редагувати» affordance). No repeated course title.
+- sure: yes.
+
+**#16 · Words · a queue item does not say where the comment is or show the rating**
+- sees: a reported comment shows no lesson. A reported review shows a single «★» glyph. «1 з 5» exists only for screen readers.
+- costs: the instructor cannot open the comment in context. A single star reads as "rated", not as "1 of 5".
+- proof: `ReviewModerationRow.tsx:44` (`sr-only` count). `CommentModerationRow` has no lesson title.
+- rule: [copy] Information needed to decide / WCAG 1.3.3.
+- fix: the lesson title (a link) on comment items. The rating as «★ 1/5» visible.
+- sure: yes.
+
+**#17 · Twins · «Заблокований» looks the same as «Активний»**
+- sees: the participant's status is a plain text line in both cases.
+- costs: a blocked participant does not stand out in a long list.
+- proof: roster card, third participant.
+- rule: [state] Status visible.
+- fix: the status badge style already used on «Учні» and the admin users list.
+- sure: yes.
+
+**Update to #10:** two participants are both named «Олександр Петренко», and the roster shows nothing else to tell them apart (no email). The ID in the block confirmation is the only distinction, so #10 is probably **intended**. A better fix would be to tell them apart on the card itself, not by a raw ID in the dialog.
+
 ## Action inventory (1024×768, EN)
 
 | Action | Object / step | Cue | Observed result | Keyboard |
@@ -120,7 +173,7 @@ Boxes are CSS px, `x y w×h` from the top of the document, at 1440×900 unless s
 
 ## Not looked / NOT_TESTED
 
-- **Many items:** lessons list, comment list, moderation queue rows (comment and review, block author), «Показати ще». The seed has no lessons, comments or reports on any of the instructor's courses. These states need fixtures (question to the owner).
+- **Many items:** covered in pass 2 with fixtures (#12–#17). «Показати ще» on comments, queue and roster: NOT_TESTED, because the fixtures stay under one page.
 - Loading and error states: not provoked.
 - Light theme: the teach shell has no theme switch, and emulating `prefers-color-scheme: light` did not change the page.
 - Contrast: NOT_TESTED. A `ui-measurements` contrast run can be done on request.
@@ -130,4 +183,4 @@ Boxes are CSS px, `x y w×h` from the top of the document, at 1440×900 unless s
 
 - **T0-1** (empty `/teach`): **closed** by QA3 (#131). `/teach` lists the instructor's 5 courses.
 - **T1-2** (no «Мої курси»): **partly closed**. The list exists, but the label «Модерація» and the missing way back remain (#4).
-- **D3-1** (admin lesson editor «Опублікувати» overflow at 200%/320): **not looked**. It needs an admin session and a lesson, and the seed has no lessons.
+- **D3-1** (lesson editor «Опублікувати» overflow at 200%/320): **still open.** Checked on the `/teach` lesson editor, which reuses the admin editor. At 320×700, «Опублікувати» spans x 204–366, so `scrollWidth` is 366 for a 320 viewport (46 px over, the same as S0). At 320 with 200% text it spans x 406–710 and `scrollWidth` is 710. This belongs to the lesson editor (T2/T3 and D3), not to this page.
