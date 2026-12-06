@@ -77,7 +77,8 @@ AUTH #115, D5+TYPE #117, G0 #118, G0b #119, C2/C2b #120, C3 #122, C3b #123, ACCT
 - **Layout variants (author's proposal, 2026-12-06, after the owner asked for something better and then for HTML mockups of both):** A, tabs with the active tab in `?tab=` (`docs/design-pass/mockups/T1-A-tabs.html`); B, one page with two columns on desktop and the queue first (`T1-B-single-page.html`). Author's recommendation: A. Both add a count strip under the header and a link to the public course page. **Not chosen yet.**
 - **Revised proposals for #9/#10 (replace the defaults above, not confirmed by the owner):** #9, the title is «Скарга на учасника» with the name on its own line (names cannot be declined automatically), one sentence on who reads the report, a required reason with a counter, and Cancel and Send together. #10, no UUID: enrolment date and progress tell participants with the same name apart.
 - 2026-12-06, owner: «використовуйте codex». Read as: Codex does the work on T1. It names no variant, so product code has not started; Codex first reviews the mockups and this checkpoint.
-- **Readiness: BLOCKED** on the owner's choice of A or B and on the review of this checkpoint. Owner of the next step: the owner (variant), this session (review).
+- **2026-12-06, owner: «А — вкладки».** Closes variant B. Check: this line and `docs/design-pass/mockups/T1-A-tabs.html`. The choice was made before the Codex review of the plan returned.
+- **Readiness: BLOCKED** on the independent review of this checkpoint (Codex, `docs/design-pass/_wip-review-t1-plan.md`, local). Owner of the next step: this session. After it: fold the findings in, then code by Codex on branch `design-pass-t1`.
 
 ## Next action
 T1: the owner answers the T1-audit findings (#1–#17) by number; then the pre-code checkpoint for T1 here. (DP4 and §19 are done: `work/archive/dp4-client-redesign.md`, PR #130.)
