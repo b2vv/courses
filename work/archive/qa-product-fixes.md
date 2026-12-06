@@ -327,3 +327,7 @@ Author, in-app browser against the e2e stack on `localhost:8080` (HEAD `796a2bea
 - 320×700 at 200 % root text: dialog 292 px wide inside 320; content taller than the viewport scrolls inside `.ui-modal` (`overflow-y:auto`), Tab reaches Block and scrolls it into view; Tab/Shift-Tab stay inside the dialog; title and consequence `scrollWidth == clientWidth` (260/260), words break only at hyphens and the email's dot, no ordinary word split. PASS.
 - Keyboard open with Enter on the focused trigger: PASS.
 NOT_TESTED in the browser: light theme (contrast measured by the S4 reviewer: danger text 6.70:1 light, 9.64:1 dark), the other 20+ dialog call sites (same shared component; covered by unit tests and the green e2e run), confirm-path success focus (unit + e2e only).
+
+## Closed (2026-12-06)
+
+Owner: «Так, зливай». PR [b2vv/courses#131](https://github.com/b2vv/courses/pull/131) squash-merged into `main` as `deabbbee`. All eleven QA tasks are done; their task files stay in `work/tasks/` as the per-task contracts. Result: copy (S1), course card (S2), access (S3), confirmation dialogs (S4–S4d); evidence above. Not done: production deployment (test mode); light theme of the dialog not checked in the browser.
