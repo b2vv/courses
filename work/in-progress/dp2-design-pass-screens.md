@@ -94,10 +94,19 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
 - **Tests (M6).** Add to the list above: `route-guards.test.tsx`, `route-guards.spec`, `teach-editor.spec`; `discussion.spec` should not change. Selectors may change, behavioural assertions may not be dropped; W14 gets a positive denial assertion. Every panel is covered by axe and by the zoom check.
 - **Narrow (m2).** At 320 px, with and without 200% text, every panel and both dialogs: no horizontal page overflow, no clipped action, names wrap, controls at least 44 px, focus visible. The shell header (#11) and the lesson editor (D3-1) stay out.
 - **Slices on `design-pass-t1` (code by Codex):** S1 `ListView` and the spike with queue and roster; S2 tabs, header, counts, comments, programme, navigation; S3 report dialog; S4 e2e updates. S2–S4 start only after the S1 browser proof.
-- **Readiness: BLOCKED** on plan review round 2. `review_mode=independent_subagent` (Codex, direct run); next step: this session.
+- **Plan review round 2 (Codex, `be43569e`): S1 ACCEPTED to start as a bounded spike; S2–S4 BLOCKED** (`docs/design-pass/_wip-review-t1-plan-r2.md`, local).
+
+### T1 — revision 3, amendments after round 2 (author, 2026-12-06)
+- **Dialogs and tabs (R2-B1).** The dialogs are modal, so the tabs cannot be reached while one is open, and `replace` leaves no history entry that switches tabs inside the workspace; Back leaves the route. Results that can settle after a switch (direct unblock, its error) are kept and announced by the route; focus stays on the selected tab. Tests: a slow success and a slow failure of unblock with a tab switch; Back with a dialog open.
+- **Default tab (R2-M1, R2-m1).** Resolved in the component, not in the loader: the first settled queue result after entry, cached data included, is latched once and written to the URL with one `replace`. Until then the tab list and a loading panel are shown. Reload and Forward therefore restore an explicit tab. An unknown value counts as absent.
+- **Same names (R2-M2).** The row shows the ID on a loaded collision. Both dialogs show it on a collision and whenever the roster has more pages.
+- **Reason (R2-m2).** One normalisation for counter, validation and submission, matching Go `strings.TrimSpace` (U+0085 is trimmed, U+FEFF is not). Cases: whitespace only, 500/501, a non-BMP character.
+- **Next page (R2-m3).** A failed next page shows its error beside «Показати ще» and retries with `fetchNextPage`; the button keeps focus while pending; after the last page focus goes to the first added row.
+- **S1 proof (R2-M3).** Fixtures with more than 20 participants and more than 50 reported items. Expected focus: Cancel on opening the confirmation; the trigger after Cancel or Escape; the section heading after a removed row and after Block; the replacement Block button after Unblock.
+- **Readiness: S1 READY** (writer: Codex on `design-pass-t1`; browser proof: this session). **S2–S4 BLOCKED** on the S1 proof and on a review of revision 3.
 
 ## Next action
-T1: Codex plan review round 2 on checkpoint revision 2; on ACCEPTED, slice S1 (ListView and the browser spike) on branch `design-pass-t1`.
+T1: S1 on branch `design-pass-t1` (Codex), then the browser proof by this session; then review of revision 3 before S2.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
