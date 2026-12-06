@@ -266,9 +266,7 @@ export function TranscriptEditor({
   const offeredSnapshot =
     recovery.offer.kind === 'none' ? detached?.snapshot : recovery.offer.snapshot;
   const canKeepSnapshot =
-    recovery.offer.kind !== 'none' &&
-    recovery.offer.snapshot === failedDiscard &&
-    !recovery.keepingSnapshot;
+    offeredSnapshot !== undefined && offeredSnapshot === failedDiscard && !recovery.keepingSnapshot;
   const restoreDisabled = status === 'saving' || (recovery.keepingSnapshot && dirty);
   const releaseAcceptedDetached = () => {
     const previous = acceptedDetached.current;
@@ -279,10 +277,11 @@ export function TranscriptEditor({
   };
   const handleDetached = async (accepted: boolean) => {
     if (detached === undefined) return;
-    const key = detached.snapshot.key;
+    const { snapshot } = detached;
+    const { key } = snapshot;
     if (accepted) {
       releaseAcceptedDetached();
-      const sources = [detached.snapshot, ...(detached.snapshot.acceptedSource ?? [])];
+      const sources = [snapshot, ...(snapshot.acceptedSource ?? [])];
       // Keep newest restoration ownership first; overflow stays recoverable in its own key.
       acceptedDetached.current = sources
         .filter(
@@ -293,7 +292,10 @@ export function TranscriptEditor({
         )
         .slice(0, maximumAcceptedTranscriptSources);
     } else {
-      const cleared = await history.store.clearIfVersion(key, detached.snapshot.revision);
+      const cleared = await history.store.clearIfVersion(key, snapshot.revision).catch((error) => {
+        setFailedDiscard(snapshot);
+        throw error;
+      });
       if (!cleared) {
         const latest = await history.store.read(key);
         if (latest !== null) {
@@ -477,7 +479,8 @@ export function TranscriptEditor({
               variant="secondary"
               onPress={(event) => {
                 focusAfterRecovery.current = event.target;
-                recovery.keep();
+                if (detached === undefined) recovery.keep();
+                else setHandledDetached((current) => [...current, detached.snapshot.key]);
               }}
             >
               {t('administration.transcriptEditor.recovery.keepAndEdit')}

@@ -713,6 +713,50 @@ for (const legacy of [true, false]) {
   });
 }
 
+test('detached recovery Keep advances after repeated keyboard discard failure', async () => {
+  const props = gapEditorProps();
+  const { key, store } = props.history;
+  const first = { ...gapSource(`${key}:track:gone-a`, 'First snapshot'), capturedAt: 2 };
+  const second = { ...gapSource(`${key}:track:gone-b`, 'Second snapshot'), language: 'fr' };
+  await store.write(first);
+  await store.write(second);
+  const clear = rstest.spyOn(store, 'clearIfVersion').mockRejectedValue(new Error('blocked'));
+  render(<TranscriptEditor {...props} detachedSnapshots={[first, second].map(detachedOffer)} />);
+
+  await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: uk)' });
+  const user = userEvent.setup();
+  const text = screen.getByRole('textbox', { name: 'Текст репліки 1' });
+  await user.type(text, '!');
+  const edited = `${firstSegment.text}!`;
+  expect(text).toHaveProperty('value', edited);
+
+  const label = 'Не відновлювати';
+  const discard = screen.getByRole('button', { name: label });
+  const dialog = await openConfirmationWithKeyboard(user, discard, 'Скасувати');
+  const confirm = dialog.getByRole('button', { name: label });
+  await pressConfirmWithKeyboard(user, confirm);
+  await dialog.findByRole('alert');
+  expect(document.activeElement).toBe(confirm);
+  await user.keyboard('{Enter}');
+  await dialog.findByRole('alert');
+  expect(clear.mock.calls).toEqual([
+    [first.key, first.revision],
+    [first.key, first.revision],
+  ]);
+
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(discard));
+  await user.tab();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Залишити копію та продовжити редагування' }),
+  );
+  await user.keyboard('{Enter}');
+  await screen.findByRole('heading', { name: 'Незбережені рядки з іншої вкладки (мова: fr)' });
+  expect(text).toHaveProperty('value', edited);
+  expect(await store.read(first.key)).toEqual(first);
+  expect(await store.read(second.key)).toEqual(second);
+});
+
 test('MS3b fix 1 / M3-R6 Restore A then B saves only B and offers A again', async () => {
   const store = createMemoryTranscriptHistory();
   const a = {
