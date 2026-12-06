@@ -112,10 +112,11 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
   | `focusMode="child"` | the **first** button of the row, not the one pressed | the next row |
 
   The spike code was discarded; the tree equals `main` (Codex: 1842/1842 unit tests on the restored tree). Patch and test page are kept outside the repository. Not checked: the real route, 320 px, 200% text, a screen reader.
-- **Readiness: BLOCKED** on the owner: (1) `ul`/`li` rows with the same look and React Aria buttons, dialogs and tabs (author's recommendation: today's focus behaviour stays), or (2) GridList with a changed contract: focus goes to the row after Cancel and to the next row after removal.
+- **2026-12-06, owner: «1»** to the two options «звичайний список» / «лишити GridList». Lists are `ul`/`li` with the look of mockup A; buttons, dialogs and tabs stay on React Aria. Replaces every GridList line above (keys, `textValue`, row roles, arrow navigation). Accepted cost: Tab only, more presses in a long list. Check: the spike table above.
+- **Readiness: S1 READY** with `ul`/`li` (writer: Codex on `design-pass-t1`; browser proof: this session). **S2–S4 BLOCKED** on review round 3 of the tab plan (Codex, separate run) and on the S1 browser pass.
 
 ## Next action
-T1: the owner chooses the list semantics after the failed GridList spike (`ul`/`li` or GridList with a changed focus contract); then S1 on branch `design-pass-t1`.
+T1: S1 with `ul`/`li` rows on branch `design-pass-t1` (Codex), browser pass by this session; plan review round 3 for S2–S4 in parallel.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
