@@ -164,8 +164,25 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
 - Not checked in T1: a real screen reader, Safari, EN in the browser, a draft course in the browser.
 - Follow-up filed: [`dp2-t1f-teach-lists.md`](../tasks/dp2-t1f-teach-lists.md) (proposed). The reports at 320 px and 200% text of the shared shell header (#11) have no task yet.
 
+## D3 — lesson editor on narrow screens (D3-1, D3-2)
+Owner, 2026-12-07: «Так, починай». Small route: one branch `design-pass-d3`, one PR, code by Codex, independent Codex review. `make check` and merge need the owner's consent.
+
+**Reproduced (author, 2026-12-07, Chromium, `main` after #132, local course `d3-audit-fixture`, all five section types).**
+- 320 px: «Опублікувати» ends at 366 (46 px over); section names stand one letter per line.
+- 390 px: «Зображення» and «Завдання» break inside the word.
+- 200% text at 390 and 320: document 710 px wide; heading, mode switch, section bars, toolbar and fields go over the edge.
+- D3-2: the empty squares are the unavailable «up» on the first section and «down» on the last. The icon is `rgb(32,35,43)` at 0.55 opacity on `rgb(23,24,29)`.
+- 1440, 1024, 768 and 1440 with 200% text: no overflow.
+
+**Pre-code checkpoint: READY.**
+- Scope: the shared lesson editor, so `/teach` and `/admin` together. Styles first; markup only if styles cannot do it. No behaviour, API or text change.
+- Acceptance: at 1440/1024/768/390/320, each with 100% and 200% text, in edit and preview, nothing in the editor goes over the viewport or is clipped. Section names and button labels keep whole words; a single word longer than its line may break (the lesson title). Every control is at least 44 px. DOM and focus order do not change. An unavailable arrow is visible and still looks unavailable. Desktop looks the same apart from the arrows.
+- No container queries around tab panels; the shared shell header (T1 audit #11) stays out.
+- Proof: a browser test in `teach-editor.spec.ts`, the author's measurement before and after, axe.
+- Risk: the rules are shared with the course editor through `.ui-button` and segments; the change stays under `.lesson-editor`.
+
 ## Next action
-DP2 has one open major left: D3-1, the lesson editor («Опублікувати» 46 px over the edge at 320), with minor D3-2. Proposed as the next slice; needs the owner's go-ahead. Then DP3.
+D3: Codex implements on `design-pass-d3`; the author checks in the browser; then independent review.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
