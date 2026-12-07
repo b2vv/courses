@@ -98,7 +98,7 @@ export const uk = {
       removeComment: 'Прибрати коментар?',
       removeCommentConsequence:
         'Коментар «{{excerpt}}» від {{name}} до уроку «{{lesson}}» буде приховано від учнів.',
-      removeReview: 'Зняти відгук?',
+      removeReview: 'Прибрати відгук?',
       removeReviewConsequence:
         'Відгук від {{name}} (оцінка {{stars}} із 5) буде приховано зі сторінки курсу.',
       blockAuthor: 'Заблокувати автора «{{name}}» в обговореннях курсу?',
@@ -114,7 +114,7 @@ export const uk = {
       removeColumnConsequence: 'Цю колонку та її вміст буде видалено з чернетки.',
       blockParticipant: 'Заблокувати учасника?',
       blockParticipantConsequence:
-        '{{name}} ({{id}}) не зможе брати участь в обговореннях курсу до розблокування.',
+        '{{name}} ({{details}}) не зможе брати участь в обговореннях курсу до розблокування.',
       refund: 'Позначити замовлення як повернене?',
       refundConsequence:
         'Замовлення {{id}} буде позначено як повернене й вилучено з черги очікування.',
@@ -239,7 +239,11 @@ export const uk = {
       report: {
         lecturer: 'Поскаржитися на викладача',
         student: 'Поскаржитися',
+        participantTitle: 'Скарга на учасника',
+        participantExplanation:
+          'Скарга надійде до черги адміністратора. Учасник не отримає її в застосунку.',
         reasonLabel: 'Причина скарги',
+        reasonTooLong: 'Введіть щонайбільше {{maximum}} символів.',
         submit: 'Надіслати скаргу',
         sent: 'Скаргу надіслано',
         cancel: 'Скасувати',
@@ -607,11 +611,26 @@ export const uk = {
         },
         counts: {
           label: 'Стан курсу',
-          reports: 'матеріали зі скаргами',
-          participants: 'учасники',
-          blocked: 'заблоковані',
-          lessons: 'уроки',
-          comments: 'коментарі',
+          reports_one: 'матеріал зі скаргами',
+          reports_few: 'матеріали зі скаргами',
+          reports_many: 'матеріалів зі скаргами',
+          reports_other: 'матеріалу зі скаргами',
+          participants_one: 'учасник',
+          participants_few: 'учасники',
+          participants_many: 'учасників',
+          participants_other: 'учасника',
+          blocked_one: 'заблокований',
+          blocked_few: 'заблоковані',
+          blocked_many: 'заблокованих',
+          blocked_other: 'заблокованого',
+          lessons_one: 'урок',
+          lessons_few: 'уроки',
+          lessons_many: 'уроків',
+          lessons_other: 'уроку',
+          comments_one: 'коментар',
+          comments_few: 'коментарі',
+          comments_many: 'коментарів',
+          comments_other: 'коментаря',
         },
         openCourse: 'Відкрити сторінку курсу',
         videoTime: '{{time}} у відео',
@@ -627,6 +646,7 @@ export const uk = {
         },
         writeFailure: {
           report: 'Не вдалося надіслати скаргу. Учасник: {{name}}. {{reason}}',
+          reportGeneric: '{{reason}} Учасник: {{name}}.',
           block: 'Не вдалося заблокувати учасника «{{name}}». {{reason}}',
           unblock: 'Не вдалося розблокувати учасника «{{name}}». {{reason}}',
           authorBlock: 'Не вдалося заблокувати автора «{{name}}». {{reason}}',
@@ -677,7 +697,7 @@ export const uk = {
       reviewReports_many: 'Скарг: {{count}}',
       reviewReports_other: 'Скарг: {{count}}',
       dismissReviewReport: 'Відхилити скаргу',
-      removeReview: 'Зняти',
+      removeReview: 'Прибрати відгук',
       blockAuthor: 'Заблокувати автора',
       unblockAuthor: 'Розблокувати автора',
       authorBlock: {

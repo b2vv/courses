@@ -298,6 +298,7 @@ function CourseActionBox({
             <ReportDialog
               quiet
               triggerLabel={t('enrollment.report.lecturer')}
+              title={t('enrollment.report.lecturer')}
               onReport={onReportLecturer}
               onSent={() => setReportSent(true)}
             />

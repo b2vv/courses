@@ -6492,7 +6492,7 @@ function workspaceTab(name: string) {
 async function openParticipantReport() {
   const trigger = await screen.findByRole('button', { name: /^Поскаржитися · Марія/ });
   await userEvent.click(trigger);
-  return screen.getByRole('dialog', { name: 'Поскаржитися' });
+  return screen.getByRole('dialog', { name: 'Скарга на учасника' });
 }
 
 test.each(['?tab=wrong', '?tab=reports&tab=reports', ''])(
@@ -6631,7 +6631,7 @@ test('T1 unmounts an unsubmitted dialog on a committed search change and focuses
   expect(reportStudent).not.toHaveBeenCalled();
 });
 
-test.each(['success', 'failure'])(
+test.each(['success', 'failure', 'generic failure'])(
   'T1 announces a detached report %s above the panels without stealing tab focus',
   async (result) => {
     const report = deferred<Awaited<ReturnType<EnrollmentRepository['reportStudent']>>>();
@@ -6650,7 +6650,7 @@ test.each(['success', 'failure'])(
     await setWorkspaceTab(router, 'comments');
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Коментарі')));
-    if (result === 'failure') {
+    if (result !== 'success') {
       await userEvent.click(workspaceTab('Учасники'));
       expect(await screen.findByRole('heading', { name: 'Учасники' })).toBeTruthy();
     }
@@ -6659,13 +6659,20 @@ test.each(['success', 'failure'])(
       report.resolve(
         result === 'success'
           ? { ok: true, value: undefined }
-          : { ok: false, error: { code: 'report_already_open' } },
+          : {
+              ok: false,
+              error: {
+                code: result === 'failure' ? 'report_already_open' : 'dependency_unavailable',
+              },
+            },
       ),
     );
     const message = await screen.findByText(
       result === 'success'
         ? 'Скаргу надіслано. Учасник: Марія.'
-        : 'Не вдалося надіслати скаргу. Учасник: Марія. Скарга вже на розгляді.',
+        : result === 'failure'
+          ? 'Не вдалося надіслати скаргу. Учасник: Марія. Скарга вже на розгляді.'
+          : 'Не вдалося надіслати скаргу. Спробуйте ще раз. Учасник: Марія.',
     );
     expect(message.closest('.teach-write-outcomes')).toBeTruthy();
     expect(document.activeElement).toBe(tab);
@@ -6931,11 +6938,11 @@ test('T1 reports loaded row counts and exact lesson and fully loaded blocked cou
   const strip = await screen.findByRole('group', { name: 'Стан курсу' });
   const value = (label: string) =>
     within(strip).getByText(label).querySelector('strong')?.textContent;
-  await waitFor(() => expect(value('матеріали зі скаргами')).toBe('1+'));
-  expect(value('учасники')).toBe('1+');
-  expect(within(strip).queryByText('заблоковані')).toBeNull();
+  await waitFor(() => expect(value('матеріал зі скаргами')).toBe('1+'));
+  expect(value('учасник')).toBe('1+');
+  expect(within(strip).queryByText(/^заблокован/)).toBeNull();
   expect(value('уроки')).toBe('2');
-  expect(value('коментарі')).toBe('1+');
+  expect(value('коментар')).toBe('1+');
   expect(workspaceTab('Скарги').textContent).toMatch(/1\+$/);
   expect(workspaceTab('Учасники').textContent).toMatch(/1\+$/);
   expect(workspaceTab('Коментарі').textContent).toMatch(/1\+$/);
@@ -6954,9 +6961,102 @@ test('T1 reports loaded row counts and exact lesson and fully loaded blocked cou
     }),
   );
   await waitFor(() => expect(value('учасники')).toBe('2'));
-  expect(value('заблоковані')).toBe('1');
+  expect(value('заблокований')).toBe('1');
   expect(workspaceTab('Учасники').textContent).toMatch(/2$/);
 });
+
+test.each([
+  {
+    language: 'uk',
+    count: 1,
+    group: 'Стан курсу',
+    labels: ['матеріал зі скаргами', 'учасник', 'заблокований', 'урок', 'коментар'],
+  },
+  {
+    language: 'uk',
+    count: 5,
+    group: 'Стан курсу',
+    labels: ['матеріалів зі скаргами', 'учасників', 'заблокованих', 'уроків', 'коментарів'],
+  },
+  {
+    language: 'en',
+    count: 1,
+    group: 'Course overview',
+    labels: ['reported item', 'participant', 'blocked participant', 'lesson', 'comment'],
+  },
+  {
+    language: 'en',
+    count: 5,
+    group: 'Course overview',
+    labels: ['reported items', 'participants', 'blocked participants', 'lessons', 'comments'],
+  },
+] as const)(
+  'T1 inflects $language summary labels for $count loaded rows',
+  async ({ language, count, group, labels }) => {
+    const router = createWorkspaceRouter(
+      '?tab=participants',
+      {
+        listModerationQueue: async () => ({
+          ok: true,
+          value: {
+            items: Array.from({ length: count }, (_, index) => ({
+              ...reportedComment,
+              comment: { ...reportedComment.comment, id: `report-${index}` },
+            })),
+            nextCursor: 'reports-next',
+          },
+        }),
+        listCourseComments: async () => ({
+          ok: true,
+          value: {
+            comments: Array.from({ length: count }, (_, index) => ({
+              ...reportedComment.comment,
+              id: `comment-${index}`,
+            })),
+            nextCursor: 'comments-next',
+          },
+        }),
+      },
+      {
+        roster: async () => ({
+          ok: true,
+          value: {
+            entries: Array.from({ length: count }, (_, index) => ({
+              ...workspaceParticipant,
+              userId: `participant-${index}`,
+              state: 'blocked',
+            })),
+            nextCursor: null,
+          },
+        }),
+      },
+      'instructor',
+      {
+        ...adminTree(user('instructor')),
+        modules: [
+          {
+            id: asBrandedId('20000000-0000-4000-8000-000000000001', 'module'),
+            title: 'Module',
+            lessons: Array.from({ length: count }, (_, index) => ({
+              id: asBrandedId(`30000000-0000-4000-8000-00000000000${index + 1}`, 'lesson'),
+              title: `Lesson ${index + 1}`,
+              isPreview: false,
+            })),
+          },
+        ],
+      },
+      language,
+    );
+    await router.load();
+    renderRouter(router);
+    const strip = within(await screen.findByRole('group', { name: group }));
+    await waitFor(() =>
+      expect(
+        labels.map((label) => strip.getByText(label).querySelector('strong')?.textContent),
+      ).toEqual([`${count}+`, String(count), String(count), String(count), `${count}+`]),
+    );
+  },
+);
 
 test('T1 comments keep full content, removed placeholders and focus across a failed next page', async () => {
   const first = deferred<Awaited<ReturnType<TeachRepository['listCourseComments']>>>();

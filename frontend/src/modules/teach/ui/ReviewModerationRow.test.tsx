@@ -111,7 +111,7 @@ describe('teach queue review row', () => {
       }
     });
     const owner = renderRow(false, {}, { onDismiss });
-    expect(screen.queryByRole('button', { name: /^Зняти · Студентка/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Прибрати відгук · Студентка/ })).toBeNull();
     const label = 'Відхилити скаргу';
     const trigger = screen.getByRole('button', { name: new RegExp(`^${label} · Студентка`) });
     await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
@@ -138,15 +138,15 @@ describe('teach queue review row', () => {
 
   it('lets an admin remove the review', async () => {
     const admin = renderRow(true);
-    const trigger = screen.getByRole('button', { name: /^Зняти · Студентка/ });
-    const dialog = () => screen.getByRole('dialog', { name: 'Зняти відгук?' });
+    const trigger = screen.getByRole('button', { name: /^Прибрати відгук · Студентка/ });
+    const dialog = () => screen.getByRole('dialog', { name: 'Прибрати відгук?' });
     await userEvent.click(trigger);
     expect(dialog().textContent).toContain('Студентка');
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Скасувати' }));
     expect(admin.onRemove).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     await userEvent.click(trigger);
-    await userEvent.click(within(dialog()).getByRole('button', { name: 'Зняти' }));
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Прибрати відгук' }));
     expect(admin.onRemove).toHaveBeenCalledTimes(1);
   });
 

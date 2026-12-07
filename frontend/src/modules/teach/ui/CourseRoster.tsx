@@ -176,10 +176,18 @@ function RosterRow({
   const row = useRef<HTMLLIElement>(null);
   const [unblockError, setUnblockError] = useState<string>();
   const showId = hasDuplicate || (entry.state === 'blocked' && hasNextPage);
+  const dialogId = hasDuplicate || hasNextPage ? entry.userId : undefined;
   const actionContext = showId ? `${rowName} · ${entry.userId}` : rowName;
   const blockLabel = t('enrollment.roster.block');
   const unblockLabel = t('enrollment.roster.unblock');
   const reportLabel = t('enrollment.report.student');
+  const targetDetails = [
+    `${t('enrollment.roster.enrolledAt')} ${enrollmentDate}`,
+    progressLabel,
+    dialogId,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   async function unblock() {
     setUnblockError(undefined);
@@ -215,6 +223,14 @@ function RosterRow({
           <ReportDialog
             triggerLabel={reportLabel}
             triggerAriaLabel={`${reportLabel} · ${actionContext}`}
+            title={t('enrollment.report.participantTitle')}
+            explanation={t('enrollment.report.participantExplanation')}
+            target={
+              <p className="report-dialog-target">
+                <strong>{name}</strong>
+                <span>{targetDetails}</span>
+              </p>
+            }
             onReport={(reason) => runWrite(row.current, 'report', name, () => onReport(reason))}
             onSent={() => {
               if (row.current?.isConnected) onSent();
@@ -234,7 +250,7 @@ function RosterRow({
               title={t('confirmAction.blockParticipant')}
               consequence={t('confirmAction.blockParticipantConsequence', {
                 name,
-                id: entry.userId,
+                details: targetDetails,
               })}
               confirmLabel={blockLabel}
               onConfirm={() => runWrite(row.current, 'block', name, onBlock)}

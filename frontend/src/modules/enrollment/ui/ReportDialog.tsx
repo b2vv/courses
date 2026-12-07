@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EnrollmentErrorCode } from '../domain/enrollment';
 import { Button, Dialog, TextArea } from '../../../presentation/ui';
@@ -50,24 +50,34 @@ export function reportErrorTranslationKey(failure: unknown) {
 export function ReportDialog({
   triggerLabel,
   triggerAriaLabel,
+  title,
+  target,
+  explanation,
   onReport,
   onSent,
   quiet = false,
 }: {
   readonly triggerLabel: string;
   readonly triggerAriaLabel?: string;
+  readonly title: string;
+  readonly target?: ReactNode;
+  readonly explanation?: string;
   readonly onReport: (reason: string) => Promise<void>;
   readonly onSent: () => void;
   /** A secondary action next to a primary one: drawn as a text button, not an outlined one. */
   readonly quiet?: boolean;
 }) {
   const { t } = useTranslation();
+  const formId = useId();
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState<{ failure: unknown }>();
-  const valid = reason.trim().length >= 1 && reason.trim().length <= maximumReasonLength;
+  // Go strings.TrimSpace uses Unicode White_Space (includes NEL and excludes BOM).
+  const normalizedReason = reason.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+  const reasonLength = [...normalizedReason].length;
+  const valid = reasonLength >= 1 && reasonLength <= maximumReasonLength;
 
   return (
     <Dialog
@@ -86,12 +96,19 @@ export function ReportDialog({
             ),
           }
         : {})}
-      title={triggerLabel}
+      title={title}
       dismissDisabled={pending}
       closeLabel={t('enrollment.report.cancel')}
+      actions={
+        <Button type="submit" form={formId} isPending={pending}>
+          {t('enrollment.report.submit')}
+        </Button>
+      }
     >
       {(close) => (
         <form
+          id={formId}
+          className="report-dialog-form"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -100,7 +117,7 @@ export function ReportDialog({
             inFlight.current = true;
             setPending(true);
             setError(undefined);
-            void onReport(reason.trim())
+            void onReport(normalizedReason)
               .then(() => {
                 close();
                 onSent();
@@ -112,21 +129,25 @@ export function ReportDialog({
               });
           }}
         >
+          {target}
+          {explanation && <p className="report-dialog-explanation">{explanation}</p>}
           <TextArea
             label={t('enrollment.report.reasonLabel')}
             value={reason}
             onChange={setReason}
-            maxLength={maximumReasonLength}
+            description={`${reasonLength} / ${maximumReasonLength}`}
             isRequired
             isDisabled={pending}
             isInvalid={touched && !valid}
             {...(touched && !valid
-              ? { errorMessage: t('enrollment.report.errors.report_invalid') }
+              ? {
+                  errorMessage:
+                    reasonLength === 0
+                      ? t('enrollment.report.errors.report_invalid')
+                      : t('enrollment.report.reasonTooLong', { maximum: maximumReasonLength }),
+                }
               : {})}
           />
-          <Button type="submit" isPending={pending}>
-            {t('enrollment.report.submit')}
-          </Button>
           {error === undefined ? null : (
             <p role="alert">{t(reportErrorTranslationKey(error.failure))}</p>
           )}

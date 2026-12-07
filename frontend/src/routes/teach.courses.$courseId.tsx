@@ -38,11 +38,8 @@ const tabs = ['reports', 'participants', 'comments', 'program'] as const;
 type CourseTab = (typeof tabs)[number];
 type WriteOutcome = { id: number; message: string; failed: boolean };
 
-function loadedCount(
-  count: number,
-  query: { isSuccess: boolean; hasNextPage: boolean },
-): string | undefined {
-  if (query.isSuccess) return `${count}${query.hasNextPage ? '+' : ''}`;
+function loadedCount(count: number, query: { isSuccess: boolean; hasNextPage: boolean }) {
+  if (query.isSuccess) return { count, value: `${count}${query.hasNextPage ? '+' : ''}` };
   return undefined;
 }
 
@@ -205,25 +202,32 @@ function TeachCourseEntry({ id }: { id: string }) {
     reports: loadedCount(queueItems.length, queue),
     participants: loadedCount(rosterEntries.length, roster),
     comments: loadedCount(commentItems.length, comments),
-    program: tree.isSuccess
-      ? String(tree.data.modules.reduce((total, module) => total + module.lessons.length, 0))
-      : undefined,
+    program: loadedCount(
+      tree.data?.modules.reduce((total, module) => total + module.lessons.length, 0) ?? 0,
+      { isSuccess: tree.isSuccess, hasNextPage: false },
+    ),
   };
-  const blockedCount =
-    roster.isSuccess && !roster.hasNextPage
-      ? String(rosterEntries.filter((entry) => entry.state === 'blocked').length)
-      : undefined;
+  const blockedCount = loadedCount(
+    rosterEntries.filter((entry) => entry.state === 'blocked').length,
+    { isSuccess: roster.isSuccess && !roster.hasNextPage, hasNextPage: false },
+  );
   const countItems = [
-    { id: 'reports', value: counts.reports, label: t('teach.workspace.counts.reports') },
-    {
-      id: 'participants',
-      value: counts.participants,
-      label: t('teach.workspace.counts.participants'),
-    },
-    { id: 'blocked', value: blockedCount, label: t('teach.workspace.counts.blocked') },
-    { id: 'program', value: counts.program, label: t('teach.workspace.counts.lessons') },
-    { id: 'comments', value: counts.comments, label: t('teach.workspace.counts.comments') },
-  ].flatMap(({ id, value, label }) => (value === undefined ? [] : [{ id, value, label }]));
+    { id: 'reports', metric: counts.reports },
+    { id: 'participants', metric: counts.participants },
+    { id: 'blocked', metric: blockedCount },
+    { id: 'lessons', metric: counts.program },
+    { id: 'comments', metric: counts.comments },
+  ].flatMap(({ id, metric }) =>
+    metric === undefined
+      ? []
+      : [
+          {
+            id,
+            value: metric.value,
+            label: t(`teach.workspace.counts.${id}`, { count: metric.count }),
+          },
+        ],
+  );
   const formatAuthorError = (error: unknown) =>
     t(
       `teach.authorBlock.errors.${authorErrorKey(teachErrorCode(error) ?? 'dependency_unavailable')}`,
@@ -339,15 +343,17 @@ function TeachCourseEntry({ id }: { id: string }) {
       return result;
     } catch (error) {
       if (!origin?.isConnected) {
+        const reportError = kind === 'report' ? reportErrorTranslationKey(error) : undefined;
         const message =
-          kind === 'report'
-            ? t(reportErrorTranslationKey(error))
+          reportError !== undefined
+            ? t(reportError)
             : kind === 'authorBlock' || kind === 'authorUnblock'
               ? formatAuthorError(error)
               : kind === 'block' || kind === 'unblock'
                 ? t(`enrollment.errors.${enrollmentErrorKey(error)}`)
                 : formatModerationError(error);
-        announce(t(`teach.workspace.writeFailure.${kind}`, { name, reason: message }), true);
+        const failure = reportError === 'enrollment.report.errors.generic' ? 'reportGeneric' : kind;
+        announce(t(`teach.workspace.writeFailure.${failure}`, { name, reason: message }), true);
       }
       throw error;
     }
@@ -586,7 +592,7 @@ function TeachCourseEntry({ id }: { id: string }) {
           {
             id: 'reports',
             label: t('teach.workspace.tabs.reports'),
-            badge: counts.reports,
+            badge: counts.reports?.value,
             content:
               selectedTab === undefined ? (
                 <output>{t('teach.workspace.moderationLoading')}</output>
@@ -598,19 +604,19 @@ function TeachCourseEntry({ id }: { id: string }) {
           {
             id: 'participants',
             label: t('enrollment.roster.title'),
-            badge: counts.participants,
+            badge: counts.participants?.value,
             content: participantsPanel,
           },
           {
             id: 'comments',
             label: t('teach.workspace.tabs.comments'),
-            badge: counts.comments,
+            badge: counts.comments?.value,
             content: commentsPanel,
           },
           {
             id: 'program',
             label: t('teach.workspace.tabs.program'),
-            badge: counts.program,
+            badge: counts.program?.value,
             content: programPanel,
           },
         ]}

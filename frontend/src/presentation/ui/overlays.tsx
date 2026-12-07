@@ -17,6 +17,8 @@ type DialogProps = {
   title: string;
   closeLabel: string;
   dismissDisabled?: boolean;
+  /** Additional actions after Cancel in the dialog footer. */
+  actions?: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
 };
 
@@ -28,6 +30,7 @@ export function Dialog({
   title,
   closeLabel,
   dismissDisabled = false,
+  actions,
   children,
 }: DialogProps) {
   return (
@@ -51,7 +54,11 @@ export function Dialog({
               <>
                 <Aria.Heading slot="title">{title}</Aria.Heading>
                 {typeof children === 'function' ? children(close) : children}
-                <div className="ui-dialog-actions">
+                <div
+                  className={
+                    actions ? 'ui-dialog-actions ui-dialog-actions--paired' : 'ui-dialog-actions'
+                  }
+                >
                   <Button
                     variant="secondary"
                     {...(dismissDisabled ? { 'aria-disabled': true } : {})}
@@ -61,6 +68,7 @@ export function Dialog({
                   >
                     {closeLabel}
                   </Button>
+                  {actions}
                 </div>
               </>
             )}

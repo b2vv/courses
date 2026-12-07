@@ -1,6 +1,6 @@
 import { deferred } from '../../../test/deferred';
 import { describe, expect, it, rs } from '@rstest/core';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import type { RosterEntry } from '../../enrollment';
@@ -109,10 +109,13 @@ describe('CourseRoster', () => {
 
   it('keeps the pending participant report open and the reason available after failure', async () => {
     const pending = deferred<void>();
-    const roster = renderRoster({ onReportStudent: rs.fn(() => pending.promise) });
+    const roster = renderRoster({
+      onReportStudent: rs.fn(async () => {}).mockImplementationOnce(() => pending.promise),
+    });
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /^Поскаржитися · Марія/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Поскаржитися' });
+    const trigger = screen.getByRole('button', { name: /^Поскаржитися · Марія/ });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Скарга на учасника' });
     const reason = within(dialog).getByRole('textbox');
     await user.type(reason, 'Причина');
     await user.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
@@ -129,6 +132,78 @@ describe('CourseRoster', () => {
     expect((await within(dialog).findByRole('alert')).textContent).toBe('Скарга вже на розгляді.');
     expect(reason).toHaveProperty('value', 'Причина');
     expect(roster.onReportStudent).toHaveBeenCalledTimes(1);
+    await user.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+    expect(roster.onReportStudent).toHaveBeenNthCalledWith(2, active.userId, 'Причина');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it.each([
+    { hasNextPage: false, duplicate: false, showId: false },
+    { hasNextPage: true, duplicate: false, showId: true },
+    { hasNextPage: false, duplicate: true, showId: true },
+  ])(
+    'identifies both confirmation targets with roster state %j',
+    async ({ hasNextPage, duplicate, showId }) => {
+      const other = { ...active, userId: 'other-id' };
+      renderRoster({ entries: duplicate ? [active, other] : [active], hasNextPage });
+      const [firstRow] = screen.getAllByRole('listitem');
+      if (!firstRow) throw new Error('Expected a participant row');
+      const row = within(firstRow);
+      const reportTrigger = row.getByRole('button', { name: /^Поскаржитися · Марія/ });
+      await userEvent.click(reportTrigger);
+      const report = screen.getByRole('dialog', { name: 'Скарга на учасника' });
+      expect(within(report).getByText('Марія').tagName).toBe('STRONG');
+      expect(
+        within(report).getByText(
+          'Скарга надійде до черги адміністратора. Учасник не отримає її в застосунку.',
+        ),
+      ).toBeTruthy();
+      expect(report.textContent).toContain('Дата запису:');
+      expect(report.textContent?.includes(active.userId)).toBe(showId);
+      expect(report.textContent).not.toContain(other.userId);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(document.activeElement).toBe(reportTrigger));
+
+      await userEvent.click(row.getByRole('button', { name: /^Заблокувати · Марія/ }));
+      const block = screen.getByRole('dialog', { name: 'Заблокувати учасника?' });
+      expect(block.textContent).toContain('Дата запису:');
+      expect(block.textContent?.includes(active.userId)).toBe(showId);
+      expect(block.textContent).not.toContain(other.userId);
+    },
+  );
+
+  it('counts, validates and sends the same Go-trimmed code points', async () => {
+    const roster = renderRoster();
+    await userEvent.click(screen.getByRole('button', { name: /^Поскаржитися · Марія/ }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Скарга на учасника' }));
+    const reason = dialog.getByRole('textbox', { name: 'Причина скарги' });
+    const cancel = dialog.getByRole('button', { name: 'Скасувати' });
+    const submit = dialog.getByRole('button', { name: 'Надіслати скаргу' });
+    expect(cancel.parentElement).toBe(submit.parentElement);
+    expect(cancel.nextElementSibling).toBe(submit);
+    expect(reason.getAttribute('required')).not.toBeNull();
+    expect(reason.hasAttribute('maxlength')).toBe(false);
+    const counter = dialog.getByText('0 / 500');
+    expect(reason.getAttribute('aria-describedby')?.split(' ')).toContain(counter.id);
+    expect(counter.closest('[aria-live], [role="status"]')).toBeNull();
+
+    fireEvent.change(reason, { target: { value: '\u0085 \u00a0' } });
+    expect(counter.textContent).toBe('0 / 500');
+    await userEvent.click(submit);
+    expect(dialog.getByText('Вкажіть причину скарги.')).toBeTruthy();
+    expect(roster.onReportStudent).not.toHaveBeenCalled();
+
+    const validReason = '\ufeff' + '😀'.repeat(499);
+    fireEvent.change(reason, { target: { value: `\u0085${validReason}😀 \u0085` } });
+    expect(counter.textContent).toBe('501 / 500');
+    await userEvent.click(submit);
+    expect(dialog.getByText('Введіть щонайбільше 500 символів.')).toBeTruthy();
+    expect(roster.onReportStudent).not.toHaveBeenCalled();
+
+    fireEvent.change(reason, { target: { value: `\u0085${validReason} \u0085` } });
+    expect(counter.textContent).toBe('500 / 500');
+    await userEvent.click(submit);
+    expect(roster.onReportStudent).toHaveBeenCalledExactlyOnceWith(active.userId, validReason);
   });
 
   it('focuses the heading after Block and the replacement button after Unblock', async () => {

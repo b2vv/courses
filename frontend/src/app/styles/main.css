@@ -4369,6 +4369,12 @@ button.transcript-line-body:hover {
 
 .teach-workspace .admin-summary-strip > span {
   min-inline-size: 0;
+  overflow-wrap: normal;
+}
+
+.teach-workspace .admin-summary-strip strong,
+.teach-workspace .ui-tab-count {
+  white-space: nowrap;
 }
 
 .teach-workspace .ui-tab-list {
@@ -4385,6 +4391,7 @@ button.transcript-line-body:hover {
   min-inline-size: 0;
   padding-inline: var(--space-2);
   text-align: center;
+  overflow-wrap: normal;
   background: transparent;
   border: 0;
   border-block-end: 2px solid transparent;
@@ -4408,8 +4415,36 @@ button.transcript-line-body:hover {
 @media (max-width: 42rem) {
   .teach-workspace .ui-tab-list {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Keep two columns at normal text size and use one when enlarged labels need it. */
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(8.5em, calc((100% - var(--space-1)) / 2))), 1fr)
+    );
   }
+}
+
+.report-dialog-form {
+  overflow-wrap: anywhere;
+}
+
+.report-dialog-target {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: 0 var(--space-3);
+}
+
+.report-dialog-target > span,
+.report-dialog-explanation {
+  color: var(--color-muted);
+}
+
+.report-dialog-explanation {
+  margin-block: 0 var(--space-4);
+}
+
+.report-dialog-form .ui-description {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .teach-workspace .teach-section > h2 {
