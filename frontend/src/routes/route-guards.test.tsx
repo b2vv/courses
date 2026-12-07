@@ -7233,6 +7233,118 @@ test('T1 keeps each pending write result, closes a notice with focus, and clears
   expect(unblock).toHaveBeenCalledTimes(3);
 });
 
+test.each(['success', 'failure'] as const)(
+  'T1 keeps a report %s when a held departure is superseded',
+  async (outcome) => {
+    type Result = Awaited<ReturnType<EnrollmentRepository['reportStudent']>>;
+    const first = deferred<Result>();
+    const destination = deferred<Awaited<ReturnType<TeachRepository['listLearners']>>>();
+    const listLearners = rs.fn(() => destination.promise);
+    const reportStudent = rs
+      .fn<EnrollmentRepository['reportStudent']>()
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValue({ ok: true, value: undefined });
+    const router = createWorkspaceRouter('?tab=participants', { listLearners }, { reportStudent });
+    router.update({ ...router.options, defaultPendingMs: Infinity });
+    await router.load();
+    renderRouter(router, undefined, createRoutePortalHost());
+    const dialog = await openParticipantReport();
+    const reason = within(dialog).getByRole('textbox');
+    const submit = (current: HTMLElement) =>
+      userEvent.click(within(current).getByRole('button', { name: 'Надіслати скаргу' }));
+    await userEvent.type(reason, 'Перша причина');
+    await submit(dialog);
+    expect(reportStudent).toHaveBeenCalledTimes(1);
+
+    try {
+      await act(async () => router.history.push('/teach/learners'));
+      await waitFor(() => expect(listLearners).toHaveBeenCalledTimes(1));
+      expect(router.history.location.pathname).toBe('/teach/learners');
+      expect(dialog.isConnected).toBe(true);
+      await act(async () =>
+        first.resolve(
+          outcome === 'success'
+            ? { ok: true, value: undefined }
+            : { ok: false, error: { code: 'report_already_open' } },
+        ),
+      );
+      await act(async () => router.history.back());
+      await waitFor(() =>
+        expect(router.state.resolvedLocation?.href).toBe(`${workspacePath}?tab=participants`),
+      );
+
+      if (outcome === 'success') {
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(await screen.findByText('Скаргу надіслано')).toBeTruthy();
+        const next = await openParticipantReport();
+        await userEvent.type(within(next).getByRole('textbox'), 'Друга причина');
+        await submit(next);
+      } else {
+        expect(screen.getByRole('dialog')).toBe(dialog);
+        expect((await within(dialog).findByRole('alert')).textContent).toBe(
+          'Скарга вже на розгляді.',
+        );
+        expect(reason).toHaveProperty('value', 'Перша причина');
+        await submit(dialog);
+      }
+      expect(reportStudent).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally {
+      await act(async () =>
+        destination.resolve({ ok: true, value: { entries: [], nextCursor: null } }),
+      );
+    }
+  },
+);
+
+test('T1 can write from a trailing-slash client history entry', async () => {
+  const unblock = rs
+    .fn<EnrollmentRepository['unblock']>()
+    .mockResolvedValue({ ok: true, value: undefined });
+  const router = createWorkspaceRouter('?tab=participants', {}, { unblock });
+  await router.load();
+  renderRouter(router);
+  await act(async () => router.history.push(`${workspacePath}/?tab=participants`));
+  expect(router.history.location.pathname).toBe(`${workspacePath}/`);
+  await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+  const sends = unblock.mock.calls.length;
+  await userEvent.click(workspaceTab('Коментарі'));
+  expect({
+    sends,
+    selection: workspaceTab('Коментарі').getAttribute('aria-selected'),
+  }).toEqual({ sends: 1, selection: 'true' });
+});
+
+test('T1 resumes the default tab when Back supersedes a held Teach departure', async () => {
+  const queue = deferred<typeof emptyWorkspaceQueue>();
+  const destination = deferred<Awaited<ReturnType<TeachRepository['listLearners']>>>();
+  const listLearners = rs.fn(() => destination.promise);
+  const router = createWorkspaceRouter('/', {
+    listLearners,
+    listModerationQueue: () => queue.promise,
+  });
+  router.update({ ...router.options, defaultPendingMs: Infinity });
+  await router.load();
+  renderRouter(router);
+  const tab = workspaceTab('Учасники');
+  try {
+    await act(async () => router.history.push('/teach/learners'));
+    await waitFor(() => expect(listLearners).toHaveBeenCalledTimes(1));
+    await act(async () => queue.resolve(emptyWorkspaceQueue));
+    expect(router.history.location.pathname).toBe('/teach/learners');
+    expect(tab.isConnected).toBe(true);
+
+    await act(async () => router.history.back());
+    expect(await screen.findByRole('region', { name: 'Учасники' })).toBeTruthy();
+    expect(router.history.location.search).toBe('?tab=participants');
+    expect(workspaceTab('Учасники')).toBe(tab);
+  } finally {
+    await act(async () =>
+      destination.resolve({ ok: true, value: { entries: [], nextCursor: null } }),
+    );
+  }
+});
+
 test('T1 keeps the same participant Unblock pending across a tab remount', async () => {
   const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
   const unblock = rs.fn(() => held.promise);

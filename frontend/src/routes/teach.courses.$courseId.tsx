@@ -4,7 +4,9 @@ import {
   createFileRoute,
   Link,
   notFound,
+  trimPathRight,
   useRouter,
+  useRouterState,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -57,17 +59,19 @@ type PendingWrite = {
     removedByWrite: boolean;
     resolve: (local: boolean) => void;
   };
-  outcome?: WriteOutcome;
 };
+type WriteRecord = PendingWrite | { outcome: WriteOutcome };
 
 function hasPendingWrite(
-  writes: ReadonlyMap<number, PendingWrite>,
+  writes: ReadonlyMap<number, WriteRecord>,
   target: string,
   kind: WriteKind,
 ) {
   return Array.from(writes.values()).some(
     (write) =>
-      !write.outcome && write.target === target && writeFamily(write.kind) === writeFamily(kind),
+      !('outcome' in write) &&
+      write.target === target &&
+      writeFamily(write.kind) === writeFamily(kind),
   );
 }
 
@@ -166,6 +170,7 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
   const explicitTab = Route.useSearch({ select: (search) => courseTab(search.tab) });
   const pathname = Route.useMatch({ select: (match) => match.pathname });
   const router = useRouter();
+  const navigationStatus = useRouterState({ select: (state) => state.status });
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const moderationHeading = useRef<HTMLHeadingElement>(null);
@@ -274,9 +279,9 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
   const selectionStarted = useRef(explicitTab !== undefined);
   const selectedTab = explicitTab ?? lastTab;
   const previousTab = useRef(selectedTab);
-  const writes = useRef(new Map<number, PendingWrite>());
+  const writes = useRef(new Map<number, WriteRecord>());
   const nextWriteId = useRef(0);
-  const [visibleWrites, setVisibleWrites] = useState<ReadonlyMap<number, PendingWrite>>(
+  const [visibleWrites, setVisibleWrites] = useState<ReadonlyMap<number, WriteRecord>>(
     () => new Map(),
   );
   const publishWrites = useCallback(() => setVisibleWrites(new Map(writes.current)), []);
@@ -313,13 +318,13 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
   }, [explicitTab, selectedTab]);
 
   useEffect(() => {
-    if (selectionStarted.current || explicitTab) return;
+    if (selectionStarted.current || explicitTab || navigationStatus !== 'idle') return;
     const firstPage = queue.data?.pages[0];
     if (!firstPage && (!queue.isError || queue.isFetching)) return;
 
     // A later navigation can already be in history while this course still has a mounted panel.
     const location = router.history.location;
-    if (location.pathname !== pathname || router.latestLocation.pathname !== pathname) return;
+    if (trimPathRight(location.pathname) !== pathname) return;
     const pendingTab = new URLSearchParams(location.search).getAll('tab');
     if (pendingTab.length === 1 && courseTab(pendingTab[0])) return;
 
@@ -331,11 +336,21 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
       search: (current) => ({ ...current, tab }),
       replace: true,
     });
-  }, [explicitTab, id, navigate, pathname, queue.data, queue.isError, queue.isFetching, router]);
+  }, [
+    explicitTab,
+    id,
+    navigate,
+    navigationStatus,
+    pathname,
+    queue.data,
+    queue.isError,
+    queue.isFetching,
+    router,
+  ]);
 
   function chooseTab(key: string | number) {
     const tab = courseTab(key);
-    if (!tab || router.history.location.pathname !== pathname) return;
+    if (!tab || trimPathRight(router.history.location.pathname) !== pathname) return;
     selectionStarted.current = true;
     void navigate({
       to: '.',
@@ -350,12 +365,12 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
       const actor = queryClient.getQueryData(identityDependencies.current().queryKey);
       return (
         entry?.isConnected &&
-        router.history.location.pathname === pathname &&
+        workspace.current === entry &&
         actor?.id === actorId &&
         actor.role === role
       );
     },
-    [actorId, identityDependencies, pathname, queryClient, role, router],
+    [actorId, identityDependencies, queryClient, role],
   );
 
   const formatWriteOutcome = useCallback(
@@ -382,8 +397,8 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
     const entry = workspace.current;
     let settled = false;
     for (const [id, write] of visibleWrites) {
-      const { completion, ...pending } = write;
-      if (!completion || writes.current.get(id) !== write) continue;
+      if ('outcome' in write || !write.completion || writes.current.get(id) !== write) continue;
+      const { completion } = write;
       let outcome: WriteOutcome | undefined;
       let local = false;
       if (isCurrentEntry(entry)) {
@@ -408,7 +423,7 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
           local = true;
         }
       }
-      if (outcome) writes.current.set(id, { ...pending, outcome });
+      if (outcome) writes.current.set(id, { outcome });
       else writes.current.delete(id);
       completion.resolve(local);
       settled = true;
@@ -419,7 +434,9 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
   useLayoutEffect(() => {
     const entryWrites = writes.current;
     return () => {
-      for (const write of entryWrites.values()) write.completion?.resolve(false);
+      for (const write of entryWrites.values()) {
+        if ('completion' in write) write.completion?.resolve(false);
+      }
       entryWrites.clear();
     };
   }, []);
@@ -428,7 +445,7 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
     const entry = workspace.current;
     if (!isCurrentEntry(entry) || hasPendingWrite(writes.current, target, kind)) return false;
     for (const [id, write] of writes.current) {
-      if (write.outcome) writes.current.delete(id);
+      if ('outcome' in write) writes.current.delete(id);
     }
     const id = nextWriteId.current++;
     const write: PendingWrite = {
@@ -443,10 +460,9 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
     publishWrites();
 
     function settle(failed: boolean, error: unknown, removedByWrite: boolean) {
-      if (!isCurrentEntry(entry)) {
-        writes.current.delete(id);
-        return false;
-      }
+      // Unmount cleanup owns abandoned records. A mounted entry must publish settlement
+      // even if the actor check will suppress the outcome.
+      if (!writes.current.has(id)) return false;
       return new Promise<boolean>((resolve) => {
         writes.current.set(id, {
           ...write,
@@ -638,8 +654,8 @@ function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; 
       }
     />
   );
-  const outcomes = Array.from(visibleWrites).flatMap(([id, { outcome }]) =>
-    outcome ? [{ id, ...outcome }] : [],
+  const outcomes = Array.from(visibleWrites).flatMap(([id, write]) =>
+    'outcome' in write ? [{ id, ...write.outcome }] : [],
   );
   return (
     <div

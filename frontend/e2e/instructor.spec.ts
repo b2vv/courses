@@ -175,19 +175,37 @@ async function expectWcagClean(scope: Locator, label: string) {
 }
 
 async function expectControlSizes(controls: Locator) {
-  for (const control of await controls.all()) {
-    const box = await control.boundingBox();
-    if (box === null) throw new Error('Workspace control is not rendered');
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    const content = await control.evaluate((node) => ({
-      width: node.clientWidth,
-      height: node.clientHeight,
-      scrollWidth: node.scrollWidth,
-      scrollHeight: node.scrollHeight,
-    }));
-    expect(content.scrollWidth, 'control text width').toBeLessThanOrEqual(content.width + 1);
-    expect(content.scrollHeight, 'control text height').toBeLessThanOrEqual(content.height + 1);
+  const measurements = await controls.evaluateAll((nodes) =>
+    nodes.map((node, index) => {
+      const { width, height } = node.getBoundingClientRect();
+      const labelledBy = node.getAttribute('aria-labelledby')?.split(/\s+/) ?? [];
+      const label =
+        node.getAttribute('aria-label') ||
+        labelledBy
+          .map((id) => document.getElementById(id)?.textContent?.trim())
+          .join(' ')
+          .trim() ||
+        node.textContent?.trim();
+      return {
+        name: label || node.getAttribute('role') || node.localName,
+        index,
+        rendered: node.getClientRects().length > 0,
+        width,
+        height,
+        clientWidth: node.clientWidth,
+        clientHeight: node.clientHeight,
+        scrollWidth: node.scrollWidth,
+        scrollHeight: node.scrollHeight,
+      };
+    }),
+  );
+  for (const size of measurements) {
+    const control = `${size.name} (#${size.index + 1})`;
+    expect(size.rendered, `${control} is rendered`).toBe(true);
+    expect(size.width, `${control} width`).toBeGreaterThanOrEqual(44);
+    expect(size.height, `${control} height`).toBeGreaterThanOrEqual(44);
+    expect(size.scrollWidth, `${control} text width`).toBeLessThanOrEqual(size.clientWidth + 1);
+    expect(size.scrollHeight, `${control} text height`).toBeLessThanOrEqual(size.clientHeight + 1);
   }
 }
 
@@ -546,110 +564,117 @@ test.describe('instructor workspace', () => {
     }
   });
 
-  test('W21 keeps the teach panels keyboard-visible, sized, zoom-safe, themed, and axe-clean', async ({
-    browser,
-    baseURL,
-  }) => {
-    if (baseURL === undefined) throw new Error('Playwright baseURL is required');
-    const lesson = { id: randomUUID(), title: `A11y ${runNamespace}` };
-    const admin = await openAs(browser, baseURL, 'admin');
-    const instructor = await openAs(browser, baseURL, 'instructor');
-    const student = await openAs(browser, baseURL, 'student');
-    try {
-      const course = await createCourse(
-        admin.request,
-        baseURL,
-        `${runNamespace}-a11y`,
-        `A11y ${runNamespace}`,
-        [lesson],
-      );
-      await publishCourse(admin.request, baseURL, course);
-      const body = `W21 target ${runNamespace}`;
-      const id = await publishComment(instructor.request, baseURL, lesson.id, body);
-      await reportComment(student.request, baseURL, id);
+  for (const width of ['theme', 1440, 1024, 768, 390, 320] as const) {
+    const coverage =
+      width === 'theme'
+        ? 'shows keyboard focus and keeps teach panels and dialogs themed and axe-clean'
+        : `keeps teach panels and dialogs keyboard-visible, sized and zoom-safe at ${width}px`;
+    test(`W21 ${coverage}`, async ({ browser, baseURL }) => {
+      if (baseURL === undefined) throw new Error('Playwright baseURL is required');
+      const lesson = { id: randomUUID(), title: `A11y ${runNamespace}` };
+      const admin = await openAs(browser, baseURL, 'admin');
+      const instructor = await openAs(browser, baseURL, 'instructor');
+      const student = await openAs(browser, baseURL, 'student');
+      let courseID: string | undefined;
+      try {
+        const course = await createCourse(
+          admin.request,
+          baseURL,
+          `${runNamespace}-a11y-${width}`,
+          `A11y ${runNamespace}`,
+          [lesson],
+        );
+        courseID = course.id;
+        await publishCourse(admin.request, baseURL, course);
+        const body = `W21 target ${runNamespace}`;
+        const id = await publishComment(instructor.request, baseURL, lesson.id, body);
+        await reportComment(student.request, baseURL, id);
 
-      const page = await instructor.newPage();
-      await page.goto(`/teach/courses/${course.id}`);
-      await workspaceTab(page, /^Скарги/).click();
-      const panel = moderationQueue(page).locator('article').filter({ hasText: body });
-      const dismiss = panel.getByRole('button', { name: 'Відхилити скарги' });
-      const remove = panel.getByRole('button', { name: 'Прибрати коментар' });
-      await dismiss.focus();
-      await dismiss.press('Tab');
-      await expect(remove).toBeFocused();
-      const focus = await remove.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) };
-      });
-      expect(focus.style).not.toBe('none');
-      expect(focus.width).toBeGreaterThanOrEqual(2);
-      const participant = workspace(page)
-        .getByRole('region', { name: 'Учасники' })
-        .locator('article')
-        .filter({ hasText: authFixtures.student.name });
-      const panels = [
-        { name: /^Скарги/, content: panel },
-        { name: /^Учасники/, content: participant },
-        {
-          name: /^Коментарі/,
-          content: overview(page).locator('article').filter({ hasText: body }),
-        },
-        {
-          name: /^Програма/,
-          content: workspace(page).getByRole('link', {
-            name: `Редагувати урок «${lesson.title}»`,
-            exact: true,
-          }),
-        },
-      ];
-      const dialogs = [
-        { trigger: 'Заблокувати', title: 'Заблокувати учасника?', submit: 'Заблокувати' },
-        { trigger: 'Поскаржитися', title: 'Скарга на учасника', submit: 'Надіслати скаргу' },
-      ];
-      const openDialog = async ({ trigger, title }: (typeof dialogs)[number]) => {
-        await workspaceTab(page, /^Учасники/).click();
-        await participant.getByRole('button', { name: new RegExp(`^${trigger} · `) }).click();
-        const dialog = page.getByRole('dialog', { name: title, exact: true });
-        await expect(dialog).toBeVisible();
-        return dialog;
-      };
+        const page = await instructor.newPage();
+        await page.goto(`/teach/courses/${course.id}`);
+        await workspaceTab(page, /^Скарги/).click();
+        const panel = moderationQueue(page).locator('article').filter({ hasText: body });
+        const participant = workspace(page)
+          .getByRole('region', { name: 'Учасники' })
+          .locator('article')
+          .filter({ hasText: authFixtures.student.name });
+        const panels = [
+          { name: /^Скарги/, content: panel },
+          { name: /^Учасники/, content: participant },
+          {
+            name: /^Коментарі/,
+            content: overview(page).locator('article').filter({ hasText: body }),
+          },
+          {
+            name: /^Програма/,
+            content: workspace(page).getByRole('link', {
+              name: `Редагувати урок «${lesson.title}»`,
+              exact: true,
+            }),
+          },
+        ];
+        const dialogs = [
+          { trigger: 'Заблокувати', title: 'Заблокувати учасника?', submit: 'Заблокувати' },
+          { trigger: 'Поскаржитися', title: 'Скарга на учасника', submit: 'Надіслати скаргу' },
+        ];
+        const openDialog = async ({ trigger, title }: (typeof dialogs)[number]) => {
+          await workspaceTab(page, /^Учасники/).click();
+          await participant.getByRole('button', { name: new RegExp(`^${trigger} · `) }).click();
+          const dialog = page.getByRole('dialog', { name: title, exact: true });
+          await expect(dialog).toBeVisible();
+          return dialog;
+        };
 
-      await page.addScriptTag({ content: axe.source });
-      // The admin token scope stays dark under either OS preference, including in portals.
-      const adminBackground = 'rgb(12, 13, 18)';
-      for (const scheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: scheme });
-        for (const { name, content } of panels) {
-          await workspaceTab(page, name).click();
-          await expect(workspaceTab(page, name)).toHaveAttribute('aria-selected', 'true');
-          await expect(content).toBeVisible();
-          await expect(content.locator('xpath=ancestor-or-self::li[1]')).toHaveCSS(
-            'background-color',
-            adminBackground,
-          );
-          await expectControlSizes(
-            workspace(page)
-              .getByRole('button')
-              .or(workspace(page).getByRole('tab'))
-              .or(workspace(page).getByRole('link')),
-          );
-          await expectWcagClean(workspace(page), `${scheme} ${name} workspace axe`);
+        const controls = workspace(page)
+          .getByRole('button')
+          .or(workspace(page).getByRole('tab'))
+          .or(workspace(page).getByRole('link'));
+        if (width === 'theme') {
+          const dismiss = panel.getByRole('button', { name: 'Відхилити скарги' });
+          const remove = panel.getByRole('button', { name: 'Прибрати коментар' });
+          await dismiss.focus();
+          await dismiss.press('Tab');
+          await expect(remove).toBeFocused();
+          const focus = await remove.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) };
+          });
+          expect(focus.style).not.toBe('none');
+          expect(focus.width).toBeGreaterThanOrEqual(2);
+          await page.addScriptTag({ content: axe.source });
+          // The admin token scope stays dark under either OS preference, including in portals.
+          const adminBackground = 'rgb(12, 13, 18)';
+          for (const scheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ colorScheme: scheme });
+            for (const { name, content } of panels) {
+              await workspaceTab(page, name).click();
+              await expect(workspaceTab(page, name)).toHaveAttribute('aria-selected', 'true');
+              await expect(content).toBeVisible();
+              await expect(content.locator('xpath=ancestor-or-self::li[1]')).toHaveCSS(
+                'background-color',
+                adminBackground,
+              );
+              await expectControlSizes(controls);
+              await expectWcagClean(workspace(page), `${scheme} ${name} workspace axe`);
+            }
+            for (const config of dialogs) {
+              const dialog = await openDialog(config);
+              const modal = page.locator('.ui-modal').filter({ has: dialog });
+              await expect(modal).toHaveCSS('background-color', adminBackground);
+              await expectControlSizes(dialog.getByRole('button'));
+              await expectWcagClean(dialog, `${scheme} ${config.title} portal axe`);
+              await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
+              await expect(dialog).toHaveCount(0);
+            }
+          }
+
+          return;
         }
-        for (const config of dialogs) {
-          const dialog = await openDialog(config);
-          const modal = page.locator('.ui-modal').filter({ has: dialog });
-          await expect(modal).toHaveCSS('background-color', adminBackground);
-          await expectControlSizes(dialog.getByRole('button'));
-          await expectWcagClean(dialog, `${scheme} ${config.title} portal axe`);
-          await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
-          await expect(dialog).toHaveCount(0);
-        }
-      }
 
-      const textZoom = await page.addStyleTag({ content: '' });
-      const documentRoot = page.locator('html');
-      for (const width of [1440, 1024, 768, 390, 320]) {
+        const textZoom = await page.addStyleTag({ content: 'html {}' });
+        const documentRoot = page.locator('html');
         await page.setViewportSize({ width, height: 844 });
+        await page.emulateMedia({ colorScheme: 'dark' });
         for (const zoom of [100, 200]) {
           await textZoom.evaluate((style, percent) => {
             style.textContent =
@@ -665,12 +690,7 @@ test.describe('instructor workspace', () => {
               width === 1440 && zoom === 200 && name.test('Скарги'),
             );
             await recordReflow(workspace(page), `${label}, workspace ${name}`);
-            await expectControlSizes(
-              workspace(page)
-                .getByRole('button')
-                .or(workspace(page).getByRole('tab'))
-                .or(workspace(page).getByRole('link')),
-            );
+            await expectControlSizes(controls);
           }
           for (const config of dialogs) {
             const dialog = await openDialog(config);
@@ -697,11 +717,13 @@ test.describe('instructor workspace', () => {
             await expect(dialog).toHaveCount(0);
           }
         }
+      } finally {
+        await Promise.all([student.close(), instructor.close(), admin.close()]);
+        if (courseID !== undefined) {
+          await deleteE2ECourse(courseID);
+          cleanupCourseIDs.delete(courseID);
+        }
       }
-    } finally {
-      await student.close();
-      await instructor.close();
-      await admin.close();
-    }
-  });
+    });
+  }
 });
