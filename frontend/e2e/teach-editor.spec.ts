@@ -7,6 +7,7 @@ import {
   type APIRequestContext,
   type APIResponse,
   type Browser,
+  type Locator,
 } from '@playwright/test';
 import { authStatePath } from './auth';
 import { deleteE2ECourse } from './course-cleanup';
@@ -87,12 +88,12 @@ async function openAs(browser: Browser, baseURL: string, role: 'student' | 'inst
 
 type Lesson = { courseId: string; slug: string; lessonId: string; title: string };
 
-async function createPublishedLesson(
+async function createDraftLesson(
   admin: APIRequestContext,
   baseURL: string,
   label: string,
   ownerID = instructorID,
-): Promise<Lesson> {
+) {
   const slug = `${runNamespace}-${label}`;
   const draft = {
     slug,
@@ -126,16 +127,26 @@ async function createPublishedLesson(
   });
   expect(saved.status(), await saved.text()).toBe(200);
   const current = token(await saved.json());
-  const published = await admin.post(`/api/v1/admin/courses/${current.id}/status`, {
-    data: { expectedUpdatedAt: current.updatedAt, status: 'published' },
+  return { courseId: current.id, updatedAt: current.updatedAt, slug, lessonId, title };
+}
+
+async function createPublishedLesson(
+  admin: APIRequestContext,
+  baseURL: string,
+  label: string,
+  ownerID = instructorID,
+): Promise<Lesson> {
+  const { updatedAt, ...lesson } = await createDraftLesson(admin, baseURL, label, ownerID);
+  const published = await admin.post(`/api/v1/admin/courses/${lesson.courseId}/status`, {
+    data: { expectedUpdatedAt: updatedAt, status: 'published' },
     headers: origin(baseURL),
   });
   expect(published.status(), await published.text()).toBe(200);
   // Match lesson-builder: an active member can verify the published reader path.
   await sql(
-    `INSERT INTO course_grants(user_id,course_id,source,state,granted_at) VALUES (${literal(studentID)}::uuid,${literal(initial.id)}::uuid,'self','active',now()) ON CONFLICT (user_id,course_id) DO NOTHING`,
+    `INSERT INTO course_grants(user_id,course_id,source,state,granted_at) VALUES (${literal(studentID)}::uuid,${literal(lesson.courseId)}::uuid,'self','active',now()) ON CONFLICT (user_id,course_id) DO NOTHING`,
   );
-  return { courseId: initial.id, slug, lessonId, title };
+  return lesson;
 }
 
 async function expectForbidden(response: APIResponse, code: 'forbidden' | 'course_forbidden') {
@@ -143,6 +154,277 @@ async function expectForbidden(response: APIResponse, code: 'forbidden' | 'cours
   const body: unknown = await response.json();
   expect(body).toMatchObject({ error: { code } });
 }
+
+async function expectEditorReflow(root: Locator, label: string, checkPublish = false) {
+  const problems = await root.evaluate(async (root, checkPublish) => {
+    await document.fonts.ready;
+    const problems: string[] = [];
+    const width = document.documentElement.clientWidth;
+    const tolerance = 1;
+    const outside = (rect: DOMRect) => rect.left < -tolerance || rect.right > width + tolerance;
+    const escapes = (rect: DOMRect, box: DOMRect) =>
+      rect.left < box.left - tolerance ||
+      rect.right > box.right + tolerance ||
+      rect.top < box.top - tolerance ||
+      rect.bottom > box.bottom + tolerance;
+    const range = document.createRange();
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      if (element.closest('.ui-visually-hidden, .lesson-editor-live, [hidden]')) continue;
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      if (rect.width <= 1 || rect.height <= 1 || style.visibility === 'hidden') continue;
+      const name = element.getAttribute('aria-label') ?? element.tagName;
+      if (outside(rect)) problems.push(`${name} exceeds the viewport`);
+      if (
+        style.overflowX !== 'visible' &&
+        !element.matches('svg, input') &&
+        element.clientWidth > 1 &&
+        element.scrollWidth > element.clientWidth + tolerance
+      ) {
+        problems.push(`${name} clips content horizontally`);
+      }
+      if (element.matches('button, input, [role="textbox"]')) {
+        if (rect.width < 44 || rect.height < 44) problems.push(`${name} is smaller than 44px`);
+      }
+      const keepWords = element.matches(
+        'button, .lesson-editor-section-type, .lesson-editor-palette-label',
+      );
+      const box = element
+        .closest('button, .lesson-editor-image > span, .ui-dropzone, .ui-field, .ui-modal')
+        ?.getBoundingClientRect();
+      for (const node of element.childNodes) {
+        if (!(node instanceof Text)) continue;
+        for (const word of node.data.matchAll(/\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const lines = [...range.getClientRects()];
+          if (lines.some(outside)) problems.push(`${word[0]} exceeds the viewport`);
+          if (box !== undefined && lines.some((line) => escapes(line, box)))
+            problems.push(`${word[0]} exceeds its control or field`);
+          if (keepWords && new Set(lines.map((line) => line.top)).size > 1)
+            problems.push(`${word[0]} splits inside a word`);
+        }
+      }
+    }
+    const mode = root.querySelector('.lesson-editor-meta .ui-segmented');
+    if (mode !== null) {
+      const bounds = mode.getBoundingClientRect();
+      const active = mode.querySelector('.ui-segment[data-selected]')?.getBoundingClientRect();
+      if (active === undefined || escapes(active, bounds)) {
+        problems.push('Active mode segment exceeds its container');
+      }
+      const rows = [...mode.querySelectorAll('.ui-segment')].map((segment) =>
+        segment.getBoundingClientRect(),
+      );
+      const [first, second] = rows;
+      if (
+        first !== undefined &&
+        second !== undefined &&
+        second.top > first.top + tolerance &&
+        (Math.abs(first.width - second.width) > tolerance ||
+          parseFloat(getComputedStyle(mode).borderTopLeftRadius) > first.height / 2 + tolerance)
+      ) {
+        problems.push('Stacked mode segments need equal widths and panel corners');
+      }
+    }
+    if (checkPublish) {
+      for (const actions of root.querySelectorAll('.lesson-editor-section-actions')) {
+        const buttons = [...actions.querySelectorAll('button')];
+        const tops = buttons.map((button) => button.getBoundingClientRect().top);
+        if (tops.length !== 3 || Math.max(...tops) - Math.min(...tops) > tolerance) {
+          problems.push('Section actions do not share one row');
+        }
+        const identity = actions.previousElementSibling?.getBoundingClientRect();
+        if (
+          window.innerWidth === 1024 &&
+          identity !== undefined &&
+          actions.getBoundingClientRect().top > identity.bottom + tolerance
+        ) {
+          problems.push('Section actions moved below the identity beside the sidebar');
+        }
+        const arrows = buttons.slice(0, 2);
+        if (
+          arrows.some((arrow) => arrow.getAttribute('aria-disabled') === 'true') &&
+          new Set(
+            arrows.map((arrow) => getComputedStyle(arrow.querySelector('svg') ?? arrow).color),
+          ).size !== 2
+        ) {
+          problems.push('Unavailable and available arrows have the same color');
+        }
+      }
+      // The focus ring is drawn up to 6px outside a tile, so touching tiles would cover it.
+      for (const palette of root.querySelectorAll('.lesson-editor-palette')) {
+        const tiles = [...palette.querySelectorAll('button')].map((tile) =>
+          tile.getBoundingClientRect(),
+        );
+        for (const [index, tile] of tiles.entries()) {
+          const next = tiles[index + 1];
+          if (next === undefined) continue;
+          const gap = Math.max(next.left - tile.right, next.top - tile.bottom);
+          if (gap < 6) problems.push(`Palette tiles are ${gap}px apart`);
+        }
+      }
+      const publish = root.querySelector('.lesson-editor-actions .ui-button--primary');
+      const rect = publish?.getBoundingClientRect();
+      if (
+        publish !== document.activeElement ||
+        rect === undefined ||
+        outside(rect) ||
+        rect.top < -tolerance ||
+        rect.bottom > window.innerHeight + tolerance
+      ) {
+        problems.push('Tab did not reach Publish fully inside the viewport');
+      }
+    }
+    return problems;
+  }, checkPublish);
+  expect(problems, label).toEqual([]);
+}
+
+test('D3 lesson editor and preview reflow on phones and around the sidebar with enlarged text', async ({
+  browser,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('baseURL is required');
+  const admin = await openAs(browser, baseURL, 'admin');
+  const instructor = await openAs(browser, baseURL, 'instructor');
+  let releaseDraft = () => {};
+  const draftReady = new Promise<void>((resolve) => {
+    releaseDraft = resolve;
+  });
+  try {
+    const lesson = await createDraftLesson(admin.request, baseURL, 'reflow');
+    const page = await instructor.newPage();
+    const content = { blocks: [{ type: 'paragraph', spans: [{ text: 'Матеріали уроку' }] }] };
+    const image = {
+      type: 'image',
+      imageId: randomUUID(),
+      contentType: 'image/png',
+      alt: 'Приклад зображення',
+    };
+    const document = {
+      schemaVersion: 1,
+      locale: 'uk',
+      sections: [
+        { id: 'video', type: 'video' },
+        { id: 'text', type: 'text', content },
+        { id: 'image', ...image },
+        {
+          id: 'row',
+          type: 'row',
+          columns: [
+            { id: 'first', type: 'text', content },
+            { id: 'second', ...image },
+            { id: 'third', type: 'text', content },
+          ],
+        },
+        { id: 'task', type: 'task', content },
+      ],
+    };
+    const path = `/api/v1/teach/lessons/${lesson.lessonId}/document`;
+    let savedAt: string | null = null;
+    await page.route(
+      (url) => url.pathname === path,
+      async (route) => {
+        await draftReady;
+        if (route.request().method() === 'GET') {
+          await route.fulfill({ json: { document, updatedAt: savedAt } });
+        } else if (savedAt === null) {
+          savedAt = new Date().toISOString();
+          await route.fulfill({ json: { updatedAt: savedAt } });
+        } else {
+          await route.fulfill({ status: 409, json: { error: { code: 'document_conflict' } } });
+        }
+      },
+    );
+    await page.route(`**/media/i/${image.imageId}.png`, (route) =>
+      route.fulfill({ contentType: 'image/png', body: onePixelPng }),
+    );
+    await page.goto(`/teach/courses/${lesson.courseId}/lessons/${lesson.lessonId}`);
+    const editor = page.locator('.lesson-editor');
+    const phoneWidths = [390, 320];
+    const sidebarWidths = [833, 1024];
+    const viewports = async (check: (label: string) => Promise<void>, wider = false) => {
+      for (const size of [100, 200]) {
+        const zoom =
+          size === 200
+            ? await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+            : null;
+        for (const width of size === 200 && wider
+          ? [...phoneWidths, ...sidebarWidths]
+          : phoneWidths) {
+          await page.setViewportSize({ width, height: 900 });
+          await check(`${width}px at ${size}%`);
+        }
+        await zoom?.evaluate((style) => style.parentNode?.removeChild(style));
+      }
+    };
+
+    await expect(editor.locator('.ui-skeleton')).toBeVisible();
+    await viewports((label) => expectEditorReflow(editor, `Loading at ${label}`));
+    releaseDraft();
+    await expect(editor.getByRole('heading', { name: lesson.title })).toBeVisible();
+    await expect(editor.locator('.lesson-editor-section')).toHaveCount(5);
+    await expect(editor.locator('.lesson-editor-column')).toHaveCount(3);
+    const textToolbar = editor.locator('[data-type="text"]').getByRole('toolbar');
+    const openLink = textToolbar.getByRole('button', { name: 'Посилання', exact: true });
+    await expect(openLink).toBeVisible();
+    const save = editor.getByRole('button', { name: 'Зберегти чернетку' });
+    await save.click();
+    await expect(editor.getByText('Чернетку збережено', { exact: true })).toBeVisible();
+    await save.click();
+    await expect(editor.getByRole('alert')).toContainText('Документ змінили в іншому місці.');
+
+    await viewports(async (label) => {
+      await save.focus();
+      await page.keyboard.press('Tab');
+      await expectEditorReflow(editor, `Edit at ${label}`, true);
+    }, true);
+    const actions = editor.locator('.lesson-editor-section-actions');
+    for (const forcedColors of ['none', 'active'] as const) {
+      await page.emulateMedia({ forcedColors });
+      for (const [section, unavailable] of [
+        [actions.first(), 0],
+        [actions.last(), 1],
+      ] as const) {
+        const arrow = section.getByRole('button').nth(unavailable);
+        const other = section.getByRole('button').nth(1 - unavailable);
+        const color = (button: Locator) =>
+          button.locator('svg').evaluate((icon) => getComputedStyle(icon).color);
+        await expect(arrow).toHaveAttribute('aria-disabled', 'true');
+        await expect(other).not.toHaveAttribute('aria-disabled', 'true');
+        const resting = await color(arrow);
+        expect(resting, `Arrow colors with forced colors ${forcedColors}`).not.toBe(
+          await color(other),
+        );
+        await arrow.hover();
+        expect(await color(arrow)).toBe(resting);
+        await other.focus();
+        await page.keyboard.press(unavailable === 0 ? 'Shift+Tab' : 'Tab');
+        await expect(arrow).toBeFocused();
+        await expect(arrow).toHaveCSS('outline-style', 'solid');
+      }
+    }
+    await page.emulateMedia({ forcedColors: 'none' });
+
+    await openLink.click();
+    const dialog = page.getByRole('dialog', { name: 'Додати посилання' });
+    await expect(dialog.getByRole('textbox', { name: 'Адреса посилання' })).toBeVisible();
+    const modal = page.locator('.ui-modal').filter({ has: dialog });
+    await viewports((label) => expectEditorReflow(modal, `Link form at ${label}`));
+    await page.keyboard.press('Escape');
+
+    await editor.getByRole('radio', { name: 'Перегляд' }).click();
+    const preview = editor.locator('.lesson-editor-preview');
+    await expect(preview.locator('.lesson-document-text')).toHaveText('Матеріали уроку');
+    await expect(preview.locator('.lesson-document-row > *')).toHaveCount(3);
+    await viewports((label) => expectEditorReflow(editor, `Preview at ${label}`), true);
+  } finally {
+    releaseDraft();
+    await instructor.close();
+    await admin.close();
+  }
+});
 
 test('T9 owner opens a lesson from teach, edits and publishes it for a member', async ({
   browser,
