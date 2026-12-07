@@ -145,9 +145,12 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
   - PASS: course title as h1 and in the tab title; back link «Мої курси» → `/teach` for the instructor and «Курси» → `/admin` for the admin; public page link on the published course; «Мої курси» active in the navigation; no «інструктор» on the page; counts «50+», «20+» and exact 5 lessons, and after the whole roster is loaded 30 participants and 3 blocked; comments 50 → 58 with focus on the first added row; programme rows link to the `/teach` lesson editor; «Учні» links carry `?tab=participants`; the S2a checks repeated, S2a-1…4 closed (S2a-4 at 100% text). Overflow, 44 px and axe as in S2a. The admin sees the review removal.
   - Findings, passed to S3: S2b-1 count labels are not inflected; S2b-2 a failed report after a switch repeats itself; S2b-3 at 200% text tab labels and «50+» split; S2b-4 the admin's review removal is labelled only «Зняти».
   - NOT_TESTED: a draft course in the browser (unit only), a real screen reader, Safari, e2e.
+- **S3 (Codex, fifth commit on the branch, 2026-12-07).** Codex reports format, typecheck and lint exit 0 and 1889/1889 unit tests. One `test.each` line was replaced by a wider set with the same cases.
+- **S3 browser check (author, 2026-12-07, Chromium, same fixtures): PASS.** Participant report: title, name on its own line, explanation, counter linked to the field without a live region, Cancel and Send in one footer (two rows at 320), no native limit. Reason: whitespace with U+0085 refused, 501 refused, U+FEFF and 500 emoji with outer whitespace sent, 500 code points in the request. The ID is in both dialogs while the roster has more pages and for equal participants, and is absent once the whole roster is loaded. Sent report → focus on its trigger and a visible status. The lecturer report on the public course page keeps its title and focus return. Both dialogs at 1440/390/320 and 390/320 with 200% text: no horizontal overflow; axe 0 on the report dialogs. S2b-1…4 closed (admin: «Прибрати відгук»; one tab per row at 200% text).
+  - NOT_TESTED: EN in the browser, a real screen reader, Safari, e2e.
 
 ## Next action
-T1: S3 by Codex on branch `design-pass-t1` (report dialog, S2b-1…4), browser check by this session, then S4 (e2e).
+T1: S4 (e2e specs) by Codex on branch `design-pass-t1`; then the author removes the fixtures and runs the changed specs, independent code review, and asks the owner for `make check`.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
