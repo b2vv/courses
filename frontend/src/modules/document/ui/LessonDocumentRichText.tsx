@@ -258,10 +258,7 @@ function LinkDialog({
       </Tooltip>
       <Aria.ModalOverlay className="ui-modal-overlay" isDismissable>
         <Aria.Modal className="ui-modal">
-          <Aria.Dialog
-            className="ui-dialog lesson-editor-link-dialog"
-            aria-label={t('administration.document.linkHeading')}
-          >
+          <Aria.Dialog className="ui-dialog" aria-label={t('administration.document.linkHeading')}>
             {({ close }) => (
               <>
                 <Aria.Heading slot="title">{t('administration.document.linkHeading')}</Aria.Heading>

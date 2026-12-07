@@ -162,6 +162,11 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
     const width = document.documentElement.clientWidth;
     const tolerance = 1;
     const outside = (rect: DOMRect) => rect.left < -tolerance || rect.right > width + tolerance;
+    const escapes = (rect: DOMRect, box: DOMRect) =>
+      rect.left < box.left - tolerance ||
+      rect.right > box.right + tolerance ||
+      rect.top < box.top - tolerance ||
+      rect.bottom > box.bottom + tolerance;
     const range = document.createRange();
     for (const element of [root, ...root.querySelectorAll('*')]) {
       if (element.closest('.ui-visually-hidden, .lesson-editor-live, [hidden]')) continue;
@@ -184,6 +189,9 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
       const keepWords = element.matches(
         'button, .lesson-editor-section-type, .lesson-editor-palette-label',
       );
+      const box = element
+        .closest('button, .lesson-editor-image > span, .ui-dropzone, .ui-field, .ui-modal')
+        ?.getBoundingClientRect();
       for (const node of element.childNodes) {
         if (!(node instanceof Text)) continue;
         for (const word of node.data.matchAll(/\S+/g)) {
@@ -191,6 +199,8 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
           range.setEnd(node, word.index + word[0].length);
           const lines = [...range.getClientRects()];
           if (lines.some(outside)) problems.push(`${word[0]} exceeds the viewport`);
+          if (box !== undefined && lines.some((line) => escapes(line, box)))
+            problems.push(`${word[0]} exceeds its control or field`);
           if (keepWords && new Set(lines.map((line) => line.top)).size > 1)
             problems.push(`${word[0]} splits inside a word`);
         }
@@ -200,13 +210,7 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
     if (mode !== null) {
       const bounds = mode.getBoundingClientRect();
       const active = mode.querySelector('.ui-segment[data-selected]')?.getBoundingClientRect();
-      if (
-        active === undefined ||
-        active.left < bounds.left - tolerance ||
-        active.right > bounds.right + tolerance ||
-        active.top < bounds.top - tolerance ||
-        active.bottom > bounds.bottom + tolerance
-      ) {
+      if (active === undefined || escapes(active, bounds)) {
         problems.push('Active mode segment exceeds its container');
       }
       const rows = [...mode.querySelectorAll('.ui-segment')].map((segment) =>
@@ -225,11 +229,27 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
     }
     if (checkPublish) {
       for (const actions of root.querySelectorAll('.lesson-editor-section-actions')) {
-        const tops = [...actions.querySelectorAll('button')].map(
-          (button) => button.getBoundingClientRect().top,
-        );
+        const buttons = [...actions.querySelectorAll('button')];
+        const tops = buttons.map((button) => button.getBoundingClientRect().top);
         if (tops.length !== 3 || Math.max(...tops) - Math.min(...tops) > tolerance) {
           problems.push('Section actions do not share one row');
+        }
+        const identity = actions.previousElementSibling?.getBoundingClientRect();
+        if (
+          window.innerWidth === 1024 &&
+          identity !== undefined &&
+          actions.getBoundingClientRect().top > identity.bottom + tolerance
+        ) {
+          problems.push('Section actions moved below the identity beside the sidebar');
+        }
+        const arrows = buttons.slice(0, 2);
+        if (
+          arrows.some((arrow) => arrow.getAttribute('aria-disabled') === 'true') &&
+          new Set(
+            arrows.map((arrow) => getComputedStyle(arrow.querySelector('svg') ?? arrow).color),
+          ).size !== 2
+        ) {
+          problems.push('Unavailable and available arrows have the same color');
         }
       }
       const publish = root.querySelector('.lesson-editor-actions .ui-button--primary');
@@ -249,7 +269,7 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
   expect(problems, label).toEqual([]);
 }
 
-test('D3 lesson editor and preview reflow at 390px and 320px with enlarged text', async ({
+test('D3 lesson editor and preview reflow on phones and around the sidebar with enlarged text', async ({
   browser,
   baseURL,
 }) => {
@@ -310,13 +330,17 @@ test('D3 lesson editor and preview reflow at 390px and 320px with enlarged text'
     );
     await page.goto(`/teach/courses/${lesson.courseId}/lessons/${lesson.lessonId}`);
     const editor = page.locator('.lesson-editor');
-    const viewports = async (check: (label: string) => Promise<void>) => {
+    const phoneWidths = [390, 320];
+    const sidebarWidths = [833, 1024];
+    const viewports = async (check: (label: string) => Promise<void>, wider = false) => {
       for (const size of [100, 200]) {
         const zoom =
           size === 200
             ? await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
             : null;
-        for (const width of [390, 320]) {
+        for (const width of size === 200 && wider
+          ? [...phoneWidths, ...sidebarWidths]
+          : phoneWidths) {
           await page.setViewportSize({ width, height: 900 });
           await check(`${width}px at ${size}%`);
         }
@@ -343,16 +367,19 @@ test('D3 lesson editor and preview reflow at 390px and 320px with enlarged text'
       await save.focus();
       await page.keyboard.press('Tab');
       await expectEditorReflow(editor, `Edit at ${label}`, true);
-    });
+    }, true);
     await openLink.click();
     const dialog = page.getByRole('dialog', { name: 'Додати посилання' });
     await expect(dialog.getByRole('textbox', { name: 'Адреса посилання' })).toBeVisible();
-    await viewports((label) => expectEditorReflow(dialog, `Link form at ${label}`));
+    const modal = page.locator('.ui-modal').filter({ has: dialog });
+    await viewports((label) => expectEditorReflow(modal, `Link form at ${label}`));
     await page.keyboard.press('Escape');
 
     await editor.getByRole('radio', { name: 'Перегляд' }).click();
-    await expect(editor.locator('.lesson-editor-preview')).toBeVisible();
-    await viewports((label) => expectEditorReflow(editor, `Preview at ${label}`));
+    const preview = editor.locator('.lesson-editor-preview');
+    await expect(preview.locator('.lesson-document-text')).toHaveText('Матеріали уроку');
+    await expect(preview.locator('.lesson-document-row > *')).toHaveCount(3);
+    await viewports((label) => expectEditorReflow(editor, `Preview at ${label}`), true);
   } finally {
     releaseDraft();
     await instructor.close();
