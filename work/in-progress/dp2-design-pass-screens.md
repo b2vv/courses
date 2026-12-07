@@ -148,9 +148,13 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
 - **S3 (Codex, fifth commit on the branch, 2026-12-07).** Codex reports format, typecheck and lint exit 0 and 1889/1889 unit tests. One `test.each` line was replaced by a wider set with the same cases.
 - **S3 browser check (author, 2026-12-07, Chromium, same fixtures): PASS.** Participant report: title, name on its own line, explanation, counter linked to the field without a live region, Cancel and Send in one footer (two rows at 320), no native limit. Reason: whitespace with U+0085 refused, 501 refused, U+FEFF and 500 emoji with outer whitespace sent, 500 code points in the request. The ID is in both dialogs while the roster has more pages and for equal participants, and is absent once the whole roster is loaded. Sent report → focus on its trigger and a visible status. The lecturer report on the public course page keeps its title and focus return. Both dialogs at 1440/390/320 and 390/320 with 200% text: no horizontal overflow; axe 0 on the report dialogs. S2b-1…4 closed (admin: «Прибрати відгук»; one tab per row at 200% text).
   - NOT_TESTED: EN in the browser, a real screen reader, Safari, e2e.
+- **S3 addendum (author, 2026-12-07).** Report dialog at 390 and 320 with 200% text: Send is reached by scrolling and by Tab, fully inside the 850 px viewport.
+- **S4 (Codex, sixth commit on the branch, 2026-12-07).** Six specs follow the tabs: `enrollment`, `instructor`, `learning`, `ratings`, `route-guards`, `teach-editor`. No test removed or renamed. W14, Lo10 and W21 follow revision 4. New browser coverage: both default tabs, reload and Back/Forward, a held unblock across a tab switch.
+- **S4 run (author, 2026-12-07).** Fixtures `7e1…` removed from the local database, then `make seed`. `npx playwright test --project=chromium` on the six specs against the local stack, frontend built from S3: **60 passed, 0 failed** (setup included), 2.1 min. The other specs and `make check` were not run.
+- **Code review of the whole branch:** review_mode `independent_subagent` (Codex, separate runtime), package `main..design-pass-t1`; action T1-CR1, state `prepared`; working file `docs/design-pass/_wip-review-t1-code.md` (local).
 
 ## Next action
-T1: S4 (e2e specs) by Codex on branch `design-pass-t1`; then the author removes the fixtures and runs the changed specs, independent code review, and asks the owner for `make check`.
+T1: receive the Codex code review verdict (T1-CR1), fix findings, re-review the delta; then ask the owner for `make check`.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
