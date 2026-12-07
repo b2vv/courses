@@ -2371,6 +2371,7 @@ a.ui-button {
 }
 .lesson-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 .lesson-editor > .ui-state,
@@ -2414,7 +2415,9 @@ a.ui-button {
   min-inline-size: 0;
 }
 .lesson-editor-header h1 {
+  min-inline-size: 0;
   margin: 0;
+  overflow-wrap: break-word;
 }
 .lesson-editor-eyebrow {
   font: 0.6875rem / 1.5 var(--font-utility);
@@ -2431,7 +2434,10 @@ a.ui-button {
   font-size: 0.8125rem;
 }
 .lesson-editor-actions {
-  flex: none;
+  min-inline-size: 0;
+}
+.lesson-editor-actions .ui-button {
+  flex-wrap: wrap;
 }
 .lesson-editor-meta {
   display: flex;
@@ -2441,6 +2447,14 @@ a.ui-button {
   gap: var(--space-4);
   padding-block: var(--space-4);
   border-block: 1px solid var(--color-hairline);
+}
+.lesson-editor-meta .ui-segmented {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.lesson-editor-meta .ui-segment {
+  max-inline-size: 100%;
+  white-space: normal;
 }
 .lesson-save-status {
   display: flex;
@@ -2483,6 +2497,14 @@ a.ui-button {
 .lesson-editor-preview {
   min-inline-size: 0;
 }
+.lesson-editor-sections,
+.lesson-editor-section,
+.lesson-editor-richtext,
+.lesson-editor-image,
+.lesson-editor-row,
+.lesson-editor-preview .lesson-document {
+  grid-template-columns: minmax(0, 1fr);
+}
 .lesson-editor-sections {
   display: grid;
   gap: var(--space-6);
@@ -2508,7 +2530,8 @@ a.ui-button {
 }
 .section-identity {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -2532,10 +2555,9 @@ a.ui-button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted);
-  overflow-wrap: anywhere;
 }
 .lesson-editor-section-actions {
-  flex: none;
+  max-inline-size: 100%;
   gap: var(--space-1);
   margin-inline-start: auto;
 }
@@ -2564,8 +2586,7 @@ a.ui-button {
   background: none;
   border-color: transparent;
 }
-.lesson-editor-action-button[data-hovered],
-.lesson-editor-action-button[data-focus-visible] {
+.lesson-editor-action-button:not([aria-disabled='true']):is([data-hovered], [data-focus-visible]) {
   color: var(--color-text);
   background: var(--color-surface);
   border-color: var(--color-hairline);
@@ -2575,8 +2596,11 @@ a.ui-button {
   color: var(--color-danger);
   border-color: var(--color-danger);
 }
-.lesson-editor-action-button[aria-disabled='true'] {
-  color: var(--color-hairline);
+.lesson-editor .lesson-editor-action-button[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--color-muted) 75%, var(--color-elevated));
+  background: none;
+  border-color: transparent;
+  opacity: 1;
 }
 .lesson-editor-palette {
   display: grid;
@@ -2662,10 +2686,19 @@ a.ui-button {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
-.lesson-editor .ui-button {
+.lesson-editor .ui-button,
+.lesson-editor-link-dialog .ui-button {
   max-inline-size: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+}
+.lesson-editor :is(.ui-dropzone, .ui-toast, .toolbar-caption) {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+.lesson-editor .ui-toast > output {
+  flex-basis: auto;
+  min-inline-size: 0;
 }
 .lesson-editor-image-preview {
   display: block;
@@ -2763,6 +2796,79 @@ a.ui-button {
   margin: 0;
   max-inline-size: var(--space-prose-measure);
   font-size: 0.8125rem;
+}
+@media (max-width: 420px) {
+  .lesson-editor {
+    /* At 100% these resolve to the standard insets. Free space as root text grows. */
+    --lesson-editor-inset: max(4px, calc(32px - 1rem));
+  }
+  .lesson-editor-actions {
+    inline-size: 100%;
+    align-items: stretch;
+  }
+  .lesson-editor-actions .ui-button {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+  .lesson-editor-meta .ui-segmented,
+  .lesson-editor-meta .ui-segment {
+    /* The normal-text radius forms a pill. As text grows, use the panel and control corners. */
+    border-radius: max(var(--lesson-mode-radius), calc(96px - 3rem));
+  }
+  .lesson-editor-meta .ui-segmented {
+    --lesson-mode-radius: var(--radius-panel);
+  }
+  .lesson-editor-meta .ui-segment {
+    --lesson-mode-radius: var(--radius-control);
+    flex-grow: 1;
+  }
+  .lesson-editor-meta .ui-segment svg {
+    margin-inline: auto;
+  }
+  .lesson-editor
+    :is(
+      .lesson-editor-section,
+      .lesson-editor-add,
+      .lesson-editor-add-column,
+      .lesson-editor-palette .ui-button,
+      .lesson-editor-input [contenteditable],
+      .ui-dropzone,
+      .ui-toast
+    ) {
+    padding-inline: min(var(--space-4), var(--lesson-editor-inset));
+  }
+  .lesson-editor > :is(.ui-state, .ui-skeleton) {
+    padding-inline: min(var(--space-6), calc(1.5 * var(--lesson-editor-inset)));
+  }
+  .lesson-editor .lesson-editor-column {
+    padding-inline: min(var(--space-3), var(--lesson-editor-inset));
+  }
+  .lesson-editor .lesson-editor-video {
+    padding-inline: min(var(--space-8), calc(2 * var(--lesson-editor-inset)));
+  }
+  .lesson-editor .section-identity {
+    column-gap: min(var(--space-3), var(--lesson-editor-inset));
+  }
+  .lesson-editor .section-identity .lesson-editor-icon-tile {
+    inline-size: min(var(--control-min-size), 44px);
+    block-size: min(var(--control-min-size), 44px);
+  }
+  .lesson-editor .section-identity .lesson-editor-future-handle svg {
+    inline-size: min(var(--space-3), 12px);
+    block-size: min(var(--space-3), 12px);
+  }
+  .lesson-editor .lesson-editor-image .ui-button {
+    padding-inline: min(var(--space-3), var(--lesson-editor-inset));
+  }
+  .lesson-editor-section-actions .lesson-editor-action-button,
+  .lesson-editor-toolbar .toolbar-button[aria-label] {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: min(var(--space-2), 12px);
+  }
+  .lesson-editor-toolbar .toolbar-group-start {
+    margin-inline-start: 0;
+  }
 }
 @container lesson-content (min-width: 40rem) {
   .lesson-document-row[data-columns='2'],
