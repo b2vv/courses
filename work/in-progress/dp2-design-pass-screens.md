@@ -140,9 +140,14 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
   - PASS: no value, an unknown value and a repeated value → reports; explicit values win; empty queue → participants; failed queue → reports with retry; a selection before the queue settles wins; switches add no history entry; reload and Forward restore the tab, Back leaves the workspace. A held unblock with a tab switch shows its success or failure above the panels, focus stays on the selected tab. A pending report ignores Cancel, Escape and outside press, sends once, keeps the reason after a failure. History with an unsubmitted dialog closes it and focuses the selected tab. A pending report with a switch away and back shows success or failure. Blocked rows show the ID while more pages exist. Focus after Block and after a dismissed row as in S1. All four tabs at 1440/768/390/320 and 390/320 with 200% text: no document or workspace overflow, controls ≥44 px, axe 0.
   - Findings, passed to S2b: S2a-1 an outcome after a switch does not name its action or person; S2a-2 outcomes pile up; S2a-3 focus can stay on an unselected tab after Back/Forward; S2a-4 tabs wrap loosely at 390.
   - NOT_TESTED: admin role, a real screen reader, Safari, e2e.
+- **S2b (Codex, fourth commit on the branch, 2026-12-07).** Codex reports format, typecheck and lint exit 0 and 1880/1880 unit tests; no test removed.
+- **S2b browser check (author, 2026-12-07, instructor and admin, same stack and fixtures, Chromium).**
+  - PASS: course title as h1 and in the tab title; back link «Мої курси» → `/teach` for the instructor and «Курси» → `/admin` for the admin; public page link on the published course; «Мої курси» active in the navigation; no «інструктор» on the page; counts «50+», «20+» and exact 5 lessons, and after the whole roster is loaded 30 participants and 3 blocked; comments 50 → 58 with focus on the first added row; programme rows link to the `/teach` lesson editor; «Учні» links carry `?tab=participants`; the S2a checks repeated, S2a-1…4 closed (S2a-4 at 100% text). Overflow, 44 px and axe as in S2a. The admin sees the review removal.
+  - Findings, passed to S3: S2b-1 count labels are not inflected; S2b-2 a failed report after a switch repeats itself; S2b-3 at 200% text tab labels and «50+» split; S2b-4 the admin's review removal is labelled only «Зняти».
+  - NOT_TESTED: a draft course in the browser (unit only), a real screen reader, Safari, e2e.
 
 ## Next action
-T1: S2b by Codex on branch `design-pass-t1` (header, counts, navigation, comments, programme, S2a-1…4), browser check by this session, then S3.
+T1: S3 by Codex on branch `design-pass-t1` (report dialog, S2b-1…4), browser check by this session, then S4 (e2e).
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
