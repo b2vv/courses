@@ -252,6 +252,18 @@ async function expectEditorReflow(root: Locator, label: string, checkPublish = f
           problems.push('Unavailable and available arrows have the same color');
         }
       }
+      // The focus ring is drawn up to 6px outside a tile, so touching tiles would cover it.
+      for (const palette of root.querySelectorAll('.lesson-editor-palette')) {
+        const tiles = [...palette.querySelectorAll('button')].map((tile) =>
+          tile.getBoundingClientRect(),
+        );
+        for (const [index, tile] of tiles.entries()) {
+          const next = tiles[index + 1];
+          if (next === undefined) continue;
+          const gap = Math.max(next.left - tile.right, next.top - tile.bottom);
+          if (gap < 6) problems.push(`Palette tiles are ${gap}px apart`);
+        }
+      }
       const publish = root.querySelector('.lesson-editor-actions .ui-button--primary');
       const rect = publish?.getBoundingClientRect();
       if (
@@ -368,6 +380,33 @@ test('D3 lesson editor and preview reflow on phones and around the sidebar with 
       await page.keyboard.press('Tab');
       await expectEditorReflow(editor, `Edit at ${label}`, true);
     }, true);
+    const actions = editor.locator('.lesson-editor-section-actions');
+    for (const forcedColors of ['none', 'active'] as const) {
+      await page.emulateMedia({ forcedColors });
+      for (const [section, unavailable] of [
+        [actions.first(), 0],
+        [actions.last(), 1],
+      ] as const) {
+        const arrow = section.getByRole('button').nth(unavailable);
+        const other = section.getByRole('button').nth(1 - unavailable);
+        const color = (button: Locator) =>
+          button.locator('svg').evaluate((icon) => getComputedStyle(icon).color);
+        await expect(arrow).toHaveAttribute('aria-disabled', 'true');
+        await expect(other).not.toHaveAttribute('aria-disabled', 'true');
+        const resting = await color(arrow);
+        expect(resting, `Arrow colors with forced colors ${forcedColors}`).not.toBe(
+          await color(other),
+        );
+        await arrow.hover();
+        expect(await color(arrow)).toBe(resting);
+        await other.focus();
+        await page.keyboard.press(unavailable === 0 ? 'Shift+Tab' : 'Tab');
+        await expect(arrow).toBeFocused();
+        await expect(arrow).toHaveCSS('outline-style', 'solid');
+      }
+    }
+    await page.emulateMedia({ forcedColors: 'none' });
+
     await openLink.click();
     const dialog = page.getByRole('dialog', { name: 'Додати посилання' });
     await expect(dialog.getByRole('textbox', { name: 'Адреса посилання' })).toBeVisible();

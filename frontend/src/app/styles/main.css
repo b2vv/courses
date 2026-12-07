@@ -2614,6 +2614,7 @@ a.ui-button {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--space-tile-min)), 1fr));
   align-items: stretch;
+  gap: var(--space-2);
 }
 .lesson-editor-palette .ui-button {
   display: grid;
