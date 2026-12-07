@@ -203,7 +203,7 @@ Owner, 2026-12-07: «Так, make check після рев'ю і мердж пі�
 **Merged 2026-12-07: [#133](https://github.com/b2vv/courses/pull/133), squash `66dead93`;** its tree equals the gated commit. GitHub reported no CI checks on the PR. **D3 is done:** D3-1 and D3-2 closed, on `/teach` (T2) too. The minor test gap from review round 3 stays open and has no task.
 
 ## Next action
-Nothing is running. Proposed next: DP3 ([`dp3-design-pass-report.md`](../tasks/dp3-design-pass-report.md)); it needs the owner's go-ahead and their decision Р5 in [`work/AGENDA.md`](../AGENDA.md). Р6 (deferred C1 and D2) is decided together with Р5 (owner, 2026-12-07: «Разом з Р5»).
+Nothing is running. Proposed next: DP3 ([`dp3-design-pass-report.md`](../tasks/dp3-design-pass-report.md)); it needs the owner's go-ahead. Р5 (in-app redesign) and Р6 (C1 and D2) in [`work/AGENDA.md`](../AGENDA.md) wait until DP3 is finished (owner, 2026-12-07: «Разом з Р5», then option 1, postpone); the DP3 report lists C1 and D2 as deferred, not as accepted limitations.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
