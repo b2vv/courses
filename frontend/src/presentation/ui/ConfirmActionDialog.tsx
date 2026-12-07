@@ -9,7 +9,7 @@ type Props = {
   readonly title: string;
   readonly consequence: string;
   readonly confirmLabel: string;
-  readonly onConfirm: () => Promise<unknown>;
+  readonly onConfirm: (origin: Element) => Promise<unknown>;
   readonly formatError?: (error: unknown) => string;
   readonly triggerDisabled?: boolean;
   readonly confirmDisabled?: boolean;
@@ -34,13 +34,13 @@ export function ConfirmActionDialog({
   const [error, setError] = useState<string>();
   const inFlight = useRef(false);
 
-  async function confirm(close: () => void) {
+  async function confirm(close: () => void, origin: Element) {
     if (inFlight.current || confirmDisabled) return;
     inFlight.current = true;
     setPending(true);
     setError(undefined);
     try {
-      await onConfirm();
+      await onConfirm(origin);
       close();
     } catch (failure) {
       setError(formatError?.(failure) ?? t('confirmAction.failure'));
@@ -83,7 +83,7 @@ export function ConfirmActionDialog({
                   <Button
                     variant="danger"
                     {...(pending || confirmDisabled ? { 'aria-disabled': true } : {})}
-                    onPress={() => void confirm(close)}
+                    onPress={(event) => void confirm(close, event.target)}
                   >
                     {confirmLabel}
                   </Button>

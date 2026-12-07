@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import * as Aria from 'react-aria-components';
 import { Button } from './controls';
 
@@ -17,16 +17,36 @@ function SortGlyph({ direction }: { direction: 'asc' | 'desc' }) {
   );
 }
 
-type ProgressBarProps = Omit<Aria.ProgressBarProps, 'children' | 'className'> & { label: string };
+export function ListView({
+  labelledBy,
+  ref,
+  children,
+}: {
+  readonly labelledBy: string;
+  readonly ref?: Ref<HTMLUListElement>;
+  readonly children: ReactNode;
+}) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari needs the explicit role with list-style: none.
+    <ul role="list" className="ui-list-view" aria-labelledby={labelledBy} ref={ref}>
+      {children}
+    </ul>
+  );
+}
 
-export function ProgressBar({ label, ...props }: ProgressBarProps) {
+type ProgressBarProps = Omit<Aria.ProgressBarProps, 'children' | 'className'> & {
+  label: string;
+  showValue?: boolean;
+};
+
+export function ProgressBar({ label, showValue = true, ...props }: ProgressBarProps) {
   return (
     <Aria.ProgressBar {...props} className="ui-progress">
       {({ percentage, valueText }) => (
         <>
           <div className="ui-progress-label">
             <Aria.Label>{label}</Aria.Label>
-            <span>{valueText}</span>
+            {showValue && <span>{valueText}</span>}
           </div>
           <div className="ui-progress-track">
             <div className="ui-progress-fill" style={{ width: `${percentage ?? 35}%` }} />

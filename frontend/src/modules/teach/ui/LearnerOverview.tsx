@@ -6,6 +6,7 @@ import type { LearnerFilters, LearnerRow } from '../domain/teach';
 import { Button, PageHeader, ProgressBar, Select } from '../../../presentation/ui';
 
 type LearnerOverviewProps = {
+  readonly openParticipants?: boolean;
   readonly entries: readonly LearnerRow[];
   readonly isLoading: boolean;
   readonly error: unknown;
@@ -82,6 +83,7 @@ function ClockGlyph() {
 }
 
 export function LearnerOverview({
+  openParticipants = false,
   entries,
   isLoading,
   error,
@@ -221,6 +223,7 @@ export function LearnerOverview({
                           <Link
                             to="/teach/courses/$courseId"
                             params={{ courseId: course.courseId }}
+                            {...(openParticipants ? { search: { tab: 'participants' } } : {})}
                           >
                             <span>{course.title}</span>
                             <ArrowGlyph />

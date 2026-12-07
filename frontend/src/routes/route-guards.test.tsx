@@ -1,3 +1,4 @@
+import { deferred } from '../test/deferred';
 import { afterAll, afterEach, beforeAll, describe, expect, it, rs, test } from '@rstest/core';
 import {
   focusManager,
@@ -54,11 +55,14 @@ import {
   createDiscussionQueries,
   lessonDiscussionQueryKey,
 } from '../app/composition/discussion-queries';
-import { createTeachQueries } from '../app/composition/teach-queries';
+import { createTeachQueries, teachModerationQueueQueryKey } from '../app/composition/teach-queries';
+import { parseUrlSearch, stringifyUrlSearch } from '../app/router/url-search';
+import type { ModerationQueueItem } from '../modules/teach';
 import { createPurchaseQueries } from '../app/composition/purchase-queries';
 import {
   createEnrollmentQueries,
   enrollmentMembershipQueryKey,
+  enrollmentRosterQueryKey,
 } from '../app/composition/enrollment-queries';
 import { AuthoringQueryError } from '../app/composition/admin-queries';
 import type { EnrollmentRepository } from '../modules/enrollment';
@@ -183,6 +187,10 @@ type CourseAccessOverrides = {
   >;
   readonly membership?: EnrollmentRepository['membership'];
   readonly enroll?: EnrollmentRepository['enroll'];
+  readonly workspace?: {
+    teach?: Partial<TeachRepository>;
+    enrollment?: Partial<EnrollmentRepository>;
+  };
   readonly readDetail?: (id: CourseId, signal: AbortSignal) => Promise<CourseTree>;
 };
 
@@ -316,6 +324,9 @@ function createTestRouter(
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [href] }),
+    ...(courseAccess.workspace
+      ? { parseSearch: parseUrlSearch, stringifySearch: stringifyUrlSearch }
+      : {}),
     context: {
       queryClient,
       i18n,
@@ -368,7 +379,15 @@ function createTestRouter(
           })),
       },
       teach: {
-        ...createTeachQueries(teachStub),
+        ...createTeachQueries(
+          courseAccess.workspace
+            ? new Proxy(teachStub, {
+                get(target, name: keyof TeachRepository) {
+                  return courseAccess.workspace?.teach?.[name] ?? Reflect.get(target, name);
+                },
+              })
+            : teachStub,
+        ),
         readDetail:
           courseAccess.readDetail ??
           (async (): Promise<CourseTree> => {
@@ -377,7 +396,8 @@ function createTestRouter(
         detail: (id) =>
           queryOptions({
             queryKey: ['teach', 'courses', 'tree', id],
-            queryFn: async (): Promise<CourseTree> => {
+            queryFn: async ({ signal }): Promise<CourseTree> => {
+              if (courseAccess.readDetail) return courseAccess.readDetail(id, signal);
               throw new Error('dependency_unavailable');
             },
           }),
@@ -408,6 +428,7 @@ function createTestRouter(
         refundOrder: async () => ({ ok: true, value: undefined }),
         declineRefund: async () => ({ ok: true, value: undefined }),
         revokeRefund: async () => ({ ok: true, value: undefined }),
+        ...courseAccess.workspace?.enrollment,
       }),
     },
     ...(courseAccess.defaultViewTransition
@@ -868,7 +889,7 @@ test.each([500, 501])(
       const href = `/teach/courses/${courses[500]?.id}`;
       expect(moderation.getAttribute('href')).toBe(href);
       await userEvent.click(moderation);
-      expect(await screen.findByRole('heading', { name: 'Робоче місце інструктора' })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Робоче місце викладача' })).toBeTruthy();
       expect(router.state.location.pathname).toBe(href);
     } else {
       expect(screen.queryByText(note)).toBeNull();
@@ -6375,4 +6396,1341 @@ describe('CC-1 public program preview', () => {
       else Object.defineProperty(document, 'startViewTransition', descriptor);
     }
   });
+});
+
+const workspaceCourse = '10000000-0000-4000-8000-000000000001';
+const secondWorkspaceCourse = '10000000-0000-4000-8000-000000000002';
+const workspacePath = `/teach/courses/${workspaceCourse}`;
+const workspaceParticipant = {
+  userId: '50000000-0000-4000-8000-000000000001',
+  displayName: 'Марія',
+  state: 'blocked',
+  enrolledAt: '2026-10-07T10:00:00Z',
+  progressPercent: 0,
+} as const;
+const reportedComment = {
+  kind: 'comment',
+  openReports: 1,
+  authorBlocked: false,
+  review: null,
+  comment: {
+    id: 'c1',
+    lessonId: 'l1',
+    lessonTitle: 'Основи',
+    parentId: null,
+    author: { displayName: 'Марія' },
+    body: 'Коментар до уроку',
+    positionMs: null,
+    createdAt: '2026-12-01T00:00:00Z',
+    editedAt: null,
+    removed: false,
+  },
+} satisfies ModerationQueueItem;
+const emptyWorkspaceQueue = { ok: true, value: { items: [], nextCursor: null } } as const;
+const reportedWorkspaceQueue = {
+  ok: true,
+  value: { items: [reportedComment], nextCursor: null },
+} as const;
+
+function createWorkspaceRouter(
+  suffix = '',
+  teach: Partial<TeachRepository> = {},
+  enrollment: Partial<EnrollmentRepository> = {},
+  role: 'instructor' | 'admin' = 'instructor',
+  detail?: CourseTree,
+  language: 'uk' | 'en' = 'uk',
+) {
+  const actor = user(role);
+  answerWith(actor);
+  return createTestRouter(
+    workspacePath + suffix,
+    actor,
+    language,
+    [],
+    {},
+    [],
+    {},
+    {},
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      ...(detail ? { readDetail: async () => detail } : {}),
+      workspace: {
+        teach: {
+          listModerationQueue: async () => emptyWorkspaceQueue,
+          listCourseComments: async () => ({
+            ok: true,
+            value: { comments: [], nextCursor: null },
+          }),
+          ...teach,
+        },
+        enrollment: {
+          roster: async () => ({
+            ok: true,
+            value: { entries: [workspaceParticipant], nextCursor: null },
+          }),
+          ...enrollment,
+        },
+      },
+    },
+  );
+}
+
+async function setWorkspaceTab(router: ReturnType<typeof createWorkspaceRouter>, tab: string) {
+  await act(async () => {
+    router.history.replace(`${workspacePath}?tab=${tab}`);
+  });
+  await waitFor(() => expect(router.state.resolvedLocation?.searchStr).toBe(`?tab=${tab}`));
+}
+
+function workspaceTab(name: string) {
+  return screen.getByRole('tab', { name: (label) => label.replace(/\s*\d+\+?$/, '') === name });
+}
+
+async function openParticipantReport() {
+  const trigger = await screen.findByRole('button', { name: /^Поскаржитися · Марія/ });
+  await userEvent.click(trigger);
+  return screen.getByRole('dialog', { name: 'Скарга на учасника' });
+}
+
+test.each(['?tab=wrong', '?tab=reports&tab=reports', ''])(
+  'T1 resolves %s from the first queue page with one replace and keeps the default on refresh',
+  async (suffix) => {
+    const queue = deferred<Awaited<ReturnType<TeachRepository['listModerationQueue']>>>();
+    const router = createWorkspaceRouter(suffix, {
+      listModerationQueue: rs
+        .fn()
+        .mockImplementationOnce(() => queue.promise)
+        .mockResolvedValue(emptyWorkspaceQueue),
+    });
+    const changes: string[] = [];
+    const unsubscribe = router.history.subscribe(({ action }) => changes.push(action.type));
+    await router.load();
+    renderRouter(router, undefined, createRoutePortalHost());
+    expect(
+      within(screen.getByRole('tablist'))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent?.replace(/\s*\d+\+?$/, '')),
+    ).toEqual(['Скарги', 'Учасники', 'Коментарі', 'Програма']);
+    expect(screen.getByText('Завантажуємо чергу…')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Черга модерації' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Учасники' })).toBeNull();
+
+    await act(async () => queue.resolve(reportedWorkspaceQueue));
+    expect(await screen.findByText('Коментар до уроку')).toBeTruthy();
+    expect(workspaceTab('Скарги').getAttribute('aria-selected')).toBe('true');
+    expect(router.history.location.search).toBe('?tab=reports');
+    expect(changes).toEqual(['REPLACE']);
+
+    await act(async () => {
+      await router.options.context.queryClient.invalidateQueries({
+        queryKey: teachModerationQueueQueryKey(workspaceCourse),
+      });
+    });
+    expect(await screen.findByText('Відкритих скарг немає.')).toBeTruthy();
+    expect(changes).toEqual(['REPLACE']);
+    expect(workspaceTab('Скарги').getAttribute('aria-selected')).toBe('true');
+    unsubscribe();
+  },
+);
+
+test('T1 uses a cached empty page immediately and leaves the selection stable after revalidation', async () => {
+  const refresh = deferred<typeof reportedWorkspaceQueue>();
+  const router = createWorkspaceRouter('', { listModerationQueue: () => refresh.promise });
+  router.options.context.queryClient.setQueryData(teachModerationQueueQueryKey(workspaceCourse), {
+    pages: [emptyWorkspaceQueue.value],
+    pageParams: [undefined],
+  });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  expect(await screen.findByRole('heading', { name: 'Учасники' })).toBeTruthy();
+  expect(router.history.location.search).toBe('?tab=participants');
+  await act(async () => refresh.resolve(reportedWorkspaceQueue));
+  expect(workspaceTab('Учасники').getAttribute('aria-selected')).toBe('true');
+});
+
+test('T1 uses reports for a settled queue failure and exposes the retry', async () => {
+  const router = createWorkspaceRouter('', {
+    listModerationQueue: async () => ({ ok: false, error: { code: 'dependency_unavailable' } }),
+  });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const queue = await screen.findByRole('region', { name: 'Черга модерації' });
+  expect(within(queue).getByRole('alert')).toBeTruthy();
+  expect(within(queue).getByRole('button', { name: 'Спробувати ще раз' })).toBeTruthy();
+  expect(router.history.location.search).toBe('?tab=reports');
+});
+
+test.each(['reports', 'program'])(
+  'T1 selecting %s before settlement wins and uses replace',
+  async (tab) => {
+    const queue = deferred<typeof emptyWorkspaceQueue>();
+    const router = createWorkspaceRouter('', { listModerationQueue: () => queue.promise });
+    const changes: string[] = [];
+    const unsubscribe = router.history.subscribe(({ action }) => changes.push(action.type));
+    await router.load();
+    renderRouter(router, undefined, createRoutePortalHost());
+    const target = workspaceTab(tab === 'reports' ? 'Скарги' : 'Програма');
+    if (tab === 'reports') {
+      const keyboard = userEvent.setup();
+      expect(target.tabIndex).toBe(0);
+      target.focus();
+      await keyboard.keyboard('{Enter}');
+    } else {
+      await userEvent.click(target);
+    }
+    await waitFor(() => expect(target.getAttribute('aria-selected')).toBe('true'));
+    await act(async () => queue.resolve(emptyWorkspaceQueue));
+    expect(router.history.location.search).toBe(`?tab=${tab}`);
+    expect(changes).toEqual(['REPLACE']);
+    expect(screen.queryByRole('region', { name: 'Учасники' })).toBeNull();
+    unsubscribe();
+  },
+);
+
+test('T1 resolves another course independently and ignores a result from the course just left', async () => {
+  const queue = deferred<typeof reportedWorkspaceQueue>();
+  const router = createWorkspaceRouter('', {
+    listModerationQueue: (id) =>
+      id === workspaceCourse ? queue.promise : Promise.resolve(emptyWorkspaceQueue),
+  });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  expect(screen.getByText('Завантажуємо чергу…')).toBeTruthy();
+
+  await act(async () => {
+    await router.navigate({
+      to: '/teach/courses/$courseId',
+      params: { courseId: secondWorkspaceCourse },
+    });
+    queue.resolve(reportedWorkspaceQueue);
+  });
+  await waitFor(() =>
+    expect(router.history.location.href).toBe(
+      `/teach/courses/${secondWorkspaceCourse}?tab=participants`,
+    ),
+  );
+  expect(workspaceTab('Учасники').getAttribute('aria-selected')).toBe('true');
+});
+
+test('T1 unmounts an unsubmitted dialog on a committed search change and focuses the chosen tab', async () => {
+  const reportStudent = rs.fn<EnrollmentRepository['reportStudent']>();
+  const router = createWorkspaceRouter('?tab=participants', {}, { reportStudent });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await openParticipantReport();
+  await setWorkspaceTab(router, 'comments');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Учасники' })).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Коментарі курсу' }).getAttribute('tabindex')).toBe(
+    '-1',
+  );
+  await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Коментарі')));
+  expect(reportStudent).not.toHaveBeenCalled();
+});
+
+test.each(['success', 'failure', 'generic failure'])(
+  'T1 announces a detached report %s above the panels without stealing tab focus',
+  async (result) => {
+    const report = deferred<Awaited<ReturnType<EnrollmentRepository['reportStudent']>>>();
+    const router = createWorkspaceRouter(
+      '?tab=participants',
+      {},
+      {
+        reportStudent: () => report.promise,
+      },
+    );
+    await router.load();
+    renderRouter(router, undefined, createRoutePortalHost());
+    const dialog = await openParticipantReport();
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Причина для модерації');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+    await setWorkspaceTab(router, 'comments');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Коментарі')));
+    if (result !== 'success') {
+      await userEvent.click(workspaceTab('Учасники'));
+      expect(await screen.findByRole('heading', { name: 'Учасники' })).toBeTruthy();
+    }
+    const tab = workspaceTab(result === 'success' ? 'Коментарі' : 'Учасники');
+    await act(async () =>
+      report.resolve(
+        result === 'success'
+          ? { ok: true, value: undefined }
+          : {
+              ok: false,
+              error: {
+                code: result === 'failure' ? 'report_already_open' : 'dependency_unavailable',
+              },
+            },
+      ),
+    );
+    const message = await screen.findByText(
+      result === 'success'
+        ? 'Скаргу надіслано. Учасник: Марія.'
+        : result === 'failure'
+          ? 'Не вдалося надіслати скаргу. Учасник: Марія. Скарга вже на розгляді.'
+          : 'Не вдалося надіслати скаргу. Спробуйте ще раз. Учасник: Марія.',
+    );
+    expect(message.closest('.teach-write-outcomes')).toBeTruthy();
+    expect(document.activeElement).toBe(tab);
+  },
+);
+
+test.each(['success', 'failure'])(
+  'T1 announces a detached Unblock %s above the panels and keeps focus on the tab',
+  async (result) => {
+    const unblock = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+    const router = createWorkspaceRouter(
+      '?tab=participants',
+      {},
+      { unblock: () => unblock.promise },
+    );
+    await router.load();
+    renderRouter(router, undefined, createRoutePortalHost());
+    await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+    await userEvent.click(workspaceTab('Коментарі'));
+    await act(async () =>
+      unblock.resolve(
+        result === 'success'
+          ? { ok: true, value: undefined }
+          : { ok: false, error: { code: 'grant_transition_invalid' } },
+      ),
+    );
+    const message =
+      result === 'success'
+        ? await screen.findByText('Учасника розблоковано. Учасник: Марія.')
+        : await screen.findByRole('alert');
+    if (result === 'failure') {
+      expect(message.textContent).toBe(
+        'Не вдалося розблокувати учасника «Марія». Стан участі вже змінився. Оновіть і спробуйте ще раз.',
+      );
+    }
+    expect(message.closest('.teach-write-outcomes')).toBeTruthy();
+    expect(document.activeElement).toBe(workspaceTab('Коментарі'));
+  },
+);
+
+test('T1 focuses the queue heading when Dismiss removes its own row', async () => {
+  const dismiss = deferred<Awaited<ReturnType<TeachRepository['dismissReport']>>>();
+  let dismissed = false;
+  const router = createWorkspaceRouter('?tab=reports', {
+    listModerationQueue: async () => (dismissed ? emptyWorkspaceQueue : reportedWorkspaceQueue),
+    dismissReport: async () => {
+      const result = await dismiss.promise;
+      dismissed = result.ok;
+      return result;
+    },
+  });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await userEvent.click(await screen.findByRole('button', { name: /^Відхилити скарги · Марія/ }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Відхилити скарги' }),
+  );
+  await act(async () => dismiss.resolve({ ok: true, value: undefined }));
+  expect(await screen.findByText('Відкритих скарг немає.')).toBeTruthy();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Черга модерації' })),
+  );
+  expect(screen.queryByText(/^Скарги відхилено\./)).toBeNull();
+});
+
+test('T1 announces Remove after an unrelated refresh unmounts its origin', async () => {
+  const remove = deferred<Awaited<ReturnType<TeachRepository['removeComment']>>>();
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: rs
+        .fn()
+        .mockResolvedValueOnce(reportedWorkspaceQueue)
+        .mockResolvedValue(emptyWorkspaceQueue),
+      removeComment: () => remove.promise,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await userEvent.click(await screen.findByRole('button', { name: /^Прибрати коментар · Марія/ }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Прибрати коментар' }),
+  );
+  await act(async () => {
+    await router.options.context.queryClient.invalidateQueries({
+      queryKey: teachModerationQueueQueryKey(workspaceCourse),
+    });
+  });
+  expect(await screen.findByText('Відкритих скарг немає.')).toBeTruthy();
+  workspaceTab('Скарги').focus();
+  await act(async () => remove.resolve({ ok: true, value: undefined }));
+  expect(
+    (await screen.findByText('Матеріал прибрано. Автор: Марія.')).closest('.teach-write-outcomes'),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(workspaceTab('Скарги'));
+});
+
+test('T1 waits for an in-flight retry when there is an error and no cached page', async () => {
+  const retry = deferred<typeof emptyWorkspaceQueue>();
+  const router = createWorkspaceRouter('', {
+    listModerationQueue: rs
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: { code: 'dependency_unavailable' } })
+      .mockImplementation(() => retry.promise),
+  });
+  const { queryClient, teach } = router.options.context;
+  const options = teach.moderationQueue(workspaceCourse);
+  await expect(queryClient.fetchInfiniteQuery(options)).rejects.toThrow('dependency_unavailable');
+  const retrying = queryClient.fetchInfiniteQuery(options);
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  expect(screen.getByRole('tabpanel').textContent).toContain('Завантажуємо чергу…');
+  expect(router.history.location.search).toBe('');
+  await act(async () => {
+    retry.resolve(emptyWorkspaceQueue);
+    await retrying;
+  });
+  expect(await screen.findByRole('heading', { name: 'Учасники' })).toBeTruthy();
+  expect(router.history.location.search).toBe('?tab=participants');
+});
+
+test('T1 leaves the destination focus and messages alone when a pending report settles after departure', async () => {
+  const report = deferred<Awaited<ReturnType<EnrollmentRepository['reportStudent']>>>();
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      reportStudent: () => report.promise,
+    },
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const dialog = await openParticipantReport();
+  await userEvent.type(within(dialog).getByRole('textbox'), 'Причина');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+  await act(async () => {
+    await router.navigate({
+      to: '/teach/courses/$courseId',
+      params: { courseId: secondWorkspaceCourse },
+      search: { tab: 'comments' },
+    });
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const destination = await screen.findByRole('heading', { name: 'Коментарі курсу' });
+  destination.focus();
+  await act(async () => report.resolve({ ok: true, value: undefined }));
+  expect(screen.queryByText(/^Скаргу надіслано/)).toBeNull();
+  expect(document.activeElement).toBe(destination);
+});
+
+test('T1 reports success once above the roster when a refresh removes the originating dialog', async () => {
+  const report = deferred<Awaited<ReturnType<EnrollmentRepository['reportStudent']>>>();
+  let rowPresent = true;
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      roster: async () => ({
+        ok: true,
+        value: { entries: rowPresent ? [workspaceParticipant] : [], nextCursor: null },
+      }),
+      reportStudent: () => report.promise,
+    },
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const dialog = await openParticipantReport();
+  await userEvent.type(within(dialog).getByRole('textbox'), 'Причина');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+  rowPresent = false;
+  await act(async () => {
+    await router.options.context.queryClient.invalidateQueries({
+      queryKey: enrollmentRosterQueryKey(workspaceCourse),
+    });
+  });
+  expect(await screen.findByText('Поки немає учасників')).toBeTruthy();
+  const heading = screen.getByRole('heading', { name: 'Учасники', level: 2 });
+  heading.focus();
+  await act(async () => report.resolve({ ok: true, value: undefined }));
+  const status = await screen.findByText('Скаргу надіслано. Учасник: Марія.');
+  expect(status.closest('.teach-write-outcomes')).toBeTruthy();
+  expect(screen.getAllByText(/^Скаргу надіслано/)).toHaveLength(1);
+  expect(document.activeElement).toBe(heading);
+});
+
+test.each([
+  { role: 'instructor', status: 'published', back: '/teach', backLabel: 'Мої курси' },
+  { role: 'admin', status: 'draft', back: '/admin', backLabel: 'Курси' },
+  { role: 'instructor', status: 'archived', back: '/teach', backLabel: 'Мої курси' },
+] as const)(
+  'T1 names the $status course and provides the $role return link',
+  async ({ role, status, back, backLabel }) => {
+    const detail = { ...adminTree(user('instructor')), status };
+    const router = createWorkspaceRouter('?tab=program', {}, {}, role, detail);
+    await router.load();
+    renderRouter(router);
+    const heading = await screen.findByRole('heading', { name: detail.title, level: 1 });
+    expect(heading.parentElement?.textContent).toContain('Робоче місце викладача');
+    expect(document.title).toBe(`${detail.title} — Робоче місце викладача — CourseForge`);
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('link', { name: backLabel }).getAttribute('href')).toBe(back);
+    const nav = screen.getByRole('navigation', { name: 'Кабінет викладача' });
+    expect(within(nav).getByRole('link', { name: 'Мої курси' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    const publicLink = within(main).queryByRole('link', { name: 'Відкрити сторінку курсу' });
+    if (status === 'published') {
+      expect(publicLink?.getAttribute('href')).toBe(`/courses/${detail.slug}`);
+    } else {
+      expect(publicLink).toBeNull();
+    }
+  },
+);
+
+test('T1 reports loaded row counts and exact lesson and fully loaded blocked counts', async () => {
+  const rosterNext = deferred<Awaited<ReturnType<EnrollmentRepository['roster']>>>();
+  const detail = {
+    ...adminTree(user('instructor')),
+    studentCount: 99,
+    modules: [
+      {
+        id: asBrandedId('20000000-0000-4000-8000-000000000001', 'module'),
+        title: 'Модуль',
+        lessons: [
+          {
+            id: asBrandedId('30000000-0000-4000-8000-000000000001', 'lesson'),
+            title: 'Основи',
+            isPreview: false,
+          },
+          {
+            id: asBrandedId('30000000-0000-4000-8000-000000000002', 'lesson'),
+            title: 'Далі',
+            isPreview: false,
+          },
+        ],
+      },
+    ],
+  };
+  const removed = { ...reportedComment.comment, id: 'c2', removed: true, body: null };
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {
+      listModerationQueue: async () => ({
+        ok: true,
+        value: { items: [{ ...reportedComment, openReports: 9 }], nextCursor: 'reports-next' },
+      }),
+      listCourseComments: async () => ({
+        ok: true,
+        value: { comments: [removed], nextCursor: 'comments-next' },
+      }),
+    },
+    {
+      roster: async (_id, cursor) =>
+        cursor
+          ? rosterNext.promise
+          : { ok: true, value: { entries: [workspaceParticipant], nextCursor: 'roster-next' } },
+    },
+    'instructor',
+    detail,
+  );
+  await router.load();
+  renderRouter(router);
+  const strip = await screen.findByRole('group', { name: 'Стан курсу' });
+  const value = (label: string) =>
+    within(strip).getByText(label).querySelector('strong')?.textContent;
+  await waitFor(() => expect(value('матеріал зі скаргами')).toBe('1+'));
+  expect(value('учасник')).toBe('1+');
+  expect(within(strip).queryByText(/^заблокован/)).toBeNull();
+  expect(value('уроки')).toBe('2');
+  expect(value('коментар')).toBe('1+');
+  expect(workspaceTab('Скарги').textContent).toMatch(/1\+$/);
+  expect(workspaceTab('Учасники').textContent).toMatch(/1\+$/);
+  expect(workspaceTab('Коментарі').textContent).toMatch(/1\+$/);
+  expect(workspaceTab('Програма').textContent).toMatch(/2$/);
+
+  const participants = within(screen.getByRole('region', { name: 'Учасники' }));
+  expect(participants.getByText(/Дата запису:/)).toBeTruthy();
+  await userEvent.click(participants.getByRole('button', { name: 'Показати ще' }));
+  await act(async () =>
+    rosterNext.resolve({
+      ok: true,
+      value: {
+        entries: [{ ...workspaceParticipant, userId: 'another', state: 'active' }],
+        nextCursor: null,
+      },
+    }),
+  );
+  await waitFor(() => expect(value('учасники')).toBe('2'));
+  expect(value('заблокований')).toBe('1');
+  expect(workspaceTab('Учасники').textContent).toMatch(/2$/);
+});
+
+test.each([
+  {
+    language: 'uk',
+    count: 1,
+    group: 'Стан курсу',
+    labels: ['матеріал зі скаргами', 'учасник', 'заблокований', 'урок', 'коментар'],
+  },
+  {
+    language: 'uk',
+    count: 5,
+    group: 'Стан курсу',
+    labels: ['матеріалів зі скаргами', 'учасників', 'заблокованих', 'уроків', 'коментарів'],
+  },
+  {
+    language: 'en',
+    count: 1,
+    group: 'Course overview',
+    labels: ['reported item', 'participant', 'blocked participant', 'lesson', 'comment'],
+  },
+  {
+    language: 'en',
+    count: 5,
+    group: 'Course overview',
+    labels: ['reported items', 'participants', 'blocked participants', 'lessons', 'comments'],
+  },
+] as const)(
+  'T1 inflects $language summary labels for $count loaded rows',
+  async ({ language, count, group, labels }) => {
+    const router = createWorkspaceRouter(
+      '?tab=participants',
+      {
+        listModerationQueue: async () => ({
+          ok: true,
+          value: {
+            items: Array.from({ length: count }, (_, index) => ({
+              ...reportedComment,
+              comment: { ...reportedComment.comment, id: `report-${index}` },
+            })),
+            nextCursor: 'reports-next',
+          },
+        }),
+        listCourseComments: async () => ({
+          ok: true,
+          value: {
+            comments: Array.from({ length: count }, (_, index) => ({
+              ...reportedComment.comment,
+              id: `comment-${index}`,
+            })),
+            nextCursor: 'comments-next',
+          },
+        }),
+      },
+      {
+        roster: async () => ({
+          ok: true,
+          value: {
+            entries: Array.from({ length: count }, (_, index) => ({
+              ...workspaceParticipant,
+              userId: `participant-${index}`,
+              state: 'blocked',
+            })),
+            nextCursor: null,
+          },
+        }),
+      },
+      'instructor',
+      {
+        ...adminTree(user('instructor')),
+        modules: [
+          {
+            id: asBrandedId('20000000-0000-4000-8000-000000000001', 'module'),
+            title: 'Module',
+            lessons: Array.from({ length: count }, (_, index) => ({
+              id: asBrandedId(`30000000-0000-4000-8000-00000000000${index + 1}`, 'lesson'),
+              title: `Lesson ${index + 1}`,
+              isPreview: false,
+            })),
+          },
+        ],
+      },
+      language,
+    );
+    await router.load();
+    renderRouter(router);
+    const strip = within(await screen.findByRole('group', { name: group }));
+    await waitFor(() =>
+      expect(
+        labels.map((label) => strip.getByText(label).querySelector('strong')?.textContent),
+      ).toEqual([`${count}+`, String(count), String(count), String(count), `${count}+`]),
+    );
+  },
+);
+
+test('T1 comments keep full content, removed placeholders and focus across a failed next page', async () => {
+  const first = deferred<Awaited<ReturnType<TeachRepository['listCourseComments']>>>();
+  const next = deferred<Awaited<ReturnType<TeachRepository['listCourseComments']>>>();
+  const detail = adminTree(user('instructor'));
+  const body = 'Повний текст коментаря. '.repeat(12).trim();
+  const comment = { ...reportedComment.comment, body, positionMs: 65000 };
+  const removed = { ...comment, id: 'removed', body: null, positionMs: null, removed: true };
+  const initialPage = {
+    comments: Array.from({ length: 4 }, (_, index) => ({
+      ...comment,
+      id: `initial-${index}`,
+      body: index === 0 ? body : `Коментар ${index}`,
+    })),
+    nextCursor: 'more',
+  };
+  const listCourseComments = rs
+    .fn<TeachRepository['listCourseComments']>()
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => next.promise)
+    .mockResolvedValueOnce({ ok: true, value: { comments: [removed], nextCursor: null } });
+  const router = createWorkspaceRouter(
+    '?tab=comments',
+    { listCourseComments },
+    {},
+    'instructor',
+    detail,
+  );
+  await router.load();
+  renderRouter(router);
+  const comments = within(await screen.findByRole('region', { name: 'Коментарі курсу' }));
+  expect(comments.getByText('Завантажуємо коментарі…')).toBeTruthy();
+  expect(workspaceTab('Коментарі').textContent).toBe('Коментарі');
+
+  await act(async () => first.resolve({ ok: true, value: initialPage }));
+  const [firstComment] = await comments.findAllByRole('listitem');
+  if (!firstComment) throw new Error('Missing first comment row');
+  const firstRow = within(firstComment);
+  expect(firstRow.getByText('Марія')).toBeTruthy();
+  expect(firstRow.getByText(body)).toBeTruthy();
+  expect(firstRow.getByRole('link', { name: 'Основи · Відкрити урок' }).getAttribute('href')).toBe(
+    `/learn/${detail.slug}/${comment.lessonId}`,
+  );
+  expect(firstRow.getByText('01:05 у відео').getAttribute('datetime')).toBe('PT65S');
+  expect(firstRow.getByText(/01\.12\.2026/).getAttribute('datetime')).toBe(comment.createdAt);
+  const more = comments.getByRole('button', { name: 'Показати ще' });
+  await userEvent.click(more);
+  expect(document.activeElement).toBe(more);
+  await act(async () => next.resolve({ ok: false, error: { code: 'dependency_unavailable' } }));
+  expect(await comments.findByRole('alert')).toBeTruthy();
+  expect(comments.getAllByRole('listitem')).toHaveLength(4);
+  expect(comments.queryByRole('button', { name: 'Спробувати ще раз' })).toBeNull();
+  expect(workspaceTab('Коментарі').textContent).toBe('Коментарі');
+  expect(document.activeElement).toBe(more);
+
+  await userEvent.click(more);
+  await waitFor(() => expect(comments.getAllByRole('listitem')).toHaveLength(5));
+  const lastRow = comments.getAllByRole('listitem')[4];
+  expect(lastRow?.textContent).toMatch(/Коментар видалено/);
+  expect(document.activeElement).toBe(lastRow);
+  expect(workspaceTab('Коментарі').textContent).toMatch(/5$/);
+  expect(listCourseComments.mock.calls.map(([, cursor]) => cursor)).toEqual([
+    undefined,
+    'more',
+    'more',
+  ]);
+});
+
+test('T1 offers a first-page comment retry and uses one empty treatment in every panel', async () => {
+  let available = false;
+  const listCourseComments: TeachRepository['listCourseComments'] = async () =>
+    available
+      ? { ok: true, value: { comments: [], nextCursor: null } }
+      : { ok: false, error: { code: 'dependency_unavailable' } };
+  const router = createWorkspaceRouter(
+    '?tab=comments',
+    { listCourseComments },
+    {
+      roster: async () => ({ ok: true, value: { entries: [], nextCursor: null } }),
+    },
+    'instructor',
+    adminTree(user('instructor')),
+  );
+  await router.load();
+  renderRouter(router);
+  const comments = within(await screen.findByRole('region', { name: 'Коментарі курсу' }));
+  const retry = await comments.findByRole('button', { name: 'Спробувати ще раз' });
+  expect(comments.getByRole('alert')).toBeTruthy();
+  available = true;
+  await userEvent.click(retry);
+  for (const [tab, message] of [
+    ['comments', 'Коментарів у курсі ще немає.'],
+    ['reports', 'Відкритих скарг немає.'],
+    ['participants', 'Поки немає учасників'],
+    ['program', 'Уроків ще немає.'],
+  ] as const) {
+    await setWorkspaceTab(router, tab);
+    expect(await screen.findByText(message, { selector: '.teach-panel-empty' })).toBeTruthy();
+  }
+});
+
+test('T1 moves focus from a tab on history changes and leaves a mounted link focused', async () => {
+  const router = createWorkspaceRouter('?tab=reports');
+  await router.load();
+  renderRouter(router);
+  await act(async () => router.history.push(`${workspacePath}?tab=comments`));
+  workspaceTab('Коментарі').focus();
+  await act(async () => router.history.back());
+  await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Скарги')));
+  await act(async () => router.history.forward());
+  await waitFor(() => expect(document.activeElement).toBe(workspaceTab('Коментарі')));
+  const back = within(screen.getByRole('main')).getByRole('link', { name: 'Мої курси' });
+  back.focus();
+  await setWorkspaceTab(router, 'program');
+  expect(document.activeElement).toBe(back);
+});
+
+test('T1 keeps each pending write result, closes a notice with focus, and clears old notices at the next write', async () => {
+  type Result = Awaited<ReturnType<EnrollmentRepository['unblock']>>;
+  const first = deferred<Result>();
+  const second = deferred<Result>();
+  const third = deferred<Result>();
+  const unblock = rs
+    .fn<EnrollmentRepository['unblock']>()
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => second.promise)
+    .mockImplementationOnce(() => third.promise);
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      roster: async () => ({
+        ok: true,
+        value: {
+          entries: [
+            workspaceParticipant,
+            { ...workspaceParticipant, userId: 'second', displayName: 'Ivan Koval' },
+          ],
+          nextCursor: null,
+        },
+      }),
+      unblock,
+    },
+    'instructor',
+    undefined,
+    'en',
+  );
+  await router.load();
+  renderRouter(router);
+  const press = async (name: string) =>
+    userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Unblock · ${name}`) }));
+  await press('Марія');
+  await press('Ivan Koval');
+  await setWorkspaceTab(router, 'program');
+  await act(async () => first.resolve({ ok: true, value: undefined }));
+  await act(async () => second.resolve({ ok: false, error: { code: 'dependency_unavailable' } }));
+  const success = await screen.findByText('Марія was unblocked.');
+  const failure = await screen.findByText(/^Could not unblock participant Ivan Koval\. /);
+  const close = screen.getByRole('button', { name: 'Close message: Марія was unblocked.' });
+  close.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(success.isConnected).toBe(false);
+  expect(document.activeElement).toBe(workspaceTab('Program'));
+  expect(failure.isConnected).toBe(true);
+
+  await setWorkspaceTab(router, 'participants');
+  await press('Марія');
+  expect(failure.isConnected).toBe(false);
+  await setWorkspaceTab(router, 'program');
+  await act(async () => third.resolve({ ok: true, value: undefined }));
+  expect(await screen.findByText('Марія was unblocked.')).toBeTruthy();
+  expect(unblock).toHaveBeenCalledTimes(3);
+});
+
+test.each(['success', 'failure'] as const)(
+  'T1 keeps a report %s when a held departure is superseded',
+  async (outcome) => {
+    type Result = Awaited<ReturnType<EnrollmentRepository['reportStudent']>>;
+    const first = deferred<Result>();
+    const destination = deferred<Awaited<ReturnType<TeachRepository['listLearners']>>>();
+    const listLearners = rs.fn(() => destination.promise);
+    const reportStudent = rs
+      .fn<EnrollmentRepository['reportStudent']>()
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValue({ ok: true, value: undefined });
+    const router = createWorkspaceRouter('?tab=participants', { listLearners }, { reportStudent });
+    router.update({ ...router.options, defaultPendingMs: Infinity });
+    await router.load();
+    renderRouter(router, undefined, createRoutePortalHost());
+    const dialog = await openParticipantReport();
+    const reason = within(dialog).getByRole('textbox');
+    const submit = (current: HTMLElement) =>
+      userEvent.click(within(current).getByRole('button', { name: 'Надіслати скаргу' }));
+    await userEvent.type(reason, 'Перша причина');
+    await submit(dialog);
+    expect(reportStudent).toHaveBeenCalledTimes(1);
+
+    try {
+      await act(async () => router.history.push('/teach/learners'));
+      await waitFor(() => expect(listLearners).toHaveBeenCalledTimes(1));
+      expect(router.history.location.pathname).toBe('/teach/learners');
+      expect(dialog.isConnected).toBe(true);
+      await act(async () =>
+        first.resolve(
+          outcome === 'success'
+            ? { ok: true, value: undefined }
+            : { ok: false, error: { code: 'report_already_open' } },
+        ),
+      );
+      await act(async () => router.history.back());
+      await waitFor(() =>
+        expect(router.state.resolvedLocation?.href).toBe(`${workspacePath}?tab=participants`),
+      );
+
+      if (outcome === 'success') {
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(await screen.findByText('Скаргу надіслано')).toBeTruthy();
+        const next = await openParticipantReport();
+        await userEvent.type(within(next).getByRole('textbox'), 'Друга причина');
+        await submit(next);
+      } else {
+        expect(screen.getByRole('dialog')).toBe(dialog);
+        expect((await within(dialog).findByRole('alert')).textContent).toBe(
+          'Скарга вже на розгляді.',
+        );
+        expect(reason).toHaveProperty('value', 'Перша причина');
+        await submit(dialog);
+      }
+      expect(reportStudent).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally {
+      await act(async () =>
+        destination.resolve({ ok: true, value: { entries: [], nextCursor: null } }),
+      );
+    }
+  },
+);
+
+test('T1 can write from a trailing-slash client history entry', async () => {
+  const unblock = rs
+    .fn<EnrollmentRepository['unblock']>()
+    .mockResolvedValue({ ok: true, value: undefined });
+  const router = createWorkspaceRouter('?tab=participants', {}, { unblock });
+  await router.load();
+  renderRouter(router);
+  await act(async () => router.history.push(`${workspacePath}/?tab=participants`));
+  expect(router.history.location.pathname).toBe(`${workspacePath}/`);
+  await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+  const sends = unblock.mock.calls.length;
+  await userEvent.click(workspaceTab('Коментарі'));
+  expect({
+    sends,
+    selection: workspaceTab('Коментарі').getAttribute('aria-selected'),
+  }).toEqual({ sends: 1, selection: 'true' });
+});
+
+test('T1 resumes the default tab when Back supersedes a held Teach departure', async () => {
+  const queue = deferred<typeof emptyWorkspaceQueue>();
+  const destination = deferred<Awaited<ReturnType<TeachRepository['listLearners']>>>();
+  const listLearners = rs.fn(() => destination.promise);
+  const router = createWorkspaceRouter('/', {
+    listLearners,
+    listModerationQueue: () => queue.promise,
+  });
+  router.update({ ...router.options, defaultPendingMs: Infinity });
+  await router.load();
+  renderRouter(router);
+  const tab = workspaceTab('Учасники');
+  try {
+    await act(async () => router.history.push('/teach/learners'));
+    await waitFor(() => expect(listLearners).toHaveBeenCalledTimes(1));
+    await act(async () => queue.resolve(emptyWorkspaceQueue));
+    expect(router.history.location.pathname).toBe('/teach/learners');
+    expect(tab.isConnected).toBe(true);
+
+    await act(async () => router.history.back());
+    expect(await screen.findByRole('region', { name: 'Учасники' })).toBeTruthy();
+    expect(router.history.location.search).toBe('?tab=participants');
+    expect(workspaceTab('Учасники')).toBe(tab);
+  } finally {
+    await act(async () =>
+      destination.resolve({ ok: true, value: { entries: [], nextCursor: null } }),
+    );
+  }
+});
+
+test('T1 keeps the same participant Unblock pending across a tab remount', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+  const unblock = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter('?tab=participants', {}, { unblock });
+  await router.load();
+  renderRouter(router);
+  const button = () => screen.getByRole('button', { name: /^Розблокувати · Марія/ });
+  await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'participants');
+  await userEvent.click(button());
+  expect(unblock).toHaveBeenCalledTimes(1);
+  button().focus();
+  expect(document.activeElement).toBe(button());
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 keeps concurrent Unblocks pending independently in the visible roster', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+  const unblock = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      unblock,
+      roster: async () => ({
+        ok: true,
+        value: {
+          entries: [
+            workspaceParticipant,
+            { ...workspaceParticipant, userId: 'another', displayName: 'Іван' },
+          ],
+          nextCursor: null,
+        },
+      }),
+    },
+  );
+  await router.load();
+  renderRouter(router);
+  const first = await screen.findByRole('button', { name: /^Розблокувати · Марія/ });
+  await userEvent.click(first);
+  await userEvent.click(screen.getByRole('button', { name: /^Розблокувати · Іван/ }));
+  await userEvent.click(first);
+  expect(unblock).toHaveBeenCalledTimes(2);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 keeps a participant Report pending when its dialog and tab remount', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['reportStudent']>>>();
+  const reportStudent = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter('?tab=participants', {}, { reportStudent });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const submit = async (dialog: HTMLElement) => {
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Спам');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+  };
+  await submit(await openParticipantReport());
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'participants');
+  const trigger = screen.getByRole('button', { name: /^Поскаржитися · Марія/ });
+  await userEvent.click(trigger);
+  const reopened = screen.queryByRole('dialog');
+  if (reopened) await submit(reopened);
+  expect(reportStudent).toHaveBeenCalledTimes(1);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 announces a Block conflict after a refresh replaces its dialog but keeps the row', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['block']>>>();
+  let blocked = false;
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      block: () => held.promise,
+      roster: async () => ({
+        ok: true,
+        value: {
+          entries: [{ ...workspaceParticipant, state: blocked ? 'blocked' : 'active' }],
+          nextCursor: null,
+        },
+      }),
+    },
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const trigger = await screen.findByRole('button', { name: /^Заблокувати · Марія/ });
+  const row = trigger.closest('li');
+  await userEvent.click(trigger);
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Заблокувати' }),
+  );
+  blocked = true;
+  await act(async () =>
+    router.options.context.queryClient.invalidateQueries({
+      queryKey: enrollmentRosterQueryKey(workspaceCourse),
+    }),
+  );
+  expect(await screen.findByRole('button', { name: /^Розблокувати · Марія/ })).toBeTruthy();
+  expect(row?.isConnected).toBe(true);
+  workspaceTab('Учасники').focus();
+  await act(async () => held.resolve({ ok: false, error: { code: 'membership_conflict' } }));
+  expect((await screen.findByRole('alert')).closest('.teach-write-outcomes')).toBeTruthy();
+  expect(document.activeElement).toBe(workspaceTab('Учасники'));
+});
+
+test.each(['another actor', 'another role'])(
+  'T1 drops the previous result on the same course for %s',
+  async (change) => {
+    const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+    const router = createWorkspaceRouter(
+      '?tab=participants',
+      {},
+      { unblock: () => held.promise },
+      'admin',
+    );
+    await router.load();
+    renderRouter(router);
+    await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+    await setWorkspaceTab(router, 'comments');
+    const next =
+      change === 'another role'
+        ? { ...user('admin'), role: 'instructor' as const }
+        : { ...user('admin'), id: '40000000-0000-4000-8000-000000000009' };
+    answerWith(next);
+    await act(async () => {
+      router.options.context.queryClient.setQueryData(sessionQueryKey, next);
+      await router.invalidate({ sync: true });
+    });
+    await act(async () => held.resolve({ ok: true, value: undefined }));
+    await waitFor(() => expect(router.options.context.queryClient.isMutating()).toBe(0));
+    expect(screen.queryByText('Учасника розблоковано. Учасник: Марія.')).toBeNull();
+  },
+);
+
+test('T1 announces Dismiss when another refresh removes its origin after the API succeeds', async () => {
+  const heldRefresh = deferred<typeof emptyWorkspaceQueue>();
+  const listModerationQueue = rs
+    .fn<TeachRepository['listModerationQueue']>()
+    .mockResolvedValueOnce(reportedWorkspaceQueue)
+    .mockImplementationOnce(() => heldRefresh.promise)
+    .mockResolvedValue(emptyWorkspaceQueue);
+  const router = createWorkspaceRouter('?tab=reports', {
+    listModerationQueue,
+    dismissReport: async () => ({ ok: true, value: undefined }),
+  });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await userEvent.click(await screen.findByRole('button', { name: /^Відхилити скарги · Марія/ }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Відхилити скарги' }),
+  );
+  await waitFor(() => expect(listModerationQueue).toHaveBeenCalledTimes(2));
+  await act(async () =>
+    router.options.context.queryClient.invalidateQueries({
+      queryKey: teachModerationQueueQueryKey(workspaceCourse),
+    }),
+  );
+  expect(await screen.findByText('Відкритих скарг немає.')).toBeTruthy();
+  await act(async () => heldRefresh.resolve(emptyWorkspaceQueue));
+  expect(
+    (await screen.findByText('Скарги відхилено. Автор матеріалу: Марія.')).closest(
+      '.teach-write-outcomes',
+    ),
+  ).toBeTruthy();
+});
+
+const reportedReview = {
+  kind: 'review',
+  openReports: 1,
+  authorBlocked: false,
+  comment: null,
+  review: {
+    id: 'r1',
+    authorDisplayName: 'Олена',
+    stars: 2,
+    body: 'Відгук на уроки',
+    completedLessons: 1,
+    totalLessons: 4,
+    createdAt: '2026-12-01T00:00:00Z',
+    editedAt: null,
+  },
+} satisfies ModerationQueueItem;
+
+test.each([
+  { item: reportedComment, label: 'Відхилити скарги', action: 'dismissReport' },
+  { item: reportedComment, label: 'Прибрати коментар', action: 'removeComment' },
+  { item: reportedReview, label: 'Відхилити скаргу', action: 'dismissReviewReport' },
+  { item: reportedReview, label: 'Прибрати відгук', action: 'removeReview' },
+  { item: reportedComment, label: 'Заблокувати автора', action: 'blockAuthor' },
+  { item: reportedReview, label: 'Заблокувати автора', action: 'blockAuthor' },
+  {
+    item: { ...reportedComment, authorBlocked: true },
+    label: 'Розблокувати автора',
+    action: 'unblockAuthor',
+  },
+  {
+    item: { ...reportedReview, authorBlocked: true },
+    label: 'Розблокувати автора',
+    action: 'unblockAuthor',
+  },
+])('T1 keeps $item.kind $action pending on return to Reports', async ({ item, label, action }) => {
+  const held = deferred<{ ok: true; value: undefined }>();
+  const write = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: async () => ({ ok: true, value: { items: [item], nextCursor: null } }),
+      [action]: write,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  async function tryWrite() {
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${label} · `) }));
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: label }));
+  }
+  await tryWrite();
+  expect(write).toHaveBeenCalledTimes(1);
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'reports');
+  await tryWrite();
+  expect(write).toHaveBeenCalledTimes(1);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 drops a pending review removal when the admin becomes an instructor', async () => {
+  const held = deferred<Awaited<ReturnType<TeachRepository['removeReview']>>>();
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: async () => ({
+        ok: true,
+        value: { items: [reportedReview], nextCursor: null },
+      }),
+      removeReview: () => held.promise,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await userEvent.click(await screen.findByRole('button', { name: /^Прибрати відгук · / }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Прибрати відгук' }),
+  );
+  const next = { ...user('admin'), role: 'instructor' as const };
+  answerWith(next);
+  await act(async () => {
+    router.options.context.queryClient.setQueryData(sessionQueryKey, next);
+    await router.invalidate({ sync: true });
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('Відгук на уроки')).toBeTruthy();
+  await act(async () => held.resolve({ ok: false, error: { code: 'review_not_found' } }));
+  await waitFor(() => expect(router.options.context.queryClient.isMutating()).toBe(0));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('T1 keeps a participant Block pending when its confirmation remounts', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['block']>>>();
+  const block = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      roster: async () => ({
+        ok: true,
+        value: { entries: [{ ...workspaceParticipant, state: 'active' }], nextCursor: null },
+      }),
+      block,
+    },
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  async function tryBlock() {
+    await userEvent.click(await screen.findByRole('button', { name: /^Заблокувати · Марія/ }));
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: 'Заблокувати' }));
+  }
+  await tryBlock();
+  expect(block).toHaveBeenCalledTimes(1);
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'participants');
+  await tryBlock();
+  expect(block).toHaveBeenCalledTimes(1);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 keeps concurrent author Unblocks pending on both queue rows', async () => {
+  const held = deferred<{ ok: true; value: undefined }>();
+  const unblockAuthor = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter('?tab=reports', {
+    listModerationQueue: async () => ({
+      ok: true,
+      value: {
+        items: [
+          { ...reportedComment, authorBlocked: true },
+          { ...reportedReview, authorBlocked: true },
+        ],
+        nextCursor: null,
+      },
+    }),
+    unblockAuthor,
+  });
+  await router.load();
+  renderRouter(router);
+  const comment = await screen.findByRole('button', { name: /^Розблокувати автора · Марія/ });
+  const review = screen.getByRole('button', { name: /^Розблокувати автора · Олена/ });
+  await userEvent.click(comment);
+  await userEvent.click(review);
+  await userEvent.click(comment);
+  expect(unblockAuthor).toHaveBeenCalledTimes(2);
+  expect(comment.hasAttribute('disabled')).toBe(false);
+  expect(review.hasAttribute('disabled')).toBe(false);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test.each([
+  { action: 'dismissReport', label: 'Відхилити скарги' },
+  { action: 'removeComment', label: 'Прибрати коментар' },
+])('T1 allows $action on a second target while the first is pending', async ({ action, label }) => {
+  const held = deferred<{ ok: true; value: undefined }>();
+  const write = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: async () => ({
+        ok: true,
+        value: {
+          items: [
+            reportedComment,
+            {
+              ...reportedComment,
+              comment: { ...reportedComment.comment, id: 'c2', author: { displayName: 'Іван' } },
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+      [action]: write,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  async function tryWrite(name: string) {
+    await userEvent.click(
+      await screen.findByRole('button', { name: new RegExp(`^${label} · ${name}`) }),
+    );
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: label }));
+  }
+  await tryWrite('Марія');
+  expect(write).toHaveBeenCalledTimes(1);
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'reports');
+  await tryWrite('Іван');
+  expect(write).toHaveBeenCalledTimes(2);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 ignores a pending Unblock result after signing out of the course workspace', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+  const router = createWorkspaceRouter('?tab=participants', {}, { unblock: () => held.promise });
+  server.use(
+    http.post(logoutUrl, () => {
+      answerWith(null);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await router.load();
+  renderRouter(router);
+  await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Вийти' }));
+  await waitFor(() => expect(router.state.location.href).toBe('/courses'));
+  const destination = await screen.findByRole('heading', { level: 1 });
+  destination.setAttribute('tabindex', '-1');
+  destination.focus();
+  await act(async () => held.resolve({ ok: false, error: { code: 'grant_transition_invalid' } }));
+  await waitFor(() => expect(router.options.context.queryClient.isMutating()).toBe(0));
+  expect(screen.queryByText(/^Не вдалося розблокувати учасника/)).toBeNull();
+  expect(document.activeElement).toBe(destination);
 });

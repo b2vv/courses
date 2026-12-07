@@ -12,4 +12,4 @@ export type { EnrollmentRepository } from './ports/EnrollmentRepository';
 export { createApiEnrollmentRepository } from './adapters/enrollment-repository';
 
 // UI.
-export { ReportDialog } from './ui/ReportDialog';
+export { ReportDialog, reportErrorTranslationKey } from './ui/ReportDialog';

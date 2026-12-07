@@ -12,7 +12,7 @@ import { CommentModerationRow } from './CommentModerationRow';
 test('confirms a queued comment, and cancel restores focus without removing it', async () => {
   const remove = rs.fn(async () => {});
   renderRow(remove);
-  const trigger = screen.getByRole('button', { name: 'Прибрати коментар' });
+  const trigger = screen.getByRole('button', { name: /^Прибрати коментар · Марія/ });
   const dialog = () => screen.getByRole('dialog', { name: 'Прибрати коментар?' });
   await userEvent.click(trigger);
   expect(dialog().textContent).toContain('Марія');
@@ -32,7 +32,7 @@ test('blocks a comment author only after confirmation and restores focus on canc
   });
   const { refresh, heading } = renderRow(undefined, block);
   const browser = userEvent.setup();
-  const trigger = screen.getByRole('button', { name: 'Заблокувати автора' });
+  const trigger = screen.getByRole('button', { name: /^Заблокувати автора · Марія/ });
   const dialog = () =>
     screen.getByRole('dialog', { name: 'Заблокувати автора «Марія» в обговореннях курсу?' });
 
@@ -53,7 +53,7 @@ test('blocks a comment author only after confirmation and restores focus on canc
   expect(document.activeElement).toBe(confirm);
   await browser.keyboard('{Enter}');
   expect(block).toHaveBeenCalledTimes(1);
-  expect(await screen.findByRole('button', { name: 'Розблокувати автора' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /^Розблокувати автора · Марія/ })).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(heading.current));
 });
 
@@ -61,7 +61,7 @@ test('keyboard Unblock keeps focus on the comment author action after refresh', 
   const browser = userEvent.setup();
   const unblock = rs.fn();
   const { refresh } = renderRow(undefined, undefined, true, unblock);
-  const trigger = screen.getByRole('button', { name: 'Розблокувати автора' });
+  const trigger = screen.getByRole('button', { name: /^Розблокувати автора · Марія/ });
   await browser.tab();
   await browser.tab();
   await browser.tab();
@@ -72,7 +72,7 @@ test('keyboard Unblock keeps focus on the comment author action after refresh', 
   expect(document.activeElement).toBe(trigger);
 
   refresh(false);
-  const block = screen.getByRole('button', { name: 'Заблокувати автора' });
+  const block = screen.getByRole('button', { name: /^Заблокувати автора · Марія/ });
   await waitFor(() => expect(document.activeElement).toBe(block));
 });
 
@@ -82,6 +82,7 @@ function renderRow(
   initiallyBlocked = false,
   unblock = rs.fn(),
   onDismiss = rs.fn(async () => {}),
+  body = 'Коментар до уроку',
 ) {
   const heading = createRef<HTMLHeadingElement>();
   const view = (authorBlocked: boolean, dismissed = false, busy = false) => (
@@ -103,13 +104,14 @@ function renderRow(
                 lessonTitle: 'Основи',
                 parentId: null,
                 author: { displayName: 'Марія' },
-                body: 'Коментар до уроку',
+                body,
                 positionMs: null,
                 createdAt: '2026-12-01T00:00:00Z',
                 editedAt: null,
                 removed: false,
               },
             }}
+            {...(body.length > 120 ? { courseSlug: 'course' } : {})}
             busy={busy}
             authorPending={false}
             onDismiss={onDismiss}
@@ -147,7 +149,7 @@ test('S4d dismisses a comment report from the keyboard and focuses the refreshed
   });
   const row = renderRow(undefined, undefined, false, undefined, onDismiss);
   const label = 'Відхилити скарги';
-  const trigger = screen.getByRole('button', { name: label });
+  const trigger = screen.getByRole('button', { name: new RegExp(`^${label} · Марія`) });
   await openConfirmationWithKeyboard(user, trigger, 'Скасувати');
   await user.keyboard('{Escape}');
   await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -168,4 +170,25 @@ test('S4d dismisses a comment report from the keyboard and focuses the refreshed
   expect(onDismiss).toHaveBeenCalledTimes(2);
   expect(screen.queryByText('Коментар до уроку')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(row.heading.current));
+});
+
+test('shows the full queued comment and links to its lesson', () => {
+  const body = `Коментар ${'довгий '.repeat(35)}кінець`;
+  renderRow(undefined, undefined, false, undefined, undefined, body);
+  const row = within(screen.getByRole('listitem'));
+  expect(row.getByText(body)).toBeTruthy();
+  const lesson = row.getByRole('link', { name: 'Основи · Відкрити урок' });
+  expect(lesson.textContent).toBe('Основи');
+  expect(lesson.getAttribute('href')).toBe('/learn/course/l1');
+});
+
+test('shows comment metadata and adds the blocked-author pill on refresh', () => {
+  const { refresh } = renderRow();
+  const row = within(screen.getByRole('listitem'));
+  expect(row.getByText('Коментар')).toBeTruthy();
+  expect(row.getByText('Скарг: 1').classList.contains('ui-pill--warning')).toBe(true);
+  expect(row.getByText(/^\d{2}\.\d{2}\.\d{4},? \d{2}:\d{2}$/).tagName).toBe('TIME');
+  expect(row.queryByText('Автор заблокований')).toBeNull();
+  refresh(true);
+  expect(row.getByText('Автор заблокований').classList.contains('ui-pill--danger')).toBe(true);
 });

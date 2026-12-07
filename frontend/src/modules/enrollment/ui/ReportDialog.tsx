@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EnrollmentErrorCode } from '../domain/enrollment';
 import { Button, Dialog, TextArea } from '../../../presentation/ui';
@@ -43,75 +43,120 @@ function reportFailureCode(failure: unknown): EnrollmentErrorCode {
   }
 }
 
+export function reportErrorTranslationKey(failure: unknown) {
+  return `enrollment.report.errors.${reportErrorKey(reportFailureCode(failure))}` as const;
+}
+
 export function ReportDialog({
   triggerLabel,
+  triggerAriaLabel,
+  title,
+  target,
+  explanation,
   onReport,
   onSent,
   quiet = false,
+  writePending = false,
 }: {
   readonly triggerLabel: string;
-  readonly onReport: (reason: string) => Promise<void>;
+  readonly triggerAriaLabel?: string;
+  readonly title: string;
+  readonly target?: ReactNode;
+  readonly explanation?: string;
+  readonly onReport: (reason: string, origin: HTMLFormElement) => Promise<void | false>;
   readonly onSent: () => void;
   /** A secondary action next to a primary one: drawn as a text button, not an outlined one. */
   readonly quiet?: boolean;
+  readonly writePending?: boolean;
 }) {
   const { t } = useTranslation();
+  const formId = useId();
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<EnrollmentErrorCode>();
-  const valid = reason.trim().length >= 1 && reason.trim().length <= maximumReasonLength;
+  const inFlight = useRef(false);
+  const [error, setError] = useState<{ failure: unknown }>();
+  // Go strings.TrimSpace uses Unicode White_Space (includes NEL and excludes BOM).
+  const normalizedReason = reason.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+  const reasonLength = [...normalizedReason].length;
+  const valid = reasonLength >= 1 && reasonLength <= maximumReasonLength;
 
   return (
     <Dialog
       triggerLabel={triggerLabel}
-      {...(quiet
-        ? {
-            trigger: (
-              <Button variant="secondary" className="ui-button--quiet">
-                {triggerLabel}
-              </Button>
-            ),
-          }
-        : {})}
-      title={triggerLabel}
+      trigger={
+        <Button
+          variant="secondary"
+          {...(quiet ? { className: 'ui-button--quiet' } : {})}
+          aria-label={triggerAriaLabel ?? triggerLabel}
+          isPending={writePending}
+        >
+          {triggerLabel}
+        </Button>
+      }
+      onOpenChange={(open) => {
+        if (!open) {
+          setReason('');
+          setTouched(false);
+          setError(undefined);
+        }
+      }}
+      title={title}
+      dismissDisabled={pending}
       closeLabel={t('enrollment.report.cancel')}
+      actions={
+        <Button type="submit" form={formId} isPending={pending}>
+          {t('enrollment.report.submit')}
+        </Button>
+      }
     >
       {(close) => (
         <form
+          id={formId}
+          className="report-dialog-form"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             setTouched(true);
-            if (!valid) return;
+            if (!valid || writePending || inFlight.current) return;
+            inFlight.current = true;
             setPending(true);
             setError(undefined);
-            void onReport(reason.trim())
-              .then(() => {
+            const form = event.currentTarget;
+            void onReport(normalizedReason, form)
+              .then((result) => {
+                if (result === false || !form.isConnected) return;
                 close();
                 onSent();
               })
-              .catch((failure: unknown) => setError(reportFailureCode(failure)))
-              .finally(() => setPending(false));
+              .catch((failure: unknown) => setError({ failure }))
+              .finally(() => {
+                inFlight.current = false;
+                setPending(false);
+              });
           }}
         >
+          {target}
+          {explanation && <p className="report-dialog-explanation">{explanation}</p>}
           <TextArea
             label={t('enrollment.report.reasonLabel')}
             value={reason}
             onChange={setReason}
-            maxLength={maximumReasonLength}
+            description={`${reasonLength} / ${maximumReasonLength}`}
             isRequired
             isDisabled={pending}
             isInvalid={touched && !valid}
             {...(touched && !valid
-              ? { errorMessage: t('enrollment.report.errors.report_invalid') }
+              ? {
+                  errorMessage:
+                    reasonLength === 0
+                      ? t('enrollment.report.errors.report_invalid')
+                      : t('enrollment.report.reasonTooLong', { maximum: maximumReasonLength }),
+                }
               : {})}
           />
-          <Button type="submit" isPending={pending}>
-            {t('enrollment.report.submit')}
-          </Button>
           {error === undefined ? null : (
-            <p role="alert">{t(`enrollment.report.errors.${reportErrorKey(error)}`)}</p>
+            <p role="alert">{t(reportErrorTranslationKey(error.failure))}</p>
           )}
         </form>
       )}

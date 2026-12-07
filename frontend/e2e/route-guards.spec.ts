@@ -239,14 +239,41 @@ test.describe('with stored non-admin sessions', () => {
         await expect(course).toHaveAttribute('href', coursePath);
         await course.click();
         await expect(page).toHaveURL((url) => url.pathname === coursePath);
+        const workspace = page.locator('.teach-workspace');
+        await expect(workspace.getByRole('heading', { level: 1, name: title })).toBeVisible();
+        await expect(
+          workspace.getByRole('link', { name: 'Мої курси', exact: true }),
+        ).toHaveAttribute('href', '/teach');
+        const reports = workspace.getByRole('tab', { name: /^Скарги/ });
+        const participants = workspace.getByRole('tab', { name: /^Учасники/ });
+        await reports.click();
         await expect(page.getByRole('heading', { name: 'Черга модерації' })).toBeVisible();
+        if (width === 1280) {
+          await participants.click();
+          const participantsURL = new URL(`${coursePath}?tab=participants`, page.url()).href;
+          await expect(page).toHaveURL(participantsURL);
+          await expect(participants).toHaveAttribute('aria-selected', 'true');
+          await page.reload();
+          await expect(page).toHaveURL(participantsURL);
+          await expect(participants).toHaveAttribute('aria-selected', 'true');
+          await expect(workspace.getByRole('region', { name: 'Учасники' })).toBeVisible();
+          await page.goBack();
+          await expect(page).toHaveURL((url) => url.pathname === '/teach');
+          await expect(page.getByRole('heading', { name: 'Ваші курси' })).toBeVisible();
+          await page.goForward();
+          await expect(page).toHaveURL(participantsURL);
+          await expect(participants).toHaveAttribute('aria-selected', 'true');
+          await expect(workspace.getByRole('region', { name: 'Учасники' })).toBeVisible();
+        }
         if (width === 390) await page.getByRole('button', { name: 'Основна навігація' }).click();
         const teachNav = page.getByRole('navigation', { name: 'Кабінет викладача' });
         await expect(teachNav.getByRole('link', { name: 'Учні' })).toHaveAttribute(
           'href',
           '/teach/learners',
         );
-        await teachNav.getByRole('link', { name: 'Модерація' }).click();
+        const myCourses = teachNav.getByRole('link', { name: 'Мої курси', exact: true });
+        await expect(myCourses).toHaveAttribute('aria-current', 'page');
+        await myCourses.click();
         await expect(page.getByRole('heading', { name: 'Ваші курси' })).toBeVisible();
       });
     }

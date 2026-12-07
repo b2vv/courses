@@ -161,7 +161,12 @@ test('T9 owner opens a lesson from teach, edits and publishes it for a member', 
       if (path.startsWith('/admin/') || path.startsWith('/api/v1/admin/')) adminRequests.push(path);
     });
     await page.goto(`/teach/courses/${lesson.courseId}`);
-    const link = page.getByRole('link', { name: lesson.title, exact: true });
+    const workspace = page.locator('.teach-workspace');
+    await workspace.getByRole('tab', { name: /^Програма/ }).click();
+    const link = workspace.getByRole('tabpanel').getByRole('link', {
+      name: `Редагувати урок «${lesson.title}»`,
+      exact: true,
+    });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute(
       'href',

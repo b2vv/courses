@@ -16,6 +16,10 @@ type DialogProps = {
   triggerAriaLabel?: string;
   title: string;
   closeLabel: string;
+  dismissDisabled?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Additional actions after Cancel in the dialog footer. */
+  actions?: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
 };
 
@@ -26,10 +30,13 @@ export function Dialog({
   triggerAriaLabel,
   title,
   closeLabel,
+  dismissDisabled = false,
+  onOpenChange,
+  actions,
   children,
 }: DialogProps) {
   return (
-    <Aria.DialogTrigger>
+    <Aria.DialogTrigger {...(onOpenChange ? { onOpenChange } : {})}>
       {trigger ?? (
         <Button
           variant={triggerVariant}
@@ -38,17 +45,32 @@ export function Dialog({
           {triggerLabel}
         </Button>
       )}
-      <Aria.ModalOverlay className="ui-modal-overlay" isDismissable>
+      <Aria.ModalOverlay
+        className="ui-modal-overlay"
+        isDismissable={!dismissDisabled}
+        isKeyboardDismissDisabled={dismissDisabled}
+      >
         <Aria.Modal className="ui-modal">
           <Aria.Dialog className="ui-dialog">
             {({ close }) => (
               <>
                 <Aria.Heading slot="title">{title}</Aria.Heading>
                 {typeof children === 'function' ? children(close) : children}
-                <div className="ui-dialog-actions">
-                  <Button variant="secondary" onPress={close}>
+                <div
+                  className={
+                    actions ? 'ui-dialog-actions ui-dialog-actions--paired' : 'ui-dialog-actions'
+                  }
+                >
+                  <Button
+                    variant="secondary"
+                    {...(dismissDisabled ? { 'aria-disabled': true } : {})}
+                    onPress={() => {
+                      if (!dismissDisabled) close();
+                    }}
+                  >
                     {closeLabel}
                   </Button>
+                  {actions}
                 </div>
               </>
             )}
@@ -142,23 +164,41 @@ export function Menu({ label, items, onAction }: MenuProps) {
   );
 }
 
-export type TabItem = { id: string; label: string; content: ReactNode };
+export type TabItem = {
+  id: string;
+  label: string;
+  badge?: string | undefined;
+  content: ReactNode;
+  onPress?: () => void;
+};
 
 type TabsProps = Omit<Aria.TabsProps, 'children' | 'className'> & {
   label: string;
   items: readonly TabItem[];
+  beforePanels?: ReactNode;
 };
 
-export function Tabs({ label, items, ...props }: TabsProps) {
+export function Tabs({ label, items, beforePanels, ...props }: TabsProps) {
   return (
     <Aria.Tabs {...props} className="ui-tabs">
       <Aria.TabList aria-label={label} items={items} className="ui-tab-list">
         {(item) => (
-          <Aria.Tab id={item.id} className="ui-tab">
+          <Aria.Tab
+            id={item.id}
+            className="ui-tab"
+            {...(item.onPress ? { onPress: item.onPress } : {})}
+          >
             {item.label}
+            {item.badge === undefined ? null : (
+              <>
+                {' '}
+                <span className="ui-tab-count">{item.badge}</span>
+              </>
+            )}
           </Aria.Tab>
         )}
       </Aria.TabList>
+      {beforePanels}
       {items.map((item) => (
         <Aria.TabPanel id={item.id} key={item.id} className="ui-tab-panel">
           {item.content}

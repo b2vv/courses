@@ -484,17 +484,18 @@ test('En05 En08 blocked member retains content, loses communication, and roster 
     const course = await createCourse(admin.request, baseURL, 'en05');
     await enroll(student.request, baseURL, course.id);
     const teach = await instructor.newPage();
-    await teach.goto(`/teach/courses/${course.id}`);
+    await teach.goto(`/teach/courses/${course.id}?tab=participants`);
     const roster = teach.getByRole('region', { name: 'Учасники' });
-    await expect(roster.getByText(authFixtures.student.name)).toBeVisible();
-    await expect(roster.getByText('0% пройдено')).toBeVisible();
+    const studentRow = roster.locator('article').filter({ hasText: authFixtures.student.name });
+    await expect(studentRow.getByText(authFixtures.student.name, { exact: true })).toBeVisible();
+    await expect(studentRow.getByText('0% пройдено')).toBeVisible();
     expect(await wcagViolations(teach)).toEqual([]);
-    await roster.getByRole('button', { name: 'Заблокувати' }).click();
+    await studentRow.getByRole('button', { name: /^Заблокувати · / }).click();
     await teach
       .getByRole('dialog', { name: 'Заблокувати учасника?', exact: true })
       .getByRole('button', { name: 'Заблокувати', exact: true })
       .click();
-    await expect(roster.getByText('Заблокований')).toBeVisible();
+    await expect(studentRow.getByText('Заблокований')).toBeVisible();
     const studentPage = await student.newPage();
     await studentPage.goto(`/learn/${course.slug}/${course.lessonID}`);
     await expect(studentPage.getByRole('region', { name: 'Обговорення' })).toBeVisible();
@@ -512,8 +513,8 @@ test('En05 En08 blocked member retains content, loses communication, and roster 
     // En11: the refusal must be understandable — the blocked member sees the NAMED message,
     // not a generic error (L7d). Assert the rendered text, not only the network code.
     await expect(discussion.getByText(/Вас заблоковано в цьому курсі/)).toBeVisible();
-    await roster.getByRole('button', { name: 'Розблокувати' }).click();
-    await expect(roster.getByText('Активний')).toBeVisible();
+    await studentRow.getByRole('button', { name: /^Розблокувати · / }).click();
+    await expect(studentRow.getByText('Активний')).toBeVisible();
     expect(await overflowAtDoubleText(teach)).toBe(false);
   } finally {
     await instructor.close();
@@ -661,12 +662,18 @@ test('En07 En14 participant reports resolve in the admin queue and an instructor
     await enroll(student.request, baseURL, course.id);
     const studentPage = await student.newPage();
     await studentPage.goto(`/courses/${course.slug}`);
-    await studentPage.getByRole('button', { name: 'Поскаржитися на викладача' }).click();
-    await studentPage
+    const lecturerReport = studentPage.getByRole('button', { name: 'Поскаржитися на викладача' });
+    await lecturerReport.click();
+    const lecturerDialog = studentPage.getByRole('dialog', {
+      name: 'Поскаржитися на викладача',
+      exact: true,
+    });
+    await lecturerDialog
       .getByRole('textbox', { name: 'Причина скарги' })
       .fill(`report ${runNamespace}`);
-    await studentPage.getByRole('button', { name: 'Надіслати скаргу' }).click();
+    await lecturerDialog.getByRole('button', { name: 'Надіслати скаргу' }).click();
     await expect(studentPage.getByText('Скаргу надіслано')).toBeVisible();
+    await expect(lecturerReport).toBeFocused();
     const queue = await admin.newPage();
     await queue.goto('/admin/participant-reports');
     await expect(queue.getByRole('heading', { name: 'Черга скарг учасників' })).toBeVisible();
@@ -684,14 +691,30 @@ test('En07 En14 participant reports resolve in the admin queue and an instructor
     await expect(resolvedReport).toContainText('Вирішена');
     await expect(resolvedReport.getByRole('button', { name: 'Вирішити' })).toHaveCount(0);
     const teach = await instructor.newPage();
-    await teach.goto(`/teach/courses/${course.id}`);
-    const studentRow = teach.locator('article').filter({ hasText: authFixtures.student.name });
-    await studentRow.getByRole('button', { name: 'Поскаржитися' }).click();
-    await teach
+    await teach.goto(`/teach/courses/${course.id}?tab=participants`);
+    const roster = teach.getByRole('region', { name: 'Учасники' });
+    const studentRow = roster.locator('article').filter({ hasText: authFixtures.student.name });
+    const reportStudent = studentRow.getByRole('button', { name: /^Поскаржитися · / });
+    const participantDialog = teach.getByRole('dialog', {
+      name: 'Скарга на учасника',
+      exact: true,
+    });
+    await reportStudent.click();
+    await expect(
+      participantDialog.getByText(authFixtures.student.name, { exact: true }),
+    ).toBeVisible();
+    await participantDialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
+    await expect(participantDialog).toHaveCount(0);
+    await expect(reportStudent).toBeFocused();
+
+    await reportStudent.click();
+    await participantDialog
       .getByRole('textbox', { name: 'Причина скарги' })
       .fill(`instructor report ${runNamespace}`);
-    await teach.getByRole('button', { name: 'Надіслати скаргу' }).click();
-    await expect(teach.getByText('Скаргу надіслано')).toBeVisible();
+    await participantDialog.getByRole('button', { name: 'Надіслати скаргу' }).click();
+    await expect(roster.getByText('Скаргу надіслано', { exact: true })).toBeVisible();
+    await expect(participantDialog).toHaveCount(0);
+    await expect(reportStudent).toBeFocused();
     const selfEnroll = await instructor.request.post(`/api/v1/learn/courses/${course.id}/enroll`, {
       headers: origin(baseURL),
     });

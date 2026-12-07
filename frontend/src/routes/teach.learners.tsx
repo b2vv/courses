@@ -35,6 +35,7 @@ function TeachLearnersRoute() {
   );
   return (
     <LearnerOverview
+      openParticipants
       entries={entries}
       isLoading={learners.isLoading}
       error={learners.error}

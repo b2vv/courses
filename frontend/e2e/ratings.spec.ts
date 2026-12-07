@@ -355,27 +355,28 @@ test('Rt09 Rt21 Rt22 and report: report reaches the owner queue, owner has no re
   await expect(target.getByRole('button', { name: 'Скаргу надіслано' })).toBeVisible();
   const instructor = await openAs(browser, baseURL, 'instructor');
   const ownerPage = await instructor.newPage();
-  await ownerPage.goto(`/teach/courses/${course.id}`);
+  await ownerPage.goto(`/teach/courses/${course.id}?tab=reports`);
   const queue = ownerPage
     .getByRole('region', { name: 'Черга модерації' })
     .locator('article')
     .filter({ hasText: `Moderation 0 ${runNamespace}` });
   await expect(queue).toBeVisible();
-  await expect(queue.getByRole('button', { name: 'Зняти' })).toHaveCount(0);
+  await expect(queue.getByRole('button', { name: 'Прибрати відгук' })).toHaveCount(0);
   const administrator = await openAs(browser, baseURL, 'admin');
   const adminPage = await administrator.newPage();
-  await adminPage.goto(`/teach/courses/${course.id}`);
+  await adminPage.goto(`/teach/courses/${course.id}?tab=reports`);
   await adminPage
     .getByRole('region', { name: 'Черга модерації' })
     .locator('article')
     .filter({ hasText: `Moderation 0 ${runNamespace}` })
-    .getByRole('button', { name: 'Зняти' })
+    .getByRole('button', { name: 'Прибрати відгук' })
     .click();
   await adminPage
-    .getByRole('dialog', { name: 'Зняти відгук?', exact: true })
-    .getByRole('button', { name: 'Зняти', exact: true })
+    .getByRole('dialog', { name: 'Прибрати відгук?', exact: true })
+    .getByRole('button', { name: 'Прибрати відгук', exact: true })
     .click();
   // Wait for the removal to land before reading the public page (navigating at once could race it).
+  await expect(adminPage.getByRole('region', { name: 'Черга модерації' })).toBeVisible();
   await expect(
     adminPage
       .getByRole('region', { name: 'Черга модерації' })
@@ -525,7 +526,15 @@ test('a11y audits the public reviews, open learning form, and teach queue review
   });
   expect(report.status(), await report.text()).toBe(204);
   const adminPage = await (await openAs(browser, baseURL, 'admin')).newPage();
-  await adminPage.goto(`/teach/courses/${course.id}`);
+  await adminPage.goto(`/teach/courses/${course.id}?tab=reports`);
+  await expect(
+    adminPage
+      .getByRole('region', { name: 'Черга модерації' })
+      .locator('article')
+      .filter({
+        hasText: new RegExp(`Axe review [0-2] ${runNamespace}`),
+      }),
+  ).toBeVisible();
   expect(await axeViolations(adminPage)).toEqual([]);
 });
 

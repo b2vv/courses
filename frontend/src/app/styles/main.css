@@ -4293,3 +4293,203 @@ button.transcript-line-body:hover {
   border-color: transparent;
   background: transparent;
 }
+
+.teach-list-pagination {
+  margin-block-start: var(--space-3);
+}
+
+/* Instructor course workspace queue and roster rows. */
+.teach-workspace-row .ui-list-view-actions > .ui-button {
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+@media (max-width: 420px) {
+  .teach-workspace-row,
+  .teach-workspace-row .ui-list-view-actions > .ui-button {
+    /* Keep the standard inset at 100% and free space as the root text grows. */
+    padding-inline: clamp(min(4px, 1vw), calc(36px - 1.5rem), var(--space-3));
+  }
+}
+
+@media (max-width: 340px) {
+  .teach-workspace-row .ui-list-view-actions > .ui-button {
+    hyphens: auto;
+  }
+}
+
+.teach-roster-row h3 {
+  font-weight: 700;
+}
+
+.teach-roster-row .ui-progress {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  color: var(--color-muted);
+  font-size: 0.8125em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.teach-roster-row .ui-progress-track {
+  flex: 0 1 7rem;
+  min-inline-size: 0;
+  block-size: 0.375rem;
+}
+
+.teach-workspace-row .teach-workspace-lesson-link {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  /* Use the space around the metadata line for the extra hit area. */
+  margin-block: min(0px, (1lh - 44px) / 2);
+}
+
+.teach-workspace {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.teach-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-min-size);
+}
+
+.teach-workspace .admin-page-header {
+  gap: var(--space-3);
+}
+
+.teach-workspace .admin-summary-strip {
+  gap: var(--space-2) var(--space-5);
+  margin-block-end: var(--space-3);
+}
+
+.teach-workspace .admin-summary-strip > span {
+  min-inline-size: 0;
+  overflow-wrap: normal;
+}
+
+.teach-workspace .admin-summary-strip strong,
+.teach-workspace .ui-tab-count {
+  white-space: nowrap;
+}
+
+.teach-workspace .ui-tab-list {
+  gap: 0 var(--space-1);
+  padding-block-end: 0;
+}
+
+.teach-workspace .ui-tab {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
+  text-align: center;
+  overflow-wrap: normal;
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 650;
+}
+
+.teach-workspace .ui-tab[data-selected] {
+  color: var(--color-text);
+  border-block-end-color: var(--color-primary);
+}
+
+.teach-workspace .ui-tab-count {
+  border-radius: var(--radius-pill);
+  padding-inline: var(--space-1);
+  background: var(--color-surface);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 42rem) {
+  .teach-workspace .ui-tab-list {
+    display: grid;
+    /* Keep two columns at normal text size and use one when enlarged labels need it. */
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(8.5em, calc((100% - var(--space-1)) / 2))), 1fr)
+    );
+  }
+}
+
+.report-dialog-form {
+  overflow-wrap: anywhere;
+}
+
+.report-dialog-target {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: 0 var(--space-3);
+}
+
+.report-dialog-target > span,
+.report-dialog-explanation {
+  color: var(--color-muted);
+}
+
+.report-dialog-explanation {
+  margin-block: 0 var(--space-4);
+}
+
+.report-dialog-form .ui-description {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.teach-workspace .teach-section > h2 {
+  margin-block: 0 var(--space-3);
+}
+
+.teach-panel-empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.teach-program-modules {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.teach-program-modules h3 {
+  margin-block: 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.875em;
+}
+
+/* Keep the empty live region mounted without adding a grid gap. */
+.teach-write-outcomes:not(:has(p)) {
+  position: absolute;
+}
+
+.teach-write-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.teach-write-outcome p {
+  flex: 1 1 var(--space-tile-min);
+  min-inline-size: 0;
+  margin: 0;
+}

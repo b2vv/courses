@@ -190,6 +190,9 @@ function Layout() {
   const onTeachPath = useRouterState({
     select: (state) => state.location.pathname.startsWith('/teach'),
   });
+  const onTeachCoursePath = useRouterState({
+    select: (state) => state.location.pathname.startsWith('/teach/courses/'),
+  });
   const surface =
     onAdminPath && session.data != null && canAccessAdministration(session.data)
       ? 'admin'
@@ -251,7 +254,12 @@ function Layout() {
       ? [
           {
             items: [
-              { to: '/teach', label: t('common.navModeration'), exact: true, icon: 'moderation' },
+              {
+                to: '/teach',
+                label: t('common.navMyCourses'),
+                exact: !onTeachCoursePath,
+                icon: 'moderation',
+              },
             ],
           },
           {
