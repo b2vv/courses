@@ -159,9 +159,13 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
   - After the fixes: Codex reports 1917/1917 unit tests; the author ran the six specs and `discussion` in Chromium on the rebuilt frontend, **71 passed, 0 failed**, 2.6 min.
 - **Pre-existing problems found by the review, not part of T1** (all were on `main` before): "Show more" and a background refresh cancel each other in the three lists; some named errors show generic text (`report_own_person` comes as 403, the adapter expects 400; 401 and timeouts); teach and roster query keys do not include the viewer. A follow-up task after T1.
 - **Owner, 2026-12-07:** «Так, запускай make check після рев'ю»; «Так, мердж після зеленого гейта».
+- **Ordered `make check` (author, 2026-12-07, Kiri) at `d0b3c2e1`: GATE_EXIT=0**, frontend unit 1917/1917, e2e **214 passed** (27.1 min), whole gate 36 min.
+- **Merged 2026-12-07: [#132](https://github.com/b2vv/courses/pull/132), squash `b8cb4304`;** its tree equals the gated commit. GitHub reported no CI checks on the PR. **T1 is done:** T1-1 and T1-2 closed.
+- Not checked in T1: a real screen reader, Safari, EN in the browser, a draft course in the browser.
+- Follow-up filed: [`dp2-t1f-teach-lists.md`](../tasks/dp2-t1f-teach-lists.md) (proposed). The reports at 320 px and 200% text of the shared shell header (#11) have no task yet.
 
 ## Next action
-T1: ordered `make check` on branch `design-pass-t1`; if green, PR and squash-merge (both authorized above); then archive T1 and file the follow-up task.
+DP2 has one open major left: D3-1, the lesson editor («Опублікувати» 46 px over the edge at 320), with minor D3-2. Proposed as the next slice; needs the owner's go-ahead. Then DP3.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
