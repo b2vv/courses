@@ -1,10 +1,17 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type Page,
+  type Request,
+} from '@playwright/test';
 import axe from 'axe-core';
 import type { AdminCourseTree, Comment } from '../src/adapters/api/generated/models';
-import { authStatePath } from './auth';
+import { authFixtures, authStatePath } from './auth';
 import { contractField } from './contract';
 import { deleteE2ECourse } from './course-cleanup';
 
@@ -176,19 +183,44 @@ test.describe('learner overview', () => {
     if (baseURL === undefined) throw new Error('Playwright baseURL is required');
     const admin = await openAs(browser, baseURL, 'admin');
     const instructor = await openAs(browser, baseURL, 'instructor');
+    const student = await openAs(browser, baseURL, 'student');
     try {
+      const lessonId = randomUUID();
       const title = `Огляд ${runNamespace}`;
-      const course = await createCourse(admin.request, baseURL, `${runNamespace}-lo10`, title);
+      const course = await createCourse(
+        admin.request,
+        baseURL,
+        `${runNamespace}-lo10`,
+        title,
+        lessonId,
+      );
       await publishWithLearner(admin.request, baseURL, course);
+      // A real report makes Reports the default if the Participants link loses its search.
+      const commentId = await publishComment(instructor.request, baseURL, lessonId, title);
+      const report = await student.request.post(`/api/v1/learn/comments/${commentId}/reports`, {
+        headers: origin(baseURL),
+      });
+      expect(report.status(), await report.text()).toBe(201);
 
       const page = await instructor.newPage();
       await page.goto(`/teach/learners?courseId=${course.id}`);
       const section = learnersSection(page);
       const link = section.getByRole('link', { name: title });
       await expect(link).toBeVisible();
+      const participantsPath = `/teach/courses/${course.id}?tab=participants`;
+      await expect(link).toHaveAttribute('href', participantsPath);
       await link.click();
-      await expect(page).toHaveURL(new RegExp(`/teach/courses/${course.id}`));
+      await expect(page).toHaveURL(new URL(participantsPath, baseURL).href);
+      await expect(
+        page
+          .getByRole('tablist', { name: 'Розділи курсу' })
+          .getByRole('tab', { name: /^Учасники/ }),
+      ).toHaveAttribute('aria-selected', 'true');
+      const roster = page.getByRole('region', { name: 'Учасники' });
+      await expect(roster).toBeVisible();
+      await expect(roster.getByText(authFixtures.student.name, { exact: true })).toBeVisible();
     } finally {
+      await student.close();
       await instructor.close();
       await admin.close();
     }
@@ -289,7 +321,7 @@ test.describe('author block from the moderation queue', () => {
       await seedCommentReport(commentId);
 
       const page = await instructor.newPage();
-      await page.goto(`/teach/courses/${course.id}`);
+      await page.goto(`/teach/courses/${course.id}?tab=reports`);
       const row = queueRow(page, body);
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
       await page
@@ -309,6 +341,48 @@ test.describe('author block from the moderation queue', () => {
       expect(await blocked.text()).toContain('enrollment_blocked');
       const read = await student.request.get(`/api/v1/learn/lessons/${lessonId}/comments`);
       expect(read.status()).toBe(200);
+
+      const unblockPath = `/api/v1/teach/comments/${commentId}/unblock-author`;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const matchesUnblock = (request: Request) =>
+        new URL(request.url()).pathname === unblockPath && request.method() === 'POST';
+      await page.route(
+        (url) => url.pathname === unblockPath,
+        async (route) => {
+          if (matchesUnblock(route.request())) await held;
+          await route.continue();
+        },
+      );
+      try {
+        const started = page.waitForRequest(matchesUnblock);
+        await row.getByRole('button', { name: 'Розблокувати автора' }).click();
+        await started;
+
+        const participants = page
+          .getByRole('tablist', { name: 'Розділи курсу' })
+          .getByRole('tab', { name: /^Учасники/ });
+        await participants.click();
+        await expect(participants).toHaveAttribute('aria-selected', 'true');
+        const roster = page.getByRole('region', { name: 'Учасники' });
+        const studentRow = roster.locator('article').filter({ hasText: authFixtures.student.name });
+        await expect(studentRow.getByText('Заблокований', { exact: true })).toBeVisible();
+        await expect(participants).toBeFocused();
+
+        const response = page.waitForResponse((received) => matchesUnblock(received.request()));
+        release();
+        expect((await response).status()).toBe(200);
+        const outcome = page
+          .locator('.teach-workspace [aria-live="polite"]')
+          .getByText(`Автора розблоковано. Автор: ${authFixtures.student.name}.`, { exact: true });
+        await expect(outcome).toBeVisible();
+        await expect(studentRow.getByText('Активний', { exact: true })).toBeVisible();
+        await expect(participants).toBeFocused();
+      } finally {
+        release();
+      }
     } finally {
       await student.close();
       await instructor.close();
@@ -332,7 +406,7 @@ test.describe('author block from the moderation queue', () => {
       await seedReportedReview(course.id, reviewId, body);
 
       const page = await instructor.newPage();
-      await page.goto(`/teach/courses/${course.id}`);
+      await page.goto(`/teach/courses/${course.id}?tab=reports`);
       const row = queueRow(page, body);
       await row.getByRole('button', { name: 'Заблокувати автора' }).click();
       await page
