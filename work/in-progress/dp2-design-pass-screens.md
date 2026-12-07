@@ -181,8 +181,25 @@ Owner, 2026-12-07: «Так, починай». Small route: one branch `design-p
 - Proof: a browser test in `teach-editor.spec.ts`, the author's measurement before and after, axe.
 - Risk: the rules are shared with the course editor through `.ui-button` and segments; the change stays under `.lesson-editor`.
 
+**Implemented (2026-12-07, branch `design-pass-d3`, reviewed HEAD `3656afbe`).** Files: `main.css` and `teach-editor.spec.ts`; no markup change. Codex wrote the code; the author added one `gap` line and the last test assertions.
+- The narrow layout follows the width of the `lesson-content` container, not the screen. This lifts the checkpoint's "no container queries" for this container only: it holds no tab panels.
+- The unavailable arrow keeps its icon visible without a button frame; in forced colors it uses `GrayText`.
+- CSS for `.lesson-editor-upload` and `.lesson-editor-link` is gone: nothing used it.
+
+**Checked (author, Chromium, rebuilt app).** 460 layout states (both languages, edit and preview, 23 widths, five text sizes) and 78 states during an upload: nothing outside the viewport, its button or its column. Axe: no violations in 12 states on `/teach` and `/admin`. Same page with `main`'s CSS and the branch's at 1920/1440/1280/1024/768, 100% text: none of 271 elements moved, only the two unavailable arrows look different. `teach-editor` and `lesson-builder` specs 8/8; the D3 test fails when the tile gap is forced to 0.
+
+**Independent review (Codex, separate session), three rounds.**
+1. BLOCKED at `3780336a`: upload labels left their controls near the sidebar width; arrows alike in forced colors; section actions dropped a row at 1024 px with 200% text.
+2. BLOCKED at `521a6d82`: those three closed; the fix had removed the gap between section tiles, so a tile covered its neighbour's focus ring.
+3. **PASS at `3656afbe`.** One minor left: the arrow test does not notice a hover background or a zero-width focus outline; the product itself is correct.
+
+Accepted by the reviewer as not a defect: at 833 px with 200% text the upload status may wrap inside a word; at 320 px the section name may stand under its icon.
+Not tested: a screen reader, Safari, native browser zoom, native high-contrast themes, axe's manual contrast items.
+
+Owner, 2026-12-07: «Так, make check після рев'ю і мердж після зеленого гейта».
+
 ## Next action
-D3: Codex implements on `design-pass-d3`; the author checks in the browser; then independent review.
+D3: `make check` on the branch; if green, PR and squash-merge (owner's consent above).
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
