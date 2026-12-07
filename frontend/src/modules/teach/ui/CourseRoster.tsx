@@ -16,8 +16,7 @@ type CourseRosterProps = {
   readonly hasNextPage: boolean;
   readonly isFetchNextPageError?: boolean;
   readonly isFetchingNextPage: boolean;
-  readonly isPending: boolean;
-  readonly actionError?: string | undefined;
+  readonly isWritePending?: (target: string, kind: 'block' | 'report') => boolean;
   readonly onRetry: () => void;
   readonly onLoadMore: () => void;
   readonly onBlock: (userId: string) => Promise<unknown>;
@@ -49,8 +48,7 @@ export function CourseRoster({
   hasNextPage,
   isFetchingNextPage,
   isFetchNextPageError = false,
-  isPending,
-  actionError,
+  isWritePending,
   onRetry,
   onLoadMore,
   onBlock,
@@ -60,13 +58,8 @@ export function CourseRoster({
 }: CourseRosterProps) {
   const { t, i18n } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [reportSent, setReportSent] = useState(false);
+  const [reportsSent, setReportsSent] = useState(0);
   const errorCode = enrollmentErrorKey(error);
-  // Per-row pending: only the acted row's button goes busy, and it stays focusable (isPending,
-  // not isDisabled — a native disabled on the focused button drops focus to <body>). A single
-  // list-wide flag would disable every row and lose the user's place (B-L7b.1). No reset needed:
-  // `isPending && actedUserId === entry.userId` falls to false on its own when the request settles.
-  const [actedUserId, setActedUserId] = useState<string>();
   const list = useRef<HTMLUListElement>(null);
   const rows = entries.map((entry) => {
     const name = entry.displayName || t('ratings.formerAuthor');
@@ -95,9 +88,6 @@ export function CourseRoster({
       {!isLoading && error === null && entries.length === 0 ? (
         <p className="teach-panel-empty">{t('enrollment.roster.empty')}</p>
       ) : null}
-      {actionError ? (
-        <p role="alert">{t(`enrollment.errors.${enrollmentErrorKey(actionError)}`)}</p>
-      ) : null}
       {entries.length > 0 ? (
         <ListView labelledBy="teach-roster-heading" ref={list}>
           {rows.map(({ entry, name, enrollmentDate, progressLabel, rowName }, index) => (
@@ -113,20 +103,24 @@ export function CourseRoster({
               )}
               hasNextPage={hasNextPage}
               runWrite={runWrite}
-              pending={isPending && actedUserId === entry.userId}
+              pending={isWritePending?.(entry.userId, 'block') ?? false}
+              reportPending={isWritePending?.(entry.userId, 'report') ?? false}
               heading={heading}
               onBlock={() => onBlock(entry.userId)}
-              onUnblock={() => {
-                setActedUserId(entry.userId);
-                return onUnblock(entry.userId);
-              }}
+              onUnblock={() => onUnblock(entry.userId)}
               onReport={(reason) => onReportStudent(entry.userId, reason)}
-              onSent={() => setReportSent(true)}
+              onSent={() => setReportsSent((count) => count + 1)}
             />
           ))}
         </ListView>
       ) : null}
-      {reportSent ? <output>{t('enrollment.report.sent')}</output> : null}
+      <div
+        role={reportsSent > 0 ? 'status' : undefined}
+        aria-live="polite"
+        aria-relevant="additions"
+      >
+        {reportsSent > 0 && <span key={reportsSent}>{t('enrollment.report.sent')}</span>}
+      </div>
       <TeachListPagination
         list={list}
         heading={heading}
@@ -150,6 +144,7 @@ function RosterRow({
   hasNextPage,
   runWrite,
   pending,
+  reportPending,
   heading,
   onBlock,
   onUnblock,
@@ -165,6 +160,7 @@ function RosterRow({
   readonly hasNextPage: boolean;
   readonly runWrite: WorkspaceWrite;
   readonly pending: boolean;
+  readonly reportPending: boolean;
   readonly heading: RefObject<HTMLHeadingElement | null>;
   readonly onBlock: () => Promise<unknown>;
   readonly onUnblock: () => void | Promise<unknown>;
@@ -192,7 +188,7 @@ function RosterRow({
   async function unblock() {
     setUnblockError(undefined);
     try {
-      await runWrite(row.current, 'unblock', name, onUnblock);
+      await runWrite(entry.userId, 'unblock', name, row.current, onUnblock);
     } catch (failure) {
       setUnblockError(enrollmentErrorKey(failure));
     }
@@ -231,7 +227,10 @@ function RosterRow({
                 <span>{targetDetails}</span>
               </p>
             }
-            onReport={(reason) => runWrite(row.current, 'report', name, () => onReport(reason))}
+            writePending={reportPending}
+            onReport={(reason, origin) =>
+              runWrite(entry.userId, 'report', name, origin, () => onReport(reason))
+            }
             onSent={() => {
               if (row.current?.isConnected) onSent();
             }}
@@ -243,17 +242,19 @@ function RosterRow({
                   ref={replacementButton}
                   variant="danger"
                   aria-label={`${blockLabel} · ${actionContext}`}
+                  {...(pending ? { 'aria-disabled': true } : {})}
                 >
                   {blockLabel}
                 </Button>
               }
+              triggerDisabled={pending}
               title={t('confirmAction.blockParticipant')}
               consequence={t('confirmAction.blockParticipantConsequence', {
                 name,
                 details: targetDetails,
               })}
               confirmLabel={blockLabel}
-              onConfirm={() => runWrite(row.current, 'block', name, onBlock)}
+              onConfirm={(origin) => runWrite(entry.userId, 'block', name, origin, onBlock)}
               formatError={(failure) => t(`enrollment.errors.${enrollmentErrorKey(failure)}`)}
               fallbackFocus={heading}
             />

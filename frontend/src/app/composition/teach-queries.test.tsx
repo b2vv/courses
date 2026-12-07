@@ -50,8 +50,8 @@ test('W01/W04/W05/W07/W08 loads pages and invalidates teach and learn after mode
   function Probe() {
     const comments = useInfiniteQuery(queries.courseComments(courseId));
     const queue = useInfiniteQuery(queries.moderationQueue(courseId));
-    const dismiss = useMutation(queries.dismiss(client));
-    const remove = useMutation(queries.remove(client));
+    const dismiss = useMutation(queries.dismiss(client, courseId));
+    const remove = useMutation(queries.remove(client, courseId));
     return (
       <>
         <output>{comments.data?.pages[0]?.comments.length ?? 'loading'}</output>
@@ -59,7 +59,7 @@ test('W01/W04/W05/W07/W08 loads pages and invalidates teach and learn after mode
         <button onClick={() => dismiss.mutate({ commentId, input: { reason: 'reviewed' } })}>
           dismiss
         </button>
-        <button onClick={() => remove.mutate({ lessonId, commentId })}>remove</button>
+        <button onClick={() => remove.mutate({ commentId })}>remove</button>
       </>
     );
   }

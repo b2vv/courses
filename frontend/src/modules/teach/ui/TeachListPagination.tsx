@@ -33,10 +33,11 @@ export function TeachListPagination({
     if (hasNextPage) return;
     const previous = previousRows.current;
     previousRows.current = null;
-    if (!previous || !removedWhileFocused.current || document.activeElement !== document.body) {
+    if (!removedWhileFocused.current || document.activeElement !== document.body) {
       return;
     }
-    const row = Array.from(list.current?.children ?? []).find((child) => !previous.has(child));
+    const row =
+      previous && Array.from(list.current?.children ?? []).find((child) => !previous.has(child));
     (row instanceof HTMLLIElement ? row : heading.current)?.focus();
   }, [hasNextPage, heading, list]);
 

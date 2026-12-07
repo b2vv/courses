@@ -21,7 +21,7 @@ export function ReviewModerationRow({
   formatAuthorError,
   fallbackFocus,
   formatError,
-  runWrite = runLocalWrite,
+  runWrite,
 }: {
   readonly item: ModerationQueueItem & {
     readonly kind: 'review';
@@ -30,8 +30,8 @@ export function ReviewModerationRow({
   readonly busy: boolean;
   readonly admin: boolean;
   readonly authorPending: boolean;
-  readonly onDismiss: (beforeRefresh: () => void) => Promise<unknown>;
-  readonly onRemove: (beforeRefresh: () => void) => Promise<unknown>;
+  readonly onDismiss: () => Promise<unknown>;
+  readonly onRemove: () => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
   readonly onBlockAuthor: () => Promise<unknown>;
@@ -41,6 +41,8 @@ export function ReviewModerationRow({
 }) {
   const { t, i18n } = useTranslation();
   const row = useRef<HTMLLIElement>(null);
+  const target = `review:${item.review.id}`;
+  const write = runWrite ?? runLocalWrite;
   const name = item.review.authorDisplayName ?? t('ratings.formerAuthor');
   const excerpt = Array.from(item.review.body).slice(0, 120).join('');
   const rowName = `${name} · ${excerpt}`;
@@ -88,8 +90,8 @@ export function ReviewModerationRow({
             })}
             consequence={t('confirmAction.dismissModerationReportConsequence')}
             confirmLabel={t('teach.dismissReviewReport')}
-            onConfirm={() => runWrite(row.current, 'dismiss', name, onDismiss)}
-            {...(fallbackFocus ? { fallbackFocus } : {})}
+            onConfirm={(origin) => write(target, 'dismiss', name, origin, onDismiss, row.current)}
+            {...(fallbackFocus && !runWrite ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
           {admin ? (
@@ -110,8 +112,8 @@ export function ReviewModerationRow({
                 stars: item.review.stars,
               })}
               confirmLabel={t('teach.removeReview')}
-              onConfirm={() => runWrite(row.current, 'remove', name, onRemove)}
-              {...(fallbackFocus ? { fallbackFocus } : {})}
+              onConfirm={(origin) => write(target, 'remove', name, origin, onRemove, row.current)}
+              {...(fallbackFocus && !runWrite ? { fallbackFocus } : {})}
               {...(formatError ? { formatError } : {})}
             />
           ) : null}
@@ -120,8 +122,8 @@ export function ReviewModerationRow({
             pending={authorPending}
             name={name}
             rowName={rowName}
-            onBlock={() => runWrite(row.current, 'authorBlock', name, onBlockAuthor)}
-            onUnblock={() => runWrite(row.current, 'authorUnblock', name, onUnblockAuthor)}
+            onBlock={(origin) => write(target, 'authorBlock', name, origin, onBlockAuthor)}
+            onUnblock={() => write(target, 'authorUnblock', name, row.current, onUnblockAuthor)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />

@@ -21,4 +21,4 @@ export { workspaceErrorKey } from './ui/workspace-error-key';
 
 export { CourseCommentRow, CommentModerationRow } from './ui/CommentModerationRow';
 export { TeachListPagination } from './ui/TeachListPagination';
-export type { WorkspaceWrite } from './ui/workspace-write';
+export { writeFamily, type WorkspaceWrite, type WriteKind } from './ui/workspace-write';

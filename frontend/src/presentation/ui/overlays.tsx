@@ -17,6 +17,7 @@ type DialogProps = {
   title: string;
   closeLabel: string;
   dismissDisabled?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Additional actions after Cancel in the dialog footer. */
   actions?: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
@@ -30,11 +31,12 @@ export function Dialog({
   title,
   closeLabel,
   dismissDisabled = false,
+  onOpenChange,
   actions,
   children,
 }: DialogProps) {
   return (
-    <Aria.DialogTrigger>
+    <Aria.DialogTrigger {...(onOpenChange ? { onOpenChange } : {})}>
       {trigger ?? (
         <Button
           variant={triggerVariant}

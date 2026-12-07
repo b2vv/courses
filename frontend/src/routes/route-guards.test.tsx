@@ -6704,7 +6704,9 @@ test.each(['success', 'failure'])(
         ? await screen.findByText('Учасника розблоковано. Учасник: Марія.')
         : await screen.findByRole('alert');
     if (result === 'failure') {
-      expect(message.textContent).toMatch(/^Не вдалося розблокувати учасника «Марія»\. .+/);
+      expect(message.textContent).toBe(
+        'Не вдалося розблокувати учасника «Марія». Стан участі вже змінився. Оновіть і спробуйте ще раз.',
+      );
     }
     expect(message.closest('.teach-write-outcomes')).toBeTruthy();
     expect(document.activeElement).toBe(workspaceTab('Коментарі'));
@@ -7229,4 +7231,394 @@ test('T1 keeps each pending write result, closes a notice with focus, and clears
   await act(async () => third.resolve({ ok: true, value: undefined }));
   expect(await screen.findByText('Марія was unblocked.')).toBeTruthy();
   expect(unblock).toHaveBeenCalledTimes(3);
+});
+
+test('T1 keeps the same participant Unblock pending across a tab remount', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+  const unblock = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter('?tab=participants', {}, { unblock });
+  await router.load();
+  renderRouter(router);
+  const button = () => screen.getByRole('button', { name: /^Розблокувати · Марія/ });
+  await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'participants');
+  await userEvent.click(button());
+  expect(unblock).toHaveBeenCalledTimes(1);
+  button().focus();
+  expect(document.activeElement).toBe(button());
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 keeps concurrent Unblocks pending independently in the visible roster', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+  const unblock = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      unblock,
+      roster: async () => ({
+        ok: true,
+        value: {
+          entries: [
+            workspaceParticipant,
+            { ...workspaceParticipant, userId: 'another', displayName: 'Іван' },
+          ],
+          nextCursor: null,
+        },
+      }),
+    },
+  );
+  await router.load();
+  renderRouter(router);
+  const first = await screen.findByRole('button', { name: /^Розблокувати · Марія/ });
+  await userEvent.click(first);
+  await userEvent.click(screen.getByRole('button', { name: /^Розблокувати · Іван/ }));
+  await userEvent.click(first);
+  expect(unblock).toHaveBeenCalledTimes(2);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 keeps a participant Report pending when its dialog and tab remount', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['reportStudent']>>>();
+  const reportStudent = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter('?tab=participants', {}, { reportStudent });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const submit = async (dialog: HTMLElement) => {
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Спам');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+  };
+  await submit(await openParticipantReport());
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'participants');
+  const trigger = screen.getByRole('button', { name: /^Поскаржитися · Марія/ });
+  await userEvent.click(trigger);
+  const reopened = screen.queryByRole('dialog');
+  if (reopened) await submit(reopened);
+  expect(reportStudent).toHaveBeenCalledTimes(1);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 announces a Block conflict after a refresh replaces its dialog but keeps the row', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['block']>>>();
+  let blocked = false;
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      block: () => held.promise,
+      roster: async () => ({
+        ok: true,
+        value: {
+          entries: [{ ...workspaceParticipant, state: blocked ? 'blocked' : 'active' }],
+          nextCursor: null,
+        },
+      }),
+    },
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  const trigger = await screen.findByRole('button', { name: /^Заблокувати · Марія/ });
+  const row = trigger.closest('li');
+  await userEvent.click(trigger);
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Заблокувати' }),
+  );
+  blocked = true;
+  await act(async () =>
+    router.options.context.queryClient.invalidateQueries({
+      queryKey: enrollmentRosterQueryKey(workspaceCourse),
+    }),
+  );
+  expect(await screen.findByRole('button', { name: /^Розблокувати · Марія/ })).toBeTruthy();
+  expect(row?.isConnected).toBe(true);
+  workspaceTab('Учасники').focus();
+  await act(async () => held.resolve({ ok: false, error: { code: 'membership_conflict' } }));
+  expect((await screen.findByRole('alert')).closest('.teach-write-outcomes')).toBeTruthy();
+  expect(document.activeElement).toBe(workspaceTab('Учасники'));
+});
+
+test.each(['another actor', 'another role'])(
+  'T1 drops the previous result on the same course for %s',
+  async (change) => {
+    const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+    const router = createWorkspaceRouter(
+      '?tab=participants',
+      {},
+      { unblock: () => held.promise },
+      'admin',
+    );
+    await router.load();
+    renderRouter(router);
+    await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+    await setWorkspaceTab(router, 'comments');
+    const next =
+      change === 'another role'
+        ? { ...user('admin'), role: 'instructor' as const }
+        : { ...user('admin'), id: '40000000-0000-4000-8000-000000000009' };
+    answerWith(next);
+    await act(async () => {
+      router.options.context.queryClient.setQueryData(sessionQueryKey, next);
+      await router.invalidate({ sync: true });
+    });
+    await act(async () => held.resolve({ ok: true, value: undefined }));
+    await waitFor(() => expect(router.options.context.queryClient.isMutating()).toBe(0));
+    expect(screen.queryByText('Учасника розблоковано. Учасник: Марія.')).toBeNull();
+  },
+);
+
+test('T1 announces Dismiss when another refresh removes its origin after the API succeeds', async () => {
+  const heldRefresh = deferred<typeof emptyWorkspaceQueue>();
+  const listModerationQueue = rs
+    .fn<TeachRepository['listModerationQueue']>()
+    .mockResolvedValueOnce(reportedWorkspaceQueue)
+    .mockImplementationOnce(() => heldRefresh.promise)
+    .mockResolvedValue(emptyWorkspaceQueue);
+  const router = createWorkspaceRouter('?tab=reports', {
+    listModerationQueue,
+    dismissReport: async () => ({ ok: true, value: undefined }),
+  });
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await userEvent.click(await screen.findByRole('button', { name: /^Відхилити скарги · Марія/ }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Відхилити скарги' }),
+  );
+  await waitFor(() => expect(listModerationQueue).toHaveBeenCalledTimes(2));
+  await act(async () =>
+    router.options.context.queryClient.invalidateQueries({
+      queryKey: teachModerationQueueQueryKey(workspaceCourse),
+    }),
+  );
+  expect(await screen.findByText('Відкритих скарг немає.')).toBeTruthy();
+  await act(async () => heldRefresh.resolve(emptyWorkspaceQueue));
+  expect(
+    (await screen.findByText('Скарги відхилено. Автор матеріалу: Марія.')).closest(
+      '.teach-write-outcomes',
+    ),
+  ).toBeTruthy();
+});
+
+const reportedReview = {
+  kind: 'review',
+  openReports: 1,
+  authorBlocked: false,
+  comment: null,
+  review: {
+    id: 'r1',
+    authorDisplayName: 'Олена',
+    stars: 2,
+    body: 'Відгук на уроки',
+    completedLessons: 1,
+    totalLessons: 4,
+    createdAt: '2026-12-01T00:00:00Z',
+    editedAt: null,
+  },
+} satisfies ModerationQueueItem;
+
+test.each([
+  { item: reportedComment, label: 'Відхилити скарги', action: 'dismissReport' },
+  { item: reportedComment, label: 'Прибрати коментар', action: 'removeComment' },
+  { item: reportedReview, label: 'Відхилити скаргу', action: 'dismissReviewReport' },
+  { item: reportedReview, label: 'Прибрати відгук', action: 'removeReview' },
+  { item: reportedComment, label: 'Заблокувати автора', action: 'blockAuthor' },
+  { item: reportedReview, label: 'Заблокувати автора', action: 'blockAuthor' },
+  {
+    item: { ...reportedComment, authorBlocked: true },
+    label: 'Розблокувати автора',
+    action: 'unblockAuthor',
+  },
+  {
+    item: { ...reportedReview, authorBlocked: true },
+    label: 'Розблокувати автора',
+    action: 'unblockAuthor',
+  },
+])('T1 keeps $item.kind $action pending on return to Reports', async ({ item, label, action }) => {
+  const held = deferred<{ ok: true; value: undefined }>();
+  const write = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: async () => ({ ok: true, value: { items: [item], nextCursor: null } }),
+      [action]: write,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  async function tryWrite() {
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${label} · `) }));
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: label }));
+  }
+  await tryWrite();
+  expect(write).toHaveBeenCalledTimes(1);
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'reports');
+  await tryWrite();
+  expect(write).toHaveBeenCalledTimes(1);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 drops a pending review removal when the admin becomes an instructor', async () => {
+  const held = deferred<Awaited<ReturnType<TeachRepository['removeReview']>>>();
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: async () => ({
+        ok: true,
+        value: { items: [reportedReview], nextCursor: null },
+      }),
+      removeReview: () => held.promise,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  await userEvent.click(await screen.findByRole('button', { name: /^Прибрати відгук · / }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Прибрати відгук' }),
+  );
+  const next = { ...user('admin'), role: 'instructor' as const };
+  answerWith(next);
+  await act(async () => {
+    router.options.context.queryClient.setQueryData(sessionQueryKey, next);
+    await router.invalidate({ sync: true });
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('Відгук на уроки')).toBeTruthy();
+  await act(async () => held.resolve({ ok: false, error: { code: 'review_not_found' } }));
+  await waitFor(() => expect(router.options.context.queryClient.isMutating()).toBe(0));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('T1 keeps a participant Block pending when its confirmation remounts', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['block']>>>();
+  const block = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=participants',
+    {},
+    {
+      roster: async () => ({
+        ok: true,
+        value: { entries: [{ ...workspaceParticipant, state: 'active' }], nextCursor: null },
+      }),
+      block,
+    },
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  async function tryBlock() {
+    await userEvent.click(await screen.findByRole('button', { name: /^Заблокувати · Марія/ }));
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: 'Заблокувати' }));
+  }
+  await tryBlock();
+  expect(block).toHaveBeenCalledTimes(1);
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'participants');
+  await tryBlock();
+  expect(block).toHaveBeenCalledTimes(1);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 keeps concurrent author Unblocks pending on both queue rows', async () => {
+  const held = deferred<{ ok: true; value: undefined }>();
+  const unblockAuthor = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter('?tab=reports', {
+    listModerationQueue: async () => ({
+      ok: true,
+      value: {
+        items: [
+          { ...reportedComment, authorBlocked: true },
+          { ...reportedReview, authorBlocked: true },
+        ],
+        nextCursor: null,
+      },
+    }),
+    unblockAuthor,
+  });
+  await router.load();
+  renderRouter(router);
+  const comment = await screen.findByRole('button', { name: /^Розблокувати автора · Марія/ });
+  const review = screen.getByRole('button', { name: /^Розблокувати автора · Олена/ });
+  await userEvent.click(comment);
+  await userEvent.click(review);
+  await userEvent.click(comment);
+  expect(unblockAuthor).toHaveBeenCalledTimes(2);
+  expect(comment.hasAttribute('disabled')).toBe(false);
+  expect(review.hasAttribute('disabled')).toBe(false);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test.each([
+  { action: 'dismissReport', label: 'Відхилити скарги' },
+  { action: 'removeComment', label: 'Прибрати коментар' },
+])('T1 allows $action on a second target while the first is pending', async ({ action, label }) => {
+  const held = deferred<{ ok: true; value: undefined }>();
+  const write = rs.fn(() => held.promise);
+  const router = createWorkspaceRouter(
+    '?tab=reports',
+    {
+      listModerationQueue: async () => ({
+        ok: true,
+        value: {
+          items: [
+            reportedComment,
+            {
+              ...reportedComment,
+              comment: { ...reportedComment.comment, id: 'c2', author: { displayName: 'Іван' } },
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+      [action]: write,
+    },
+    {},
+    'admin',
+  );
+  await router.load();
+  renderRouter(router, undefined, createRoutePortalHost());
+  async function tryWrite(name: string) {
+    await userEvent.click(
+      await screen.findByRole('button', { name: new RegExp(`^${label} · ${name}`) }),
+    );
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: label }));
+  }
+  await tryWrite('Марія');
+  expect(write).toHaveBeenCalledTimes(1);
+  await setWorkspaceTab(router, 'comments');
+  await setWorkspaceTab(router, 'reports');
+  await tryWrite('Іван');
+  expect(write).toHaveBeenCalledTimes(2);
+  await act(async () => held.resolve({ ok: true, value: undefined }));
+});
+
+test('T1 ignores a pending Unblock result after signing out of the course workspace', async () => {
+  const held = deferred<Awaited<ReturnType<EnrollmentRepository['unblock']>>>();
+  const router = createWorkspaceRouter('?tab=participants', {}, { unblock: () => held.promise });
+  server.use(
+    http.post(logoutUrl, () => {
+      answerWith(null);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await router.load();
+  renderRouter(router);
+  await userEvent.click(await screen.findByRole('button', { name: /^Розблокувати · Марія/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Вийти' }));
+  await waitFor(() => expect(router.state.location.href).toBe('/courses'));
+  const destination = await screen.findByRole('heading', { level: 1 });
+  destination.setAttribute('tabindex', '-1');
+  destination.focus();
+  await act(async () => held.resolve({ ok: false, error: { code: 'grant_transition_invalid' } }));
+  await waitFor(() => expect(router.options.context.queryClient.isMutating()).toBe(0));
+  expect(screen.queryByText(/^Не вдалося розблокувати учасника/)).toBeNull();
+  expect(document.activeElement).toBe(destination);
 });

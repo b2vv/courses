@@ -1,5 +1,5 @@
 import { deferred } from '../../../test/deferred';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -8,7 +8,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { createI18n, I18nProvider } from '../../../app/providers/i18n';
@@ -250,6 +250,30 @@ describe('catalog presentation', () => {
 
     rerender(<CourseView course={architectureCourse} action={{ kind: 'enroll' }} />);
     expect(screen.queryByRole('button', { name: 'Поскаржитися на викладача' })).toBeNull();
+  });
+
+  it('adds a fresh status and starts with an empty reason on a second lecturer report', async () => {
+    const report = rs.fn(async (_reason: string) => {});
+    render(
+      <CourseView
+        course={architectureCourse}
+        action={{ kind: 'member', blocked: false, comingSoon: false }}
+        onReportLecturer={report}
+      />,
+    );
+    async function submit(reason: string) {
+      await userEvent.click(screen.getByRole('button', { name: 'Поскаржитися на викладача' }));
+      const textbox = screen.getByRole('textbox', { name: 'Причина скарги' });
+      expect(textbox).toHaveProperty('value', '');
+      await userEvent.type(textbox, reason);
+      await userEvent.click(screen.getByRole('button', { name: 'Надіслати скаргу' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    await submit('Перша скарга');
+    const first = screen.getByText('Скаргу надіслано');
+    await submit('Друга скарга');
+    expect(screen.getByText('Скаргу надіслано')).not.toBe(first);
+    expect(report.mock.calls).toEqual([['Перша скарга'], ['Друга скарга']]);
   });
 
   it('keeps a pending lecturer report open and retries with the surviving reason', async () => {

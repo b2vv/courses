@@ -180,7 +180,30 @@ async function expectControlSizes(controls: Locator) {
     if (box === null) throw new Error('Workspace control is not rendered');
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
+    const content = await control.evaluate((node) => ({
+      width: node.clientWidth,
+      height: node.clientHeight,
+      scrollWidth: node.scrollWidth,
+      scrollHeight: node.scrollHeight,
+    }));
+    expect(content.scrollWidth, 'control text width').toBeLessThanOrEqual(content.width + 1);
+    expect(content.scrollHeight, 'control text height').toBeLessThanOrEqual(content.height + 1);
   }
+}
+
+async function expectFocusedControlFit(control: Locator) {
+  await expect(control).toBeFocused();
+  await control.scrollIntoViewIfNeeded();
+  const box = await control.boundingBox();
+  const viewport = await control.page().evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  }));
+  if (box === null) throw new Error('Focused dialog action is not rendered');
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.y).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
 }
 
 async function recordReflow(scope: Locator, label: string, assertFit = true) {
@@ -580,8 +603,8 @@ test.describe('instructor workspace', () => {
         },
       ];
       const dialogs = [
-        { trigger: 'Заблокувати', title: 'Заблокувати учасника?' },
-        { trigger: 'Поскаржитися', title: 'Скарга на учасника' },
+        { trigger: 'Заблокувати', title: 'Заблокувати учасника?', submit: 'Заблокувати' },
+        { trigger: 'Поскаржитися', title: 'Скарга на учасника', submit: 'Надіслати скаргу' },
       ];
       const openDialog = async ({ trigger, title }: (typeof dialogs)[number]) => {
         await workspaceTab(page, /^Учасники/).click();
@@ -605,7 +628,10 @@ test.describe('instructor workspace', () => {
             adminBackground,
           );
           await expectControlSizes(
-            workspace(page).getByRole('button').or(workspace(page).getByRole('tab')),
+            workspace(page)
+              .getByRole('button')
+              .or(workspace(page).getByRole('tab'))
+              .or(workspace(page).getByRole('link')),
           );
           await expectWcagClean(workspace(page), `${scheme} ${name} workspace axe`);
         }
@@ -620,33 +646,57 @@ test.describe('instructor workspace', () => {
         }
       }
 
-      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-      await workspaceTab(page, /^Скарги/).click();
-      await expect(panel).toBeVisible();
-      await recordReflow(workspace(page), 'desktop Reports workspace at 200%');
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
-      ).toBe(true);
-
-      await page.setViewportSize({ width: 320, height: 844 });
-      // Record shared shell geometry separately from the scoped workspace and portal checks.
+      const textZoom = await page.addStyleTag({ content: '' });
       const documentRoot = page.locator('html');
-      for (const { name, content } of panels) {
-        await workspaceTab(page, name).click();
-        await expect(content).toBeVisible();
-        await recordReflow(documentRoot, `320px at 200%, document with ${name}`, false);
-        await recordReflow(workspace(page), `320px at 200%, workspace ${name}`);
-      }
-      for (const config of dialogs) {
-        const dialog = await openDialog(config);
-        await recordReflow(documentRoot, `320px at 200%, document with ${config.title}`, false);
-        await recordReflow(dialog, `320px at 200%, dialog ${config.title}`);
-        await recordReflow(
-          page.locator('.ui-modal').filter({ has: dialog }),
-          `320px at 200%, portal ${config.title}`,
-        );
-        await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
-        await expect(dialog).toHaveCount(0);
+      for (const width of [1440, 1024, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const zoom of [100, 200]) {
+          await textZoom.evaluate((style, percent) => {
+            style.textContent =
+              percent === 100 ? '' : `html { font-size: ${percent}% !important; }`;
+          }, zoom);
+          const label = `${width}px at ${zoom}%`;
+          for (const { name, content } of panels) {
+            await workspaceTab(page, name).click();
+            await expect(content).toBeVisible();
+            await recordReflow(
+              documentRoot,
+              `${label}, document with ${name}`,
+              width === 1440 && zoom === 200 && name.test('Скарги'),
+            );
+            await recordReflow(workspace(page), `${label}, workspace ${name}`);
+            await expectControlSizes(
+              workspace(page)
+                .getByRole('button')
+                .or(workspace(page).getByRole('tab'))
+                .or(workspace(page).getByRole('link')),
+            );
+          }
+          for (const config of dialogs) {
+            const dialog = await openDialog(config);
+            await recordReflow(documentRoot, `${label}, document with ${config.title}`, false);
+            await recordReflow(dialog, `${label}, dialog ${config.title}`);
+            await recordReflow(
+              page.locator('.ui-modal').filter({ has: dialog }),
+              `${label}, portal ${config.title}`,
+            );
+            await expectControlSizes(dialog.getByRole('button').or(dialog.getByRole('textbox')));
+            const cancel = dialog.getByRole('button', { name: 'Скасувати', exact: true });
+            const send = dialog.getByRole('button', { name: config.submit, exact: true });
+            if (config.trigger === 'Поскаржитися') {
+              const reason = dialog.getByRole('textbox');
+              await reason.focus();
+              await page.keyboard.press('Tab');
+            }
+            await expectFocusedControlFit(cancel);
+            await page.keyboard.press('Tab');
+            await expectFocusedControlFit(send);
+            await page.keyboard.press('Shift+Tab');
+            await expectFocusedControlFit(cancel);
+            await cancel.click();
+            await expect(dialog).toHaveCount(0);
+          }
+        }
       }
     } finally {
       await student.close();

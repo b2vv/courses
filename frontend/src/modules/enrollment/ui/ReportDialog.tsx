@@ -56,16 +56,18 @@ export function ReportDialog({
   onReport,
   onSent,
   quiet = false,
+  writePending = false,
 }: {
   readonly triggerLabel: string;
   readonly triggerAriaLabel?: string;
   readonly title: string;
   readonly target?: ReactNode;
   readonly explanation?: string;
-  readonly onReport: (reason: string) => Promise<void>;
+  readonly onReport: (reason: string, origin: HTMLFormElement) => Promise<void | false>;
   readonly onSent: () => void;
   /** A secondary action next to a primary one: drawn as a text button, not an outlined one. */
   readonly quiet?: boolean;
+  readonly writePending?: boolean;
 }) {
   const { t } = useTranslation();
   const formId = useId();
@@ -82,20 +84,23 @@ export function ReportDialog({
   return (
     <Dialog
       triggerLabel={triggerLabel}
-      {...(triggerAriaLabel ? { triggerAriaLabel } : {})}
-      {...(quiet
-        ? {
-            trigger: (
-              <Button
-                variant="secondary"
-                className="ui-button--quiet"
-                aria-label={triggerAriaLabel ?? triggerLabel}
-              >
-                {triggerLabel}
-              </Button>
-            ),
-          }
-        : {})}
+      trigger={
+        <Button
+          variant="secondary"
+          {...(quiet ? { className: 'ui-button--quiet' } : {})}
+          aria-label={triggerAriaLabel ?? triggerLabel}
+          isPending={writePending}
+        >
+          {triggerLabel}
+        </Button>
+      }
+      onOpenChange={(open) => {
+        if (!open) {
+          setReason('');
+          setTouched(false);
+          setError(undefined);
+        }
+      }}
       title={title}
       dismissDisabled={pending}
       closeLabel={t('enrollment.report.cancel')}
@@ -113,12 +118,14 @@ export function ReportDialog({
           onSubmit={(event) => {
             event.preventDefault();
             setTouched(true);
-            if (!valid || inFlight.current) return;
+            if (!valid || writePending || inFlight.current) return;
             inFlight.current = true;
             setPending(true);
             setError(undefined);
-            void onReport(normalizedReason)
-              .then(() => {
+            const form = event.currentTarget;
+            void onReport(normalizedReason, form)
+              .then((result) => {
+                if (result === false || !form.isConnected) return;
                 close();
                 onSent();
               })

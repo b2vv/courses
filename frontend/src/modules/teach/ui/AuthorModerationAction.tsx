@@ -17,7 +17,7 @@ export function AuthorModerationAction({
   readonly pending: boolean;
   readonly name: string;
   readonly rowName: string;
-  readonly onBlock: () => Promise<unknown>;
+  readonly onBlock: (origin: Element) => Promise<unknown>;
   readonly onUnblock: () => void | Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
@@ -38,9 +38,9 @@ export function AuthorModerationAction({
 
   return (
     <>
-      <ConfirmActionDialog
-        trigger={
-          blocked ? null : (
+      {!blocked && (
+        <ConfirmActionDialog
+          trigger={
             <Button
               ref={blockButton}
               variant="danger"
@@ -49,16 +49,16 @@ export function AuthorModerationAction({
             >
               {t('teach.blockAuthor')}
             </Button>
-          )
-        }
-        triggerDisabled={pending}
-        title={t('confirmAction.blockAuthor', { name })}
-        consequence={t('confirmAction.blockAuthorConsequence')}
-        confirmLabel={t('teach.blockAuthor')}
-        onConfirm={onBlock}
-        {...(fallbackFocus ? { fallbackFocus } : {})}
-        {...(formatError ? { formatError } : {})}
-      />
+          }
+          triggerDisabled={pending}
+          title={t('confirmAction.blockAuthor', { name })}
+          consequence={t('confirmAction.blockAuthorConsequence')}
+          confirmLabel={t('teach.blockAuthor')}
+          onConfirm={onBlock}
+          {...(fallbackFocus ? { fallbackFocus } : {})}
+          {...(formatError ? { formatError } : {})}
+        />
+      )}
       {blocked && (
         <Button
           ref={attachUnblock}

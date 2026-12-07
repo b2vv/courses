@@ -223,7 +223,7 @@ function CourseActionBox({
   onReportLecturer: (reason: string) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
-  const [reportSent, setReportSent] = useState(false);
+  const [reportsSent, setReportsSent] = useState(0);
   const price = (
     <p className="course-box-price">
       {course.price === null ? t('catalog.free') : formatPrice(course.price, i18n.resolvedLanguage)}
@@ -299,10 +299,16 @@ function CourseActionBox({
               quiet
               triggerLabel={t('enrollment.report.lecturer')}
               title={t('enrollment.report.lecturer')}
-              onReport={onReportLecturer}
-              onSent={() => setReportSent(true)}
+              onReport={(reason) => onReportLecturer(reason)}
+              onSent={() => setReportsSent((count) => count + 1)}
             />
-            {reportSent ? <output>{t('enrollment.report.sent')}</output> : null}
+            <div
+              role={reportsSent > 0 ? 'status' : undefined}
+              aria-live="polite"
+              aria-relevant="additions"
+            >
+              {reportsSent > 0 && <span key={reportsSent}>{t('enrollment.report.sent')}</span>}
+            </div>
           </div>
         </aside>
       );

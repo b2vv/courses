@@ -1,9 +1,10 @@
 import { infiniteQueryOptions, mutationOptions } from '@tanstack/react-query';
-import type { QueryClient } from '@tanstack/react-query';
+import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type {
   DismissReportsInput,
   LearnerFilters,
   LearnerScope,
+  ModerationQueuePage,
   TeachErrorCode,
   TeachRepository,
   TeachResult,
@@ -31,10 +32,44 @@ function unwrap<T>(result: TeachResult<T>): T {
   return result.value;
 }
 export function createTeachQueries(teach: TeachRepository) {
-  const invalidateWorkspace = async (client: QueryClient) => {
-    await client.invalidateQueries({ queryKey: ['teach', 'moderation'] });
+  const invalidateWorkspace = async (
+    client: QueryClient,
+    target?: { courseId: string; kind: 'comment' | 'review'; id: string },
+  ) => {
+    const key = target && teachModerationQueueQueryKey(target.courseId);
+    const queue = key && client.getQueryCache().find({ queryKey: key });
+    const containsTarget = () =>
+      target &&
+      key &&
+      client
+        .getQueryData<InfiniteData<ModerationQueuePage>>(key)
+        ?.pages.some((page) =>
+          page.items.some(
+            (item) =>
+              item.kind === target.kind && (item.comment?.id ?? item.review?.id) === target.id,
+          ),
+        );
+    const updates = queue?.state.dataUpdateCount ?? 0;
+    const wasPresent = queue?.isActive() && containsTarget();
+    const previousFetch = queue?.promise;
+    const refreshing = client.invalidateQueries({ queryKey: ['teach', 'moderation'] });
+    // Invalidation starts its refetch synchronously. A superseding fetch rejects this promise.
+    const removed =
+      queue &&
+      wasPresent &&
+      queue.state.fetchStatus === 'fetching' &&
+      queue.promise !== previousFetch
+        ? queue.promise?.then(
+            () => true,
+            () => false,
+          )
+        : undefined;
+    await refreshing;
+    const removedByRefresh =
+      (await removed) === true && queue?.state.dataUpdateCount === updates + 1 && !containsTarget();
     await client.invalidateQueries({ queryKey: ['teach', 'comments'] });
     await client.invalidateQueries({ queryKey: ['learn', 'discussion'] });
+    return removedByRefresh;
   };
   return {
     teach,
@@ -62,36 +97,27 @@ export function createTeachQueries(teach: TeachRepository) {
           teach.listModerationQueue(courseId, pageParam, signal).then(unwrap),
         getNextPageParam: (page) => page.nextCursor ?? undefined,
       }),
-    dismiss: (client: QueryClient) =>
+    dismiss: (client: QueryClient, courseId: string) =>
       mutationOptions({
-        mutationFn: ({
+        mutationFn: async ({
           commentId,
           input,
         }: {
           commentId: string;
           input: DismissReportsInput;
-          beforeRefresh?: () => void;
-        }) => teach.dismissReport(commentId, input).then(unwrap),
-        onSuccess: (_, { beforeRefresh }) => {
-          beforeRefresh?.();
-          return invalidateWorkspace(client);
+        }) => {
+          unwrap(await teach.dismissReport(commentId, input));
+          return invalidateWorkspace(client, { courseId, kind: 'comment', id: commentId });
         },
       }),
-    remove: (client: QueryClient) =>
+    remove: (client: QueryClient, courseId: string) =>
       mutationOptions({
-        mutationFn: ({
-          commentId,
-        }: {
-          lessonId: string;
-          commentId: string;
-          beforeRefresh?: () => void;
-        }) => teach.removeComment(commentId).then(unwrap),
-        onSuccess: (_, { beforeRefresh }) => {
-          beforeRefresh?.();
-          return invalidateWorkspace(client);
+        mutationFn: async ({ commentId }: { commentId: string }) => {
+          unwrap(await teach.removeComment(commentId));
+          return invalidateWorkspace(client, { courseId, kind: 'comment', id: commentId });
         },
       }),
-    dismissReview: (client: QueryClient) =>
+    dismissReview: (client: QueryClient, courseId: string) =>
       mutationOptions({
         mutationFn: async ({
           reviewId,
@@ -99,18 +125,14 @@ export function createTeachQueries(teach: TeachRepository) {
         }: {
           reviewId: string;
           input: DismissReportsInput;
-          beforeRefresh?: () => void;
         }) => {
           const result = await teach.dismissReviewReport(reviewId, input);
           if (result === undefined) throw new TeachQueryError('dependency_unavailable');
-          return unwrap(result);
-        },
-        onSuccess: (_, { beforeRefresh }) => {
-          beforeRefresh?.();
-          return invalidateWorkspace(client);
+          unwrap(result);
+          return invalidateWorkspace(client, { courseId, kind: 'review', id: reviewId });
         },
       }),
-    removeReview: (client: QueryClient) =>
+    removeReview: (client: QueryClient, courseId: string) =>
       mutationOptions({
         mutationFn: async ({
           reviewId,
@@ -118,15 +140,11 @@ export function createTeachQueries(teach: TeachRepository) {
         }: {
           reviewId: string;
           input: DismissReportsInput;
-          beforeRefresh?: () => void;
         }) => {
           const result = await teach.removeReview(reviewId, input);
           if (result === undefined) throw new TeachQueryError('dependency_unavailable');
-          return unwrap(result);
-        },
-        onSuccess: (_, { beforeRefresh }) => {
-          beforeRefresh?.();
-          return invalidateWorkspace(client);
+          unwrap(result);
+          return invalidateWorkspace(client, { courseId, kind: 'review', id: reviewId });
         },
       }),
     blockAuthor: (client: QueryClient) =>

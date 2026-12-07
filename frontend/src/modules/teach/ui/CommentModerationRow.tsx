@@ -64,14 +64,14 @@ export function CommentModerationRow({
   formatAuthorError,
   fallbackFocus,
   formatError,
-  runWrite = runLocalWrite,
+  runWrite,
 }: {
   readonly item: ModerationQueueItem & { readonly kind: 'comment'; readonly comment: TeachComment };
   readonly courseSlug?: string;
   readonly busy: boolean;
   readonly authorPending: boolean;
-  readonly onDismiss: (beforeRefresh: () => void) => Promise<unknown>;
-  readonly onRemove: (beforeRefresh: () => void) => Promise<unknown>;
+  readonly onDismiss: () => Promise<unknown>;
+  readonly onRemove: () => Promise<unknown>;
   readonly fallbackFocus?: RefObject<HTMLElement | null>;
   readonly formatError?: (error: unknown) => string;
   readonly onBlockAuthor: () => Promise<unknown>;
@@ -81,6 +81,8 @@ export function CommentModerationRow({
 }) {
   const { t, i18n } = useTranslation();
   const row = useRef<HTMLLIElement>(null);
+  const target = `comment:${item.comment.id}`;
+  const write = runWrite ?? runLocalWrite;
   const name = item.comment.author.displayName ?? t('learn.discussion.formerParticipant');
   const body = Array.from(item.comment.body ?? t('learn.discussion.removed'));
   const excerpt = body.length > 120 ? `${body.slice(0, 120).join('')}…` : body.join('');
@@ -140,8 +142,8 @@ export function CommentModerationRow({
             })}
             consequence={t('confirmAction.dismissModerationReportConsequence')}
             confirmLabel={t('teach.workspace.dismissCommentReports')}
-            onConfirm={() => runWrite(row.current, 'dismiss', name, onDismiss)}
-            {...(fallbackFocus ? { fallbackFocus } : {})}
+            onConfirm={(origin) => write(target, 'dismiss', name, origin, onDismiss, row.current)}
+            {...(fallbackFocus && !runWrite ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
           <ConfirmActionDialog
@@ -149,7 +151,7 @@ export function CommentModerationRow({
               <Button
                 variant="danger"
                 aria-label={`${t('teach.workspace.removeComment')} · ${rowName}`}
-                isDisabled={item.comment.removed}
+                isDisabled={item.comment.removed && !busy}
                 {...(busy ? { 'aria-disabled': true } : {})}
               >
                 {t('teach.workspace.removeComment')}
@@ -163,8 +165,8 @@ export function CommentModerationRow({
               excerpt,
             })}
             confirmLabel={t('teach.workspace.removeComment')}
-            onConfirm={() => runWrite(row.current, 'remove', name, onRemove)}
-            {...(fallbackFocus ? { fallbackFocus } : {})}
+            onConfirm={(origin) => write(target, 'remove', name, origin, onRemove, row.current)}
+            {...(fallbackFocus && !runWrite ? { fallbackFocus } : {})}
             {...(formatError ? { formatError } : {})}
           />
           <AuthorModerationAction
@@ -172,8 +174,8 @@ export function CommentModerationRow({
             pending={authorPending}
             name={name}
             rowName={rowName}
-            onBlock={() => runWrite(row.current, 'authorBlock', name, onBlockAuthor)}
-            onUnblock={() => runWrite(row.current, 'authorUnblock', name, onUnblockAuthor)}
+            onBlock={(origin) => write(target, 'authorBlock', name, origin, onBlockAuthor)}
+            onUnblock={() => write(target, 'authorUnblock', name, row.current, onUnblockAuthor)}
             {...(fallbackFocus ? { fallbackFocus } : {})}
             {...(formatAuthorError ? { formatError: formatAuthorError } : {})}
           />

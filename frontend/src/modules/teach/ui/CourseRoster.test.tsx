@@ -25,7 +25,6 @@ function renderRoster(overrides: Partial<ComponentProps<typeof CourseRoster>> = 
     error: null,
     hasNextPage: false,
     isFetchingNextPage: false,
-    isPending: false,
     onRetry: rs.fn(),
     onLoadMore: rs.fn(),
     onBlock: rs.fn(async () => {}),
@@ -291,11 +290,24 @@ describe('CourseRoster', () => {
     expect(screen.queryByText(nextMinute.userId)).toBeNull();
   });
 
-  it('names an invalid membership transition instead of a generic failure', () => {
-    renderRoster({ actionError: 'grant_transition_invalid' });
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Стан участі вже змінився. Оновіть і спробуйте ще раз.',
-    );
+  it('names an invalid membership transition instead of a generic failure', async () => {
+    const roster = renderRoster({
+      entries: [{ ...active, state: 'blocked' }],
+      onUnblock: async () => {
+        throw new Error('grant_transition_invalid');
+      },
+    });
+    await userEvent.click(screen.getByRole('button', { name: /^Розблокувати · Марія/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.closest('li')).toBeTruthy();
+    // The old prop should no longer create a second, panel-wide error.
+    const legacyProps = {
+      entries: [{ ...active, state: 'blocked' as const }],
+      actionError: 'grant_transition_invalid',
+    };
+    roster.update(legacyProps);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(alert.textContent).toBe('Стан участі вже змінився. Оновіть і спробуйте ще раз.');
   });
 
   it('shows the required empty state', () => {
@@ -325,5 +337,31 @@ describe('CourseRoster', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Надіслати скаргу' }));
     expect(roster.onReportStudent).toHaveBeenCalledWith(active.userId, 'Образливе повідомлення');
     expect((await screen.findByRole('status')).textContent).toContain('Скаргу надіслано');
+  });
+
+  it('focuses the heading when background revalidation removes an unpressed Show more', () => {
+    const roster = renderRoster({ hasNextPage: true });
+    const button = screen.getByRole('button', { name: 'Показати ще' });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    roster.update({ hasNextPage: false });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Учасники' }));
+  });
+
+  it('adds a fresh status when a second participant report succeeds', async () => {
+    renderRoster({ entries: [active, { ...active, userId: 'another', displayName: 'Іван' }] });
+    async function report(name: string) {
+      await userEvent.click(
+        screen.getByRole('button', { name: new RegExp(`^Поскаржитися · ${name}`) }),
+      );
+      const dialog = screen.getByRole('dialog');
+      await userEvent.type(within(dialog).getByRole('textbox'), 'Спам');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Надіслати скаргу' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    await report('Марія');
+    const first = screen.getByText('Скаргу надіслано');
+    await report('Іван');
+    expect(screen.getByText('Скаргу надіслано')).not.toBe(first);
   });
 });

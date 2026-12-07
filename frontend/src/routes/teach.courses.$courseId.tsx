@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -19,8 +19,14 @@ import type {
   TeachComment,
   TeachErrorCode,
   WorkspaceWrite,
+  WriteKind,
 } from '../modules/teach';
-import { CourseCommentRow, CommentModerationRow, ReviewModerationRow } from '../modules/teach';
+import {
+  CourseCommentRow,
+  CommentModerationRow,
+  ReviewModerationRow,
+  writeFamily,
+} from '../modules/teach';
 import {
   CourseRoster,
   enrollmentErrorKey,
@@ -31,12 +37,39 @@ import {
 import { Button, ListView, PageHeader, SummaryStrip, Tabs } from '../presentation/ui';
 import { ErrorState, Skeleton } from '../presentation/ui/states';
 import { reportErrorTranslationKey } from '../modules/enrollment';
+import { canAccessAdministration, type Role } from '../modules/identity';
 import { namedPageTitle, pageTitleHead } from '../app/composition/page-title';
 
 const moderationReason = 'moderation_reviewed';
 const tabs = ['reports', 'participants', 'comments', 'program'] as const;
 type CourseTab = (typeof tabs)[number];
-type WriteOutcome = { id: number; message: string; failed: boolean };
+type WriteOutcome = { message: string; failed: boolean };
+type PendingWrite = {
+  target: string;
+  kind: WriteKind;
+  name: string;
+  origin: Element | null;
+  row: HTMLLIElement | null;
+  panel: Element | null;
+  completion?: {
+    failed: boolean;
+    error: unknown;
+    removedByWrite: boolean;
+    resolve: (local: boolean) => void;
+  };
+  outcome?: WriteOutcome;
+};
+
+function hasPendingWrite(
+  writes: ReadonlyMap<number, PendingWrite>,
+  target: string,
+  kind: WriteKind,
+) {
+  return Array.from(writes.values()).some(
+    (write) =>
+      !write.outcome && write.target === target && writeFamily(write.kind) === writeFamily(kind),
+  );
+}
 
 function loadedCount(count: number, query: { isSuccess: boolean; hasNextPage: boolean }) {
   if (query.isSuccess) return { count, value: `${count}${query.hasNextPage ? '+' : ''}` };
@@ -112,14 +145,23 @@ function authorErrorKey(code: string): string {
 }
 function TeachCourseRoute() {
   const { courseId: id } = Route.useLoaderData();
-  return <TeachCourseEntry key={id} id={id} />;
+  const { identityDependencies } = Route.useRouteContext();
+  const session = useQuery({ ...identityDependencies.current(), refetchOnMount: false });
+  const actor = session.data;
+  if (!actor || !canAccessAdministration(actor)) return null;
+  return (
+    <TeachCourseEntry
+      key={JSON.stringify([id, actor.id, actor.role])}
+      id={id}
+      actorId={actor.id}
+      role={actor.role}
+    />
+  );
 }
 
-function TeachCourseEntry({ id }: { id: string }) {
+function TeachCourseEntry({ id, actorId, role }: { id: string; actorId: string; role: Role }) {
   const { t } = useTranslation();
-  const { teach } = Route.useRouteContext();
-  const { enrollment } = Route.useRouteContext();
-  const { identity, teachActor } = Route.useRouteContext();
+  const { teach, enrollment, identityDependencies } = Route.useRouteContext();
   // Router matches can retain raw keys omitted by validateSearch.
   const explicitTab = Route.useSearch({ select: (search) => courseTab(search.tab) });
   const pathname = Route.useMatch({ select: (match) => match.pathname });
@@ -143,10 +185,10 @@ function TeachCourseEntry({ id }: { id: string }) {
   const comments = useInfiniteQuery(teach.courseComments(id));
   const queue = useInfiniteQuery(teach.moderationQueue(id));
   const roster = useInfiniteQuery(enrollment.roster(id));
-  const dismiss = useMutation(teach.dismiss(queryClient));
-  const remove = useMutation(teach.remove(queryClient));
-  const dismissReview = useMutation(teach.dismissReview(queryClient));
-  const removeReview = useMutation(teach.removeReview(queryClient));
+  const dismiss = useMutation(teach.dismiss(queryClient, id));
+  const remove = useMutation(teach.remove(queryClient, id));
+  const dismissReview = useMutation(teach.dismissReview(queryClient, id));
+  const removeReview = useMutation(teach.removeReview(queryClient, id));
   const refreshRoster = (_data: unknown, error: unknown) => {
     if (error === null || teachErrorCode(error) === 'membership_conflict') {
       return queryClient.invalidateQueries({ queryKey: enrollmentRosterQueryKey(id) });
@@ -170,20 +212,6 @@ function TeachCourseEntry({ id }: { id: string }) {
   const block = useMutation({ ...enrollment.block(queryClient), onSettled: refreshQueue });
   const unblock = useMutation({ ...enrollment.unblock(queryClient), onSettled: refreshQueue });
   const reportStudent = useMutation(enrollment.reportStudent());
-  // Per-row pending: authorActing only SCOPES the spinner to the acted row (keyed by the item id —
-  // the kind and target id, never the author's id, Lo14). The busy state itself comes from the
-  // mutation's isPending (see authorPending below), which falls back to false when the request
-  // settles — so authorActing needs no reset, exactly as CourseRoster's actedUserId. Dropping that
-  // multiplier left the flipped button stuck pending and unclickable (Courses 2 review, LR5).
-  const [authorActing, setAuthorActing] = useState<string>();
-  const confirmBlockAuthor = (kind: 'comment' | 'review', itemId: string) => {
-    setAuthorActing(`${kind}:${itemId}`);
-    return blockAuthor.mutateAsync({ kind, id: itemId });
-  };
-  const runUnblockAuthor = (kind: 'comment' | 'review', itemId: string) => {
-    setAuthorActing(`${kind}:${itemId}`);
-    return unblockAuthor.mutateAsync({ kind, id: itemId });
-  };
   const commentItems = useMemo(
     () => comments.data?.pages.flatMap((page) => page.comments) ?? [],
     [comments.data],
@@ -228,22 +256,32 @@ function TeachCourseEntry({ id }: { id: string }) {
           },
         ],
   );
-  const formatAuthorError = (error: unknown) =>
-    t(
-      `teach.authorBlock.errors.${authorErrorKey(teachErrorCode(error) ?? 'dependency_unavailable')}`,
-    );
-  const formatModerationError = (error: unknown) =>
-    t(workspaceErrorKey(teachErrorCode(error), 'action'));
+  const formatAuthorError = useCallback(
+    (error: unknown) =>
+      t(
+        `teach.authorBlock.errors.${authorErrorKey(teachErrorCode(error) ?? 'dependency_unavailable')}`,
+      ),
+    [t],
+  );
+  const formatModerationError = useCallback(
+    (error: unknown) => t(workspaceErrorKey(teachErrorCode(error), 'action')),
+    [t],
+  );
   const workspace = useRef<HTMLDivElement>(null);
   const focusedDialog = useRef<Element | null>(null);
-  const queueFocus = useRef(new Map<HTMLLIElement, Element>());
   const [lastTab, setLastTab] = useState(explicitTab);
   if (explicitTab !== undefined && lastTab !== explicitTab) setLastTab(explicitTab);
   const selectionStarted = useRef(explicitTab !== undefined);
   const selectedTab = explicitTab ?? lastTab;
   const previousTab = useRef(selectedTab);
-  const [outcomes, setOutcomes] = useState<readonly WriteOutcome[]>([]);
-  const nextOutcomeId = useRef(0);
+  const writes = useRef(new Map<number, PendingWrite>());
+  const nextWriteId = useRef(0);
+  const [visibleWrites, setVisibleWrites] = useState<ReadonlyMap<number, PendingWrite>>(
+    () => new Map(),
+  );
+  const publishWrites = useCallback(() => setVisibleWrites(new Map(writes.current)), []);
+  const isWritePending = (target: string, kind: WriteKind) =>
+    hasPendingWrite(visibleWrites, target, kind);
 
   function focusSelectedTab() {
     workspace.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
@@ -251,7 +289,8 @@ function TeachCourseEntry({ id }: { id: string }) {
 
   function closeOutcome(id: number) {
     focusSelectedTab();
-    setOutcomes((previous) => previous.filter((outcome) => outcome.id !== id));
+    writes.current.delete(id);
+    publishWrites();
   }
 
   useLayoutEffect(() => {
@@ -272,20 +311,6 @@ function TeachCourseEntry({ id }: { id: string }) {
     const frame = requestAnimationFrame(focusSelectedTab);
     return () => cancelAnimationFrame(frame);
   }, [explicitTab, selectedTab]);
-
-  useLayoutEffect(() => {
-    // React Query settles before React necessarily commits the refreshed queue.
-    for (const [row, panel] of queueFocus.current) {
-      if (!panel.isConnected || row.isConnected) continue;
-      requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (panel.isConnected && (!active || active.matches('body'))) {
-          moderationHeading.current?.focus();
-        }
-      });
-    }
-    queueFocus.current.clear();
-  }, [queue.data, queue.dataUpdatedAt, queue.errorUpdatedAt, selectedTab]);
 
   useEffect(() => {
     if (selectionStarted.current || explicitTab) return;
@@ -320,46 +345,127 @@ function TeachCourseEntry({ id }: { id: string }) {
     });
   }
 
-  const runWrite: WorkspaceWrite = async (origin, kind, name, action) => {
-    setOutcomes([]);
-    const id = nextOutcomeId.current++;
+  const isCurrentEntry = useCallback(
+    (entry: HTMLDivElement | null) => {
+      const actor = queryClient.getQueryData(identityDependencies.current().queryKey);
+      return (
+        entry?.isConnected &&
+        router.history.location.pathname === pathname &&
+        actor?.id === actorId &&
+        actor.role === role
+      );
+    },
+    [actorId, identityDependencies, pathname, queryClient, role, router],
+  );
+
+  const formatWriteOutcome = useCallback(
+    (kind: WriteKind, name: string, failed: boolean, error: unknown) => {
+      if (!failed) return t(`teach.workspace.writeSuccess.${kind}`, { name });
+      const reportError = kind === 'report' ? reportErrorTranslationKey(error) : undefined;
+      const reason =
+        reportError !== undefined
+          ? t(reportError)
+          : kind === 'authorBlock' || kind === 'authorUnblock'
+            ? formatAuthorError(error)
+            : kind === 'block' || kind === 'unblock'
+              ? t(`enrollment.errors.${enrollmentErrorKey(error)}`)
+              : formatModerationError(error);
+      const failure = reportError === 'enrollment.report.errors.generic' ? 'reportGeneric' : kind;
+      return t(`teach.workspace.writeFailure.${failure}`, { name, reason });
+    },
+    [formatAuthorError, formatModerationError, t],
+  );
+
+  // Decide ownership after the refreshed panels have committed. The write remains pending
+  // until the original dialog can either handle its result or hand it to the entry.
+  useLayoutEffect(() => {
     const entry = workspace.current;
-    const refresh: { panel: Element | null } = { panel: null };
-    function announce(message: string, failed: boolean) {
-      if (entry?.isConnected && router.history.location.pathname === pathname) {
-        setOutcomes((previous) => [...previous, { id, message, failed }]);
+    let settled = false;
+    for (const [id, write] of visibleWrites) {
+      const { completion, ...pending } = write;
+      if (!completion || writes.current.get(id) !== write) continue;
+      let outcome: WriteOutcome | undefined;
+      let local = false;
+      if (isCurrentEntry(entry)) {
+        const rowGone = write.row !== null && !write.row.isConnected;
+        if (completion.removedByWrite && rowGone && write.panel?.isConnected) {
+          requestAnimationFrame(() => {
+            if (
+              isCurrentEntry(entry) &&
+              write.panel?.isConnected &&
+              document.activeElement === document.body
+            ) {
+              moderationHeading.current?.focus();
+            }
+          });
+        } else if (rowGone || !write.origin?.isConnected) {
+          const { failed, error } = completion;
+          outcome = {
+            failed,
+            message: formatWriteOutcome(write.kind, write.name, failed, error),
+          };
+        } else {
+          local = true;
+        }
       }
+      if (outcome) writes.current.set(id, { ...pending, outcome });
+      else writes.current.delete(id);
+      completion.resolve(local);
+      settled = true;
+    }
+    if (settled) publishWrites();
+  }, [visibleWrites, isCurrentEntry, formatWriteOutcome, publishWrites]);
+
+  useLayoutEffect(() => {
+    const entryWrites = writes.current;
+    return () => {
+      for (const write of entryWrites.values()) write.completion?.resolve(false);
+      entryWrites.clear();
+    };
+  }, []);
+
+  const runWrite: WorkspaceWrite = async (target, kind, name, origin, action, row = null) => {
+    const entry = workspace.current;
+    if (!isCurrentEntry(entry) || hasPendingWrite(writes.current, target, kind)) return false;
+    for (const [id, write] of writes.current) {
+      if (write.outcome) writes.current.delete(id);
+    }
+    const id = nextWriteId.current++;
+    const write: PendingWrite = {
+      target,
+      kind,
+      name,
+      origin,
+      row,
+      panel: row?.closest('[role="tabpanel"]') ?? null,
+    };
+    writes.current.set(id, write);
+    publishWrites();
+
+    function settle(failed: boolean, error: unknown, removedByWrite: boolean) {
+      if (!isCurrentEntry(entry)) {
+        writes.current.delete(id);
+        return false;
+      }
+      return new Promise<boolean>((resolve) => {
+        writes.current.set(id, {
+          ...write,
+          completion: { failed, error, removedByWrite, resolve },
+        });
+        publishWrites();
+      });
     }
     try {
-      const result = await action(() => {
-        // A row removed during its own queue refresh uses the existing heading-focus fallback.
-        if (!origin?.isConnected) return;
-        refresh.panel = origin.closest('[role="tabpanel"]');
-        if (refresh.panel) queueFocus.current.set(origin, refresh.panel);
-      });
-      if (!origin?.isConnected && !refresh.panel?.isConnected) {
-        announce(t(`teach.workspace.writeSuccess.${kind}`, { name }), false);
-      }
-      return result;
+      const result = await action();
+      const local = await settle(false, undefined, row !== null && result === true);
+      if (!local || !isCurrentEntry(entry)) return false;
     } catch (error) {
-      if (!origin?.isConnected) {
-        const reportError = kind === 'report' ? reportErrorTranslationKey(error) : undefined;
-        const message =
-          reportError !== undefined
-            ? t(reportError)
-            : kind === 'authorBlock' || kind === 'authorUnblock'
-              ? formatAuthorError(error)
-              : kind === 'block' || kind === 'unblock'
-                ? t(`enrollment.errors.${enrollmentErrorKey(error)}`)
-                : formatModerationError(error);
-        const failure = reportError === 'enrollment.report.errors.generic' ? 'reportGeneric' : kind;
-        announce(t(`teach.workspace.writeFailure.${failure}`, { name, reason: message }), true);
-      }
-      throw error;
+      if ((await settle(true, error, false)) && isCurrentEntry(entry)) throw error;
+      return false;
     }
   };
 
-  function outcomeRow({ id, message, failed }: WriteOutcome) {
+  function outcomeRow(id: number, { message, failed }: WriteOutcome) {
     return (
       <div className="teach-write-outcome" key={id}>
         <p role={failed ? 'alert' : undefined}>{message}</p>
@@ -448,29 +554,23 @@ function TeachCourseEntry({ id }: { id: string }) {
                 key={`comment:${item.comment.id}`}
                 item={item}
                 {...(tree.data ? { courseSlug: tree.data.slug } : {})}
-                busy={dismiss.isPending || remove.isPending}
-                authorPending={
-                  (blockAuthor.isPending || unblockAuthor.isPending) &&
-                  authorActing === `comment:${item.comment.id}`
-                }
-                onDismiss={(beforeRefresh) =>
+                busy={isWritePending(`comment:${item.comment.id}`, 'dismiss')}
+                authorPending={isWritePending(`comment:${item.comment.id}`, 'authorBlock')}
+                onDismiss={() =>
                   dismiss.mutateAsync({
                     commentId: item.comment.id,
                     input: { reason: moderationReason },
-                    beforeRefresh,
                   })
                 }
-                onRemove={(beforeRefresh) => {
-                  return remove.mutateAsync({
-                    lessonId: item.comment.lessonId,
-                    commentId: item.comment.id,
-                    beforeRefresh,
-                  });
-                }}
+                onRemove={() => remove.mutateAsync({ commentId: item.comment.id })}
                 fallbackFocus={moderationHeading}
                 formatError={formatModerationError}
-                onBlockAuthor={() => confirmBlockAuthor('comment', item.comment.id)}
-                onUnblockAuthor={() => runUnblockAuthor('comment', item.comment.id)}
+                onBlockAuthor={() =>
+                  blockAuthor.mutateAsync({ kind: 'comment', id: item.comment.id })
+                }
+                onUnblockAuthor={() =>
+                  unblockAuthor.mutateAsync({ kind: 'comment', id: item.comment.id })
+                }
                 runWrite={runWrite}
                 formatAuthorError={formatAuthorError}
               />
@@ -478,30 +578,29 @@ function TeachCourseEntry({ id }: { id: string }) {
               <ReviewModerationRow
                 key={`review:${item.review.id}`}
                 item={item}
-                busy={dismissReview.isPending || removeReview.isPending}
-                admin={identity.status === 'signed-in' && identity.user.role === 'admin'}
-                authorPending={
-                  (blockAuthor.isPending || unblockAuthor.isPending) &&
-                  authorActing === `review:${item.review.id}`
+                busy={isWritePending(`review:${item.review.id}`, 'dismiss')}
+                admin={role === 'admin'}
+                authorPending={isWritePending(`review:${item.review.id}`, 'authorBlock')}
+                onBlockAuthor={() =>
+                  blockAuthor.mutateAsync({ kind: 'review', id: item.review.id })
                 }
-                onBlockAuthor={() => confirmBlockAuthor('review', item.review.id)}
-                onUnblockAuthor={() => runUnblockAuthor('review', item.review.id)}
+                onUnblockAuthor={() =>
+                  unblockAuthor.mutateAsync({ kind: 'review', id: item.review.id })
+                }
                 runWrite={runWrite}
                 formatAuthorError={formatAuthorError}
-                onDismiss={(beforeRefresh) =>
+                onDismiss={() =>
                   dismissReview.mutateAsync({
                     reviewId: item.review.id,
                     input: { reason: moderationReason },
-                    beforeRefresh,
                   })
                 }
-                onRemove={(beforeRefresh) => {
-                  return removeReview.mutateAsync({
+                onRemove={() =>
+                  removeReview.mutateAsync({
                     reviewId: item.review.id,
                     input: { reason: moderationReason },
-                    beforeRefresh,
-                  });
-                }}
+                  })
+                }
                 fallbackFocus={moderationHeading}
                 formatError={formatModerationError}
               />
@@ -528,7 +627,7 @@ function TeachCourseEntry({ id }: { id: string }) {
       hasNextPage={roster.hasNextPage}
       isFetchingNextPage={roster.isFetchingNextPage}
       isFetchNextPageError={roster.isFetchNextPageError}
-      isPending={block.isPending || unblock.isPending}
+      isWritePending={isWritePending}
       runWrite={runWrite}
       onRetry={() => void roster.refetch()}
       onLoadMore={() => void roster.fetchNextPage()}
@@ -539,6 +638,9 @@ function TeachCourseEntry({ id }: { id: string }) {
       }
     />
   );
+  const outcomes = Array.from(visibleWrites).flatMap(([id, { outcome }]) =>
+    outcome ? [{ id, ...outcome }] : [],
+  );
   return (
     <div
       className="teach-workspace"
@@ -547,12 +649,9 @@ function TeachCourseEntry({ id }: { id: string }) {
         focusedDialog.current = event.target.closest('[role="dialog"]');
       }}
     >
-      <Link
-        className="ui-link teach-back-link"
-        to={teachActor.role === 'admin' ? '/admin' : '/teach'}
-      >
+      <Link className="ui-link teach-back-link" to={role === 'admin' ? '/admin' : '/teach'}>
         <span aria-hidden="true">←</span>{' '}
-        {t(teachActor.role === 'admin' ? 'common.navCourses' : 'common.navMyCourses')}
+        {t(role === 'admin' ? 'common.navCourses' : 'common.navMyCourses')}
       </Link>
       {tree.data ? (
         <PageHeader
@@ -583,9 +682,13 @@ function TeachCourseEntry({ id }: { id: string }) {
         beforePanels={
           <div className="teach-write-outcomes">
             <div aria-live="polite" aria-relevant="additions">
-              {outcomes.filter(({ failed }) => !failed).map((outcome) => outcomeRow(outcome))}
+              {outcomes
+                .filter(({ failed }) => !failed)
+                .map(({ id, ...outcome }) => outcomeRow(id, outcome))}
             </div>
-            {outcomes.filter(({ failed }) => failed).map((outcome) => outcomeRow(outcome))}
+            {outcomes
+              .filter(({ failed }) => failed)
+              .map(({ id, ...outcome }) => outcomeRow(id, outcome))}
           </div>
         }
         items={[
