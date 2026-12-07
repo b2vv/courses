@@ -151,10 +151,17 @@ Layout A. Frontend only. Source facts checked by the author: queue and comments 
 - **S3 addendum (author, 2026-12-07).** Report dialog at 390 and 320 with 200% text: Send is reached by scrolling and by Tab, fully inside the 850 px viewport.
 - **S4 (Codex, sixth commit on the branch, 2026-12-07).** Six specs follow the tabs: `enrollment`, `instructor`, `learning`, `ratings`, `route-guards`, `teach-editor`. No test removed or renamed. W14, Lo10 and W21 follow revision 4. New browser coverage: both default tabs, reload and Back/Forward, a held unblock across a tab switch.
 - **S4 run (author, 2026-12-07).** Fixtures `7e1…` removed from the local database, then `make seed`. `npx playwright test --project=chromium` on the six specs against the local stack, frontend built from S3: **60 passed, 0 failed** (setup included), 2.1 min. The other specs and `make check` were not run.
-- **Code review of the whole branch:** review_mode `independent_subagent` (Codex, separate runtime), package `main..design-pass-t1`; action T1-CR1, state `prepared`; working file `docs/design-pass/_wip-review-t1-code.md` (local).
+- **Code review of the whole branch:** review_mode `independent_subagent` (Codex, separate runtime), package `main..design-pass-t1`; action T1-CR1, state `verdict_received`; working file `docs/design-pass/_wip-review-t1-code.md` (local).
+  - Round 1: BLOCKED (3 major, 4 minor). A write could be sent twice after leaving and returning to a tab; an outcome was lost when its dialog went away but the row stayed; outcomes could follow a changed actor. Fixed in the seventh commit: one record per write, which also closes two older problems (concurrent unblocks, a second report without a fresh status).
+  - Round 2: BLOCKED (1 major, 2 minor), all round 1 items closed. A write that settled during a superseded navigation stayed pending. Fixed in the eighth commit; W21 split into six tests because it took 80 s.
+  - Round 3: **PASS**, all round 2 items closed, one minor left.
+  - Decision, 2026-12-07, author: the minor stays. If the queue changes twice while a navigation is held and then cancelled, the default tab follows the latest queue page, not the first. Nothing is lost and the newer data is the better choice. Check: the default-tab effect in the course route.
+  - After the fixes: Codex reports 1917/1917 unit tests; the author ran the six specs and `discussion` in Chromium on the rebuilt frontend, **71 passed, 0 failed**, 2.6 min.
+- **Pre-existing problems found by the review, not part of T1** (all were on `main` before): "Show more" and a background refresh cancel each other in the three lists; some named errors show generic text (`report_own_person` comes as 403, the adapter expects 400; 401 and timeouts); teach and roster query keys do not include the viewer. A follow-up task after T1.
+- **Owner, 2026-12-07:** «Так, запускай make check після рев'ю»; «Так, мердж після зеленого гейта».
 
 ## Next action
-T1: receive the Codex code review verdict (T1-CR1), fix findings, re-review the delta; then ask the owner for `make check`.
+T1: ordered `make check` on branch `design-pass-t1`; if green, PR and squash-merge (both authorized above); then archive T1 and file the follow-up task.
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
