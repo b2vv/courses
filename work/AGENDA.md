@@ -16,6 +16,7 @@
 - **done: DP4 статичний HTML-прототип клієнта, /teach і /admin** (722 сторінки, `design/prototype/`; прийнято власником 2026-12-05; `work/archive/dp4-client-redesign.md`). In-app R0 відкладено власником 2026-12-03 на незлитій гілці `dp4-r0-tokens-shell` (див. Р5).
 - **done: QA1–QA11 → #131 / `deabbbee`** — ordered `make check` на `09cdb288` GATE_EXIT=0, unit 1842, e2e 209 (`work/archive/qa-product-fixes.md`). Закрив T0-1 (порожній `/teach`).
 - **done: T1 робоче місце викладача → #132 / `b8cb4304`** (2026-12-07) — `make check` на `d0b3c2e1` GATE_EXIT=0, unit 1917, e2e 214. Закрив T1-1, T1-2.
+- **done: D3 редактор уроку на вузькому екрані → #133 / `66dead93`** (2026-12-07) — `make check` на `3cc9add1` GATE_EXIT=0, unit 1917, e2e 215. Закрив D3-1, D3-2.
 - **знято M9** (місце на Kiri): відтоді пройшли ordered gates #116–#131 без блоку за місцем; останній — `09cdb288`.
 
 Цей rebuild не запускав builds/tests/Docker і не заявляє нового runtime/CI PASS.
@@ -28,7 +29,7 @@
 | Джерело | К-сть | Суть / фільтр |
 |---|---:|---|
 | 1. Відкриті таски `work/` + gh | **5** | DP2 in_progress → T1 і повторні перевірки; DP3 planned (`work/tasks.md` §design-pass, `work/tasks/dp3-design-pass-report.md`); S01/S02 → D1/D2 (`work/tasks.md:40–41`). gh: 0 issues, 0 PR. Відфільтровано: QA1–QA11, DP4, DP2-* (done, archive); B01 `blocked` у `work/tasks.md:148`, але B-1 закрито #62 (брифінг §6) — рядок застарів, не кандидат. |
-| 2. Зафіксований борг / limitations | **19** | M3–M8, M10–M18, M21 (як раніше); DP2m — minor D3-2, D5-1 (`docs/design-pass/findings.md:80–81`); DR1 — неперевірені фікси раунду 3 на гілці R0 (`work/archive/dp4-client-redesign.md:17`). M9, M20 знято. |
+| 2. Зафіксований борг / limitations | **19** | M3–M8, M10–M18, M21 (як раніше); DP2m — minor D5-1 (`docs/design-pass/findings.md:81`; D3-2 закрито #133); DR1 — неперевірені фікси раунду 3 на гілці R0 (`work/archive/dp4-client-redesign.md:17`). M9, M20 знято. |
 | 3. Ризики брифінгу §6 | **20** | Ті самі M-рядки + Р1/Р2/Р4 + оновлений рядок design-pass (T1-1, DP3, R0). |
 | 4. Unchecked boxes у live specs/plans | **4** | 15 unchecked пунктів, усі в `work/DEPLOY-READINESS.md` → D1/D2/Р1/Р4, уже враховані. |
 | 5. Skipped tests / disabled gates / TODO у коді | **0** | `git grep -n -E "test\.skip\|t\.Skip\(\|\.only\(\|TODO\|FIXME" -- backend frontend/src frontend/e2e` → 1: `t.Skip("no build info")`, `backend/internal/testsupport/containers/guard_test.go:17` — явна межа, не дефект. |
@@ -41,7 +42,7 @@
 | Хід | Джерело / стан | Розблоковує | Зворотність / ціна помилки |
 |---|---|---|---|
 | **T1. design-pass: робоче місце викладача** (`/teach/courses/<id>`) | `docs/design-pass/findings.md:83` T1-1 major: секції без карток і ритму, h1 без назви курсу, «Заблокувати» впритул до «Поскаржитися»; QA4 (#131) змінив лише тексти. Останній відкритий major DP2 на боці агента; план §5 ставить T0–T3 останніми | DP3 (звіт можна писати, коли major порожні або прийняті як обмеження). Попутно — повторна перевірка T0-1, T1-2 (QA3), D3-1 (F3 #108) без коду | Presentation-зміни, відкотні; модерація/блок — існуюча поведінка, не змінюється. Повний e2e (спільні стилі). |
-| DP2m. Minor D3-2, D5-1 | `findings.md:80–81` | Чистий реєстр перед DP3 | Дешево; можна в T1 або закрити як прийняті з датою. |
+| DP2m. Minor D5-1 (D3-2 закрито #133) | `findings.md:81` | Чистий реєстр перед DP3 | Дешево; можна в T1 або закрити як прийняті з датою. |
 | DP3. design-pass звіт + фінальний gate | `work/tasks.md` DP3, `work/tasks/dp3-design-pass-report.md` | Закриття design-pass | Docs + gate; після T1. |
 | DR1. Гілка R0 `dp4-r0-tokens-shell` | `work/archive/dp4-client-redesign.md:16–17` — фікси раунду 3 закомічено неперевіреними, рев'ю CHANGES REQUIRED | Залежить від Р5 | Гілка не злита — нічого не ламає; що довше лежить, то дорожчий rebase на `main`. |
 | M21. M1: native amd64 proof | `docs/start-rsbuild-check/report.md` §Limitations | C5 доведено через Rosetta на task-owned builder; native amd64 (CI) не запускався, r2 exit 1 без причини. | Дешево, коли CI живий. Зараз workflow `foundation` має стан `disabled_manually` (`gh api …/actions/workflows`); останній run 2026-10-19 падав на старті з повідомленням про платежі/spending limit — історичний доказ, поточна причина не перевірена. Ввімкнення CI — рішення власника. |
@@ -84,16 +85,15 @@ lesson-builder crash-window, adminstats placeholders, discussion pagination, tra
 
 ## Наступний хід
 
-> Оновлено 2026-12-07 після T1 (#132); решту реєстру не перебудовано.
+> Оновлено 2026-12-07 після D3 (#133); решту реєстру не перебудовано.
 
-**Один рекомендований хід — D3-1: редактор уроку на вузькому екрані** разом із minor D3-2. Це останній відкритий major
-DP2: «Опублікувати» виходить за край на 46 px при ширині 320 (`docs/design-pass/evidence/T1-audit.md`). Зріз малий,
-зворотний і розблоковує DP3.
+**Один рекомендований хід — DP3: звіт design-pass і фінальний `make check`** (`work/tasks/dp3-design-pass-report.md`).
+D3-1 був останнім відкритим major DP2, крім відкладених власником C1 і D2. Перед звітом потрібні рішення власника Р5 і Р6:
+від Р6 залежить, чи записувати C1 і D2 як прийняті обмеження.
 
 Чому не найближчі альтернативи:
 
-- **DP3 одразу:** звіт довелося б писати з відкритим major D3-1.
 - **DP2-T1F (списки курсу викладача):** старі вади без втрати збережених даних; DP3 від них не залежить.
-- **Р5 / Р6:** це рішення власника; їх зручно прийняти перед DP3.
+- **DP2m (D5-1):** minor; у DP3 його можна перевірити й закрити або прийняти з датою.
 
 Деплой не конкурує як агентська задача (Р1). Агенда рекомендує хід, але не є дозволом його запускати.

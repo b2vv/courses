@@ -198,8 +198,12 @@ Not tested: a screen reader, Safari, native browser zoom, native high-contrast t
 
 Owner, 2026-12-07: «Так, make check після рев'ю і мердж після зеленого гейта».
 
+**Ordered `make check` (author, 2026-12-07, Kiri) at `3cc9add1`** (the reviewed code rebased onto `main`)**: GATE_EXIT=0**, frontend unit 1917/1917, e2e **215 passed** (38.4 min), whole gate 50 min.
+
+**Merged 2026-12-07: [#133](https://github.com/b2vv/courses/pull/133), squash `66dead93`;** its tree equals the gated commit. GitHub reported no CI checks on the PR. **D3 is done:** D3-1 and D3-2 closed, on `/teach` (T2) too. The minor test gap from review round 3 stays open and has no task.
+
 ## Next action
-D3: `make check` on the branch; if green, PR and squash-merge (owner's consent above).
+Nothing is running. Proposed next: DP3 ([`dp3-design-pass-report.md`](../tasks/dp3-design-pass-report.md)); it needs the owner's go-ahead and their decisions Р5 and Р6 in [`work/AGENDA.md`](../AGENDA.md).
 
 ## Related
 - [`dp4-client-redesign.md`](dp4-client-redesign.md) — phase 1 (direction) recorded 2026-12-02, waiting for the owner.
